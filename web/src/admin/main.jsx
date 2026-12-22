@@ -32,6 +32,6 @@ function Root() {
   useEffect(() => { if (!me?.open) return undefined; loadWaiting(); live((e) => { if (['admin', 'note'].includes(e.t)) loadWaiting(); }); const t = setInterval(() => !document.hidden && loadWaiting(), 45e3); return () => clearInterval(t); }, [me?.open]);
   if (err) return <div className="a-door"><Empty title={err.message}><Btn onClick={start}>إعادة المحاولة</Btn></Empty></div>; if (me === undefined) return <div className="a-door"><Spin big /></div>;
   if (me === null) return <div className="a-door"><Empty icon={<PiLockKey />} title="اللوحة للإدارة فقط" text="سجّل الدخول في التطبيق بحساب المالك أو مشرف، ثم افتح اللوحة من «حسابي»."><a className="btn" href="/">فتح التطبيق</a></Empty></div>; if (!me.open) return <><Door me={me} /><Layers /></>;
-  const m = MENU.find((x) => x[0] === at), P = m && allowed(m) ? m[4] : null; return <div className="a-app"><Head /><Side /><main className="a-main">{P ? <P key={at + arg} id={arg} /> : <Empty title="هذا القسم مو ضمن صلاحياتك"><Btn onClick={() => nav('home')}>الرئيسية</Btn></Empty>}</main><Layers /></div>;
+  const m = MENU.find((x) => x[0] === at) || MENU.find((x) => x[0] === 'home'), P = allowed(m) ? m[4] : null; return <div className="a-app"><Head /><Side /><main className="a-main">{P ? <P key={at + arg} id={arg} /> : <Empty title="هذا القسم مو ضمن صلاحياتك"><Btn onClick={() => nav('home')}>الرئيسية</Btn></Empty>}</main><Layers /></div>;
 }
 onSignedOut(() => ad.set({ me: null })); createRoot(document.getElementById('root')).render(<Root />);

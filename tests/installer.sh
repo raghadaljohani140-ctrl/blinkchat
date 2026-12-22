@@ -76,11 +76,13 @@ no "a download that is not there" "could not download" install_from "$T/none.tgz
 is "the web server's file was not touched" "$(sum "$F")" "$FIRST"; t "nothing was left behind" test ! -e "$BLINK_ROOT"
 
 echo "== install"
-if install_from "$T/v1.tgz" > "$T/log" 2>&1; then good "the installer finished"; else bad "the installer finished" "$(cat "$T/log")"; fi
+if SITE_URL=https://wrong.example PROXY_NETWORK=wrong install_from "$T/v1.tgz" > "$T/log" 2>&1; then good "the installer finished"; else bad "the installer finished" "$(cat "$T/log")"; fi
 sed 's/^/      | /' "$T/log"; CODE="$(grep -oE 'Code +[0-9]{6}' "$T/log" | grep -oE '[0-9]{6}' || true)"
 t "the site answers over https" curl -fsS -m 10 "$BASE/healthz"
 is "the other project's part of the file is the same" "$(sed '/^# >>> blinkchat /,$d' "$F")" "$(cat "$BLINK_ROOT"/backups/caddy/Caddyfile.*)"
 is "the file is still the same file (its inode)" "$(stat -c %i "$F")" "$INODE"
+S0="$(date +%s)"; docker restart blinkchat-web > /dev/null; t "it stops and starts within seconds, without being killed" test "$(($(date +%s) - S0))" -lt 8; is "and it closed properly" "$(docker logs blinkchat-web 2>&1 | grep -c stopping)" 1; for _ in $(seq 1 20); do curl -fsS -m 3 "$BASE/healthz" > /dev/null 2>&1 && break; sleep 0.5; done
+is "a variable of another project in the shell changes nothing" "$(SITE_URL=https://wrong.example "$BLINK_BIN" calls nonsense 2>&1 | grep -c 'blinkchat calls on' || true)$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' blinkchat-web | grep '^SITE_URL=')" "1SITE_URL=$BASE"
 is "no port is published" "$(docker port blinkchat-web)" ""
 is "it runs as an ordinary user, read-only, without privileges" "$(docker inspect -f '{{.Config.User}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.CapDrop}} {{.HostConfig.Memory}}' blinkchat-web)" "node true [ALL] 536870912"
 is "on the shared network it answers to its own name only" "$(docker inspect -f '{{range .NetworkSettings.Networks}}{{range .Aliases}}{{.}} {{end}}{{end}}' blinkchat-web | tr ' ' '\n' | sort -u | grep -c '^web$' || true)" "0"

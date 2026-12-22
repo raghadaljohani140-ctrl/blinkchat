@@ -55,7 +55,8 @@ kv_get() { if [ -f "$ENV_FILE" ]; then grep -m1 "^$1=" "$ENV_FILE" | cut -d= -f2
 kv_set() { local t; t="$(mktemp "$ROOT/.kv.XXXXXX")"; grep -v "^$1=" "$ENV_FILE" > "$t" || true; printf '%s=%s\n' "$1" "$2" >> "$t"; mv -f -- "$t" "$ENV_FILE"; }
 kv_del() { local t; t="$(mktemp "$ROOT/.kv.XXXXXX")"; grep -v "^$1=" "$ENV_FILE" > "$t" || true; mv -f -- "$t" "$ENV_FILE"; }
 
-dc() { docker compose -p "$P" --project-directory "$1" --env-file "$ENV_FILE" -f "$1/docker-compose.yml" "${@:2}"; }
+# what is written in .env counts, not a variable of the same name left in this shell by another project
+dc() { env -u SITE_URL -u TURN_URL -u TURN_SECRET -u PROXY_NETWORK docker compose -p "$P" --project-directory "$1" --env-file "$ENV_FILE" -f "$1/docker-compose.yml" "${@:2}"; }
 running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null || true)" = true ]; }
 installed() { { [ -f "$ENV_FILE" ] && [ -f "$APP/docker-compose.yml" ]; } || die "BLINKCHAT is not installed here yet."; }
 must_run() { installed; running "$WEB" || die "BLINKCHAT is not running. Look at:  blinkchat logs"; }
