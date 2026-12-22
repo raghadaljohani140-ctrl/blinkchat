@@ -1,0 +1,218 @@
+import crypto from 'node:crypto';
+import { all, count, one, run, tx, val } from '../db.js';
+import { bad, dayOf, denied, fail, int, json, notFound, now, oneOf, rid, text } from '../lib/util.js';
+import { DEL, GET, PATCH, POST } from '../lib/http.js';
+import { cfg } from '../config.js';
+import { areFriends, blocked, card, cardOf, isPlus, points, prefs, user } from '../lib/people.js';
+import { emit, online } from '../lib/live.js';
+import { push } from '../lib/push.js';
+import * as media from '../lib/media.js';
+import { convView, delivered, dm, dropMedia, extraPlays, listConvs, markRead, mayMessage, member, memberIds, openConv, otherOf, post, view } from '../lib/chat.js';
+import { S } from '../lib/settings.js';
+
+export const FX = ['', 'warm', 'cool', 'gold', 'rose', 'mono', 'film', 'vivid', 'dusk', 'desert', 'night', 'royal', 'pearl'];
+export const PLUS_FX = ['desert', 'night', 'royal', 'pearl'];
+export function fxRule(u, v) { const f = oneOf(v || '', FX, ''); if (PLUS_FX.includes(f) && !isPlus(u)) fail(402, 'plus', 'هذا الفلتر ضمن BLINKCHAT PLUS'); return f; }
+
+GET('/api/chats', { flag: 'chat' }, (c) => { delivered(c.me); return { list: listConvs(c.me) }; });
+POST('/api/chats', { flag: 'chat', limit: [60, 600] }, (c) => {
+  if (c.body.user) { const u = mayMessage(c.me, int(c.body.user, 1, 1e12)); return { id: dm(c.me, u.id) }; }
+  const name = text(c.body.name, 40, { min: 1, name: 'اسم المجموعة' });
+  const ids = [...new Set((Array.isArray(c.body.users) ? c.body.users : []).map(Number))].filter((x) => Number.isInteger(x) && x !== c.me && areFriends(c.me, x)).slice(0, 99);
+  if (!ids.length) bad('اختر صديق واحد على الأقل');
+  const id = tx(() => {
+    const t = now(), g = Number(run("INSERT INTO convs(kind,name,owner,created_at,last_at) VALUES('group',?,?,?,?)", name, c.me, t, t).lastInsertRowid);
+    run("INSERT INTO members(conv,user,role,joined_at) VALUES(?,?,'admin',?)", g, c.me, t);
+    for (const u of ids) run('INSERT INTO members(conv,user,joined_at) VALUES(?,?,?)', g, u, t);
+    return g;
+  });
+  post(id, c.me, { kind: 'system', body: `أنشأ ${c.user.name} المجموعة` });
+  return { id };
+});
+GET('/api/chats/:id', { flag: 'chat' }, (c) => {
+  const { c: v, m } = openConv(int(c.params.id, 1, 1e12), c.me), before = int(c.query.before, 1, 1e15, 1e15);
+  const rows = all('SELECT * FROM messages WHERE conv=? AND id<? AND id>? AND (expires_at IS NULL OR expires_at>? OR EXISTS (SELECT 1 FROM saved_msgs s WHERE s.msg=messages.id)) ORDER BY id DESC LIMIT 50', v.id, before, m.cleared_id, now()).reverse();
+  const people = all('SELECT x.*, u.id uid FROM members x JOIN users u ON u.id=x.user WHERE x.conv=?', v.id).map((x) => ({ ...cardOf(x.user), role: x.role, read: x.read_id, got: x.got_id }));
+  return { conv: convView(v, c.me, c.user), people, list: rows.map((x) => view(x, c.me, c.user)), more: rows.length === 50, role: m.role };
+});
+
+// what someone may put in a message; anything else is refused
+function compose(c, conv, b) {
+  const kind = oneOf(b.kind || 'text', ['text', 'sticker', 'image', 'video', 'voice', 'place', 'story', 'profile', 'ad', 'game']);
+  const out = { kind, cid: typeof b.cid === 'string' ? b.cid.slice(0, 40) : null };
+  if (b.reply) { const r = one('SELECT id FROM messages WHERE id=? AND conv=?', int(b.reply, 1, 1e15), conv.id); out.replyTo = r?.id || null; }
+  if (kind === 'text') out.body = text(b.body, 4000, { min: 1, name: 'الرسالة', lines: true });
+  else if (kind === 'sticker') out.body = text(b.body, 16, { min: 1, name: 'الملصق' });
+  else if (['image', 'video', 'voice'].includes(kind)) { const m = media.take(c, b.media, [kind === 'voice' ? 'audio' : kind]); out.mediaId = m.id; out.body = text(b.body, 500, { lines: true }); if (kind === 'voice') out.meta = { wave: (Array.isArray(b.wave) ? b.wave : []).slice(0, 48).map((x) => Math.round(Math.min(1, Math.max(0, Number(x) || 0)) * 100) / 100) }; }
+  else if (kind === 'place') { const p = one("SELECT id,name,category,cover,city FROM places WHERE id=? AND state='live'", int(b.ref, 1, 1e12)); if (!p) notFound('المكان غير موجود'); out.meta = { id: p.id, name: p.name, category: p.category, cover: p.cover, city: p.city }; }
+  else if (kind === 'ad') { const a = one("SELECT id,title,media,kind FROM ads WHERE id=? AND state IN ('active','ended')", int(b.ref, 1, 1e12)); if (!a) notFound('الإعلان غير موجود'); out.meta = { id: a.id, title: a.title, media: a.media, video: a.kind === 'video' }; run('UPDATE ads SET shares=shares+1 WHERE id=?', a.id); }
+  else if (kind === 'profile') { const u = user(int(b.ref, 1, 1e12)); if (!u || u.state !== 'active') notFound('الحساب غير موجود'); out.meta = { user: card(u) }; }
+  else if (kind === 'story') {
+    const s = one("SELECT * FROM stories WHERE id=? AND state='live'", int(b.ref, 1, 1e12)); if (!s) notFound('البلينكس غير موجودة');
+    if (s.audience !== 'public' && s.user !== c.me) denied('هذه البلينكس خاصة، ما تنرسل لغيرك');
+    run('UPDATE stories SET shares=shares+1 WHERE id=?', s.id); out.meta = { id: s.id, by: cardOf(s.user), caption: s.caption, video: s.kind === 'video' };
+  } else if (kind === 'game') { if (!S().flags.games) fail(503, 'off', 'الألعاب موقفة مؤقتًا'); out.meta = { g: 'xo', b: '.........', x: c.me, o: conv.kind === 'dm' ? otherOf(conv, c.me) : 0, turn: 'x', win: '' }; }
+  return out;
+}
+POST('/api/chats/:id/messages', { flag: 'chat', limit: [120, 60] }, (c) => {
+  const { c: v } = openConv(int(c.params.id, 1, 1e12), c.me);
+  if (v.kind === 'dm') mayMessage(c.me, otherOf(v, c.me));
+  const m = post(v.id, c.me, compose(c, v, c.body));
+  count('msg', 1, dayOf()); if (c.body.kind === 'voice') count('voice', 1, dayOf());
+  return { msg: view(m, c.me, c.user) };
+});
+// one thing to many chats at once (share a place, a public blink, an ad or an account)
+POST('/api/share', { flag: 'chat', limit: [40, 600] }, (c) => {
+  const kind = oneOf(c.body.kind, ['place', 'story', 'profile', 'ad']); let sent = 0;
+  for (const id of targets(c)) { const v = one('SELECT * FROM convs WHERE id=?', id); const o = compose(c, v, { kind, ref: c.body.ref }); post(id, c.me, o); if (c.body.body) post(id, c.me, { kind: 'text', body: text(c.body.body, 500, { lines: true }) }); sent++; }
+  if (!sent) bad('اختر من ترسل له');
+  return { sent };
+});
+function targets(c) {
+  const out = new Set();
+  for (const id of (Array.isArray(c.body.users) ? c.body.users : []).map(Number).slice(0, 60)) if (Number.isInteger(id) && id !== c.me && areFriends(c.me, id)) out.add(dm(c.me, id));
+  for (const id of (Array.isArray(c.body.chats) ? c.body.chats : []).map(Number).slice(0, 60)) { const m = member(id, c.me), v = m && one('SELECT * FROM convs WHERE id=?', id); if (v && (v.kind === 'group' || !blocked(c.me, otherOf(v, c.me)))) out.add(id); }
+  return out;
+}
+POST('/api/chats/:id/read', (c) => { const { c: v, m } = openConv(int(c.params.id, 1, 1e12), c.me); markRead(v, m, c.me, int(c.body.id, 0, 1e15, 0)); return { ok: true }; });
+POST('/api/chats/:id/typing', { limit: [40, 60] }, (c) => { const { c: v } = openConv(int(c.params.id, 1, 1e12), c.me); emit(memberIds(v.id).filter((x) => x !== c.me), 'typing', { conv: v.id, user: c.me, voice: !!c.body.voice }); return { ok: true }; });
+PATCH('/api/chats/:id', (c) => {
+  const { c: v, m } = openConv(int(c.params.id, 1, 1e12), c.me), b = c.body;
+  if ('muted' in b) run('UPDATE members SET muted_until=? WHERE conv=? AND user=?', b.muted ? now() + 3650 * 864e5 : 0, v.id, c.me);
+  if ('pinned' in b) { if (b.pinned && val('SELECT COUNT(*) FROM members WHERE user=? AND pinned=1', c.me) >= 5) bad('تقدر تثبت 5 محادثات'); run('UPDATE members SET pinned=? WHERE conv=? AND user=?', b.pinned ? 1 : 0, v.id, c.me); }
+  if ('wall' in b) {
+    const w = String(b.wall || ''); if (!/^(|[a-z]{3,10}|m:[A-Za-z0-9_-]{24})$/.test(w)) bad('الخلفية غير صحيحة');
+    if (!['', 'cream', 'rose', 'mint'].includes(w) && !isPlus(c.user)) fail(402, 'plus', 'هذه الخلفية ضمن BLINKCHAT PLUS');
+    if (w.startsWith('m:')) { const f = media.take(c, w.slice(2), ['image']); media.link(f.id, 'wall', c.me); }
+    run('UPDATE members SET wall=? WHERE conv=? AND user=?', w, v.id, c.me);
+  }
+  if ('ttl' in b) {
+    const t = oneOf(b.ttl, ['off', 'day', 'view']); if (v.kind === 'group' && m.role !== 'admin') denied('مشرف المجموعة فقط يغيّر هذا');
+    if (t !== v.ttl) { run('UPDATE convs SET ttl=? WHERE id=?', t, v.id); post(v.id, c.me, { kind: 'system', body: { off: `${c.user.name}: الرسائل ما تختفي`, day: `${c.user.name}: الرسائل تختفي بعد 24 ساعة من قراءتها`, view: `${c.user.name}: الرسائل تختفي بعد قراءتها` }[t], silent: true }); }
+  }
+  if ('name' in b || 'avatar' in b) {
+    if (v.kind !== 'group') bad('هذه محادثة خاصة'); if (m.role !== 'admin') denied('مشرف المجموعة فقط يغيّر هذا');
+    if ('name' in b) { const n = text(b.name, 40, { min: 1, name: 'اسم المجموعة' }); run('UPDATE convs SET name=? WHERE id=?', n, v.id); post(v.id, c.me, { kind: 'system', body: `غيّر ${c.user.name} اسم المجموعة إلى ${n}`, silent: true }); }
+    if ('avatar' in b) { const f = media.take(c, b.avatar, ['image']); media.relink(f.id, 'group', v.id); run('UPDATE convs SET avatar=? WHERE id=?', f.id, v.id); }
+  }
+  emit(memberIds(v.id), 'conv', { conv: v.id });
+  return { conv: convView(one('SELECT * FROM convs WHERE id=?', v.id), c.me, c.user) };
+});
+// "clear" empties my copy; the other person keeps theirs
+DEL('/api/chats/:id', (c) => { const { c: v } = openConv(int(c.params.id, 1, 1e12), c.me); run('UPDATE members SET cleared_id=?, read_id=?, pinned=0 WHERE conv=? AND user=?', v.last_id, v.last_id, v.id, c.me); return { ok: true }; });
+
+// ---- groups
+const groupAdmin = (c) => { const r = openConv(int(c.params.id, 1, 1e12), c.me); if (r.c.kind !== 'group') bad('هذه محادثة خاصة'); if (r.m.role !== 'admin') denied('مشرف المجموعة فقط يقدر'); return r; };
+POST('/api/chats/:id/people', (c) => {
+  const { c: v } = groupAdmin(c), ids = [...new Set((Array.isArray(c.body.users) ? c.body.users : []).map(Number))].filter((x) => Number.isInteger(x) && areFriends(c.me, x) && !member(v.id, x));
+  if (!ids.length) bad('اختر صديق واحد على الأقل');
+  if (memberIds(v.id).length + ids.length > 100) bad('الحد 100 عضو في المجموعة');
+  for (const u of ids) { run('INSERT INTO members(conv,user,joined_at,cleared_id,read_id) VALUES(?,?,?,?,?)', v.id, u, now(), v.last_id, v.last_id); post(v.id, c.me, { kind: 'system', body: `أضاف ${c.user.name} ${user(u).name}` }); }
+  return { ok: true };
+});
+DEL('/api/chats/:id/people/:user', (c) => {
+  const id = int(c.params.user, 1, 1e12), leaving = id === c.me, { c: v } = leaving ? openConv(int(c.params.id, 1, 1e12), c.me) : groupAdmin(c);
+  if (v.kind !== 'group' || !member(v.id, id)) notFound();
+  if (!leaving && v.owner === id) denied('ما تقدر تشيل منشئ المجموعة');
+  post(v.id, c.me, { kind: 'system', body: leaving ? `غادر ${c.user.name}` : `أزال ${c.user.name} ${user(id).name}`, silent: true });
+  run('DELETE FROM members WHERE conv=? AND user=?', v.id, id); emit(id, 'conv', { conv: v.id, left: true });
+  const left = all('SELECT user,role FROM members WHERE conv=? ORDER BY joined_at', v.id);
+  if (!left.length) { for (const m of all('SELECT * FROM messages WHERE conv=?', v.id)) dropMedia(m); run('DELETE FROM convs WHERE id=?', v.id); } else if (!left.some((x) => x.role === 'admin')) run("UPDATE members SET role='admin' WHERE conv=? AND user=?", v.id, left[0].user);
+  return { ok: true };
+});
+POST('/api/chats/:id/people/:user/role', (c) => { const { c: v } = groupAdmin(c), id = int(c.params.user, 1, 1e12); if (!member(v.id, id) || v.owner === id) denied(); run('UPDATE members SET role=? WHERE conv=? AND user=?', c.body.admin ? 'admin' : 'member', v.id, id); return { ok: true }; });
+
+// ---- single messages
+function openMsg(c) { const m = one('SELECT * FROM messages WHERE id=? AND deleted=0', int(c.params.id, 1, 1e15)), x = m && member(m.conv, c.me); if (!x || m.id <= x.cleared_id) notFound('الرسالة غير موجودة'); return m; }
+const again = (m) => { for (const u of memberIds(m.conv)) emit(u, 'upd', { conv: m.conv, msg: view(one('SELECT * FROM messages WHERE id=?', m.id), u) }); };
+DEL('/api/messages/:id', (c) => {
+  const m = openMsg(c); if (m.sender !== c.me) denied('تقدر تحذف رسائلك فقط'); if (m.kind === 'system') denied();
+  dropMedia(m); run("UPDATE messages SET deleted=1, body='', media=NULL, meta='{}' WHERE id=?", m.id); run('DELETE FROM saved_msgs WHERE msg=?', m.id); again(m); return { ok: true };
+});
+POST('/api/messages/:id/save', (c) => {
+  const m = openMsg(c); if (['snap', 'system', 'call'].includes(m.kind)) bad('هذا النوع ما ينحفظ');
+  const had = one('SELECT 1 FROM saved_msgs WHERE msg=? AND user=?', m.id, c.me);
+  if (had) run('DELETE FROM saved_msgs WHERE msg=? AND user=?', m.id, c.me); else run('INSERT INTO saved_msgs(msg,user) VALUES(?,?)', m.id, c.me);
+  again(m); return { saved: !had };
+});
+
+// ---- snaps
+POST('/api/snaps', { flag: 'snaps', limit: [40, 60] }, (c) => {
+  const b = c.body, f = media.take(c, b.media, ['image', 'video']), o = media.take(c, b.overlay, ['image'], { optional: true });
+  const mode = oneOf(b.mode, ['once', 'replay', 'keep'], 'replay'); if (mode === 'keep' && !isPlus(c.user)) fail(402, 'plus', 'حفظ اللقطة في المحادثة ضمن BLINKCHAT PLUS');
+  const meta = { kind: f.kind, mode, secs: oneOf(Number(b.secs) || 0, [0, 3, 5, 10], 0), fx: fxRule(c.user, b.fx), overlay: o?.id || undefined };
+  const list = [...targets(c)]; if (!list.length) bad('اختر من ترسل له');
+  const out = [];
+  for (const id of list) { const v = one('SELECT * FROM convs WHERE id=?', id); if (v.kind === 'dm') mayMessage(c.me, otherOf(v, c.me)); out.push(post(id, c.me, { kind: 'snap', mediaId: f.id, meta }).conv); }
+  count(f.kind === 'video' ? 'video' : 'photo', out.length, dayOf());
+  return { sent: out.length, chats: out };
+});
+POST('/api/snaps/:id/open', { limit: [120, 60] }, (c) => {
+  const m = openMsg(c); if (m.kind !== 'snap') notFound(); if (!m.media) fail(410, 'gone', 'انتهت مدة هذه اللقطة');
+  const meta = json(m.meta, {});
+  if (m.sender === c.me) { if (!isPlus(c.user)) fail(402, 'plus', 'مشاهدة لقطاتك المرسلة ضمن BLINKCHAT PLUS'); } else {
+    const v = one('SELECT * FROM snap_views WHERE msg=? AND user=?', m.id, c.me), plays = v?.plays || 0, max = meta.mode === 'keep' || v?.saved_at ? 99 : 1 + (meta.mode === 'once' ? 0 : extraPlays(c.user));
+    if (plays >= max) fail(410, 'played', isPlus(c.user) || meta.mode === 'once' ? 'شاهدت هذه اللقطة' : 'انتهت الإعادة. مع PLUS تقدر تعيد أكثر.');
+    run('INSERT INTO snap_views(msg,user,opened_at,plays) VALUES(?,?,?,1) ON CONFLICT(msg,user) DO UPDATE SET plays=plays+1', m.id, c.me, now());
+    if (!plays) points(c.me, 1);
+    const x = member(m.conv, c.me); if (x.read_id < m.id) markRead(one('SELECT * FROM convs WHERE id=?', m.conv), x, c.me, m.id);
+    again(m);
+  }
+  const f = media.info(m.media);
+  return { snap: { id: m.id, from: cardOf(m.sender), at: m.created_at, media: f, k: media.viewKey(f.id, c.me), fx: meta.fx || '', secs: meta.secs || 0, mode: meta.mode, overlay: meta.overlay ? { id: meta.overlay, k: media.viewKey(meta.overlay, c.me) } : null } };
+});
+POST('/api/snaps/:id/save', (c) => {
+  const m = openMsg(c); if (m.kind !== 'snap' || m.sender === c.me || !m.media) notFound();
+  if (json(m.meta, {}).mode !== 'keep') denied('المرسل ما سمح بحفظ هذه اللقطة');
+  const v = one('SELECT * FROM snap_views WHERE msg=? AND user=?', m.id, c.me); if (!v?.opened_at) bad('افتح اللقطة أول');
+  run('UPDATE snap_views SET saved_at=? WHERE msg=? AND user=?', v.saved_at ? null : now(), m.id, c.me); again(m); return { saved: !v.saved_at };
+});
+
+// ---- X-O inside the chat
+const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+POST('/api/games/:id/move', { flag: 'games', limit: [60, 60] }, (c) => {
+  const m = openMsg(c); if (m.kind !== 'game') notFound(); const g = json(m.meta, {}), i = int(c.body.i, 0, 8);
+  if (!g.o && g.x !== c.me) g.o = c.me;                       // in a group the first to answer is the other player
+  const me = g.x === c.me ? 'x' : g.o === c.me ? 'o' : null;
+  if (!me) denied('اللعبة بين لاعبين فقط'); if (g.win) bad('انتهت اللعبة'); if (g.turn !== me) bad('الدور على الطرف الثاني'); if (g.b[i] !== '.') bad('الخانة مشغولة');
+  g.b = g.b.slice(0, i) + me + g.b.slice(i + 1); g.turn = me === 'x' ? 'o' : 'x';
+  if (LINES.some((l) => l.every((k) => g.b[k] === me))) g.win = me; else if (!g.b.includes('.')) g.win = 'draw';
+  run('UPDATE messages SET meta=? WHERE id=?', JSON.stringify(g), m.id); again(m); return { g };
+});
+
+// ---- calls: the server only introduces the two phones to each other; sound and picture go directly between them
+const calls = new Map();
+export const callCount = () => calls.size;
+const endCall = (k, why, by) => {
+  const x = calls.get(k); if (!x) return; calls.delete(k); clearTimeout(x.timer);
+  emit([x.from, x.to], 'call', { call: k, what: 'end', why });
+  const secs = x.live ? Math.round((now() - x.live) / 1000) : 0;
+  post(x.conv, x.from, { kind: 'call', meta: { video: x.video, secs, missed: !x.live, why }, silent: true });
+  if (!x.live && by !== x.to && !online(x.to)) push(x.to, { title: user(x.from).name, body: 'مكالمة فائتة', link: `/c/${x.conv}`, tag: 'call' + x.from });
+};
+export function ice(me) {
+  const out = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+  if (cfg.turnUrl && cfg.turnSecret) { const u = `${Math.floor(now() / 1000) + 6 * 3600}:${me}`; out.push({ urls: cfg.turnUrl.split(','), username: u, credential: crypto.createHmac('sha1', cfg.turnSecret).update(u).digest('base64') }); }
+  return out;
+}
+POST('/api/calls', { flag: 'calls', limit: [20, 300] }, (c) => {
+  const to = int(c.body.to, 1, 1e12), u = user(to); if (!areFriends(c.me, to) || u?.state !== 'active') fail(403, 'not_friends', 'المكالمات بين الأصدقاء فقط');
+  for (const x of calls.values()) if ([x.from, x.to].includes(to)) fail(409, 'busy', 'الطرف الثاني في مكالمة'); else if ([x.from, x.to].includes(c.me)) fail(409, 'busy', 'أنت في مكالمة ثانية');
+  const k = rid(12), video = !!c.body.video, conv = dm(c.me, to);
+  calls.set(k, { from: c.me, to, video, conv, live: 0, timer: setTimeout(() => endCall(k, 'timeout'), 45e3) });
+  emit(to, 'call', { call: k, what: 'ring', from: card(c.user), video, conv, ice: ice(to) });
+  if (!online(to)) push(to, { title: c.user.name, body: video ? 'مكالمة فيديو واردة' : 'مكالمة صوتية واردة', link: `/c/${conv}`, tag: 'call' + c.me, urgent: true, ttl: 40 });
+  count('call', 1, dayOf());
+  return { call: k, conv, ice: ice(c.me), ring: prefs(c.user).sound.ring };
+});
+GET('/api/calls/waiting', (c) => { for (const [k, x] of calls) if (x.to === c.me && !x.live) return { call: { call: k, what: 'ring', from: cardOf(x.from), video: x.video, conv: x.conv, ice: ice(c.me) } }; return { call: null }; });
+POST('/api/calls/:id', { always: true, limit: [600, 60] }, (c) => {
+  const x = calls.get(c.params.id); if (!x || ![x.from, x.to].includes(c.me)) fail(410, 'gone', 'انتهت المكالمة');
+  const other = x.from === c.me ? x.to : x.from, what = oneOf(c.body.what, ['accept', 'reject', 'end', 'offer', 'answer', 'ice', 'state']);
+  if (what === 'accept') { if (c.me !== x.to) denied(); x.live = now(); clearTimeout(x.timer); emit(other, 'call', { call: c.params.id, what }); emit(c.me, 'call', { call: c.params.id, what: 'taken', by: c.session.id.slice(0, 8) }); return { ok: true, me: c.session.id.slice(0, 8) }; }
+  if (what === 'reject' || what === 'end') { endCall(c.params.id, what, c.me); return { ok: true }; }
+  const data = JSON.stringify(c.body.data ?? null); if (data.length > 60000) bad('الطلب كبير');
+  emit(other, 'call', { call: c.params.id, what, data: JSON.parse(data) }); return { ok: true };
+});
+media.allow('group', (u, ref) => !!member(ref, u.id));
+media.allow('wall', (u, ref) => ref === u.id);

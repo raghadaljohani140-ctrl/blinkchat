@@ -1,0 +1,62 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
+import { ROOT, VERSION, cfg } from './config.js';
+import { db, one } from './db.js';
+import { createServer, setHooks } from './lib/http.js';
+import { readSession, can } from './lib/auth.js';
+import { load } from './lib/settings.js';
+import { closeAll } from './lib/live.js';
+import { log } from './lib/util.js';
+import { setupCode } from './routes/auth.js';
+import './routes/social.js';
+import './routes/chats.js';
+import './routes/stories.js';
+import './routes/places.js';
+import './routes/ads.js';
+import './routes/admin.js';
+import { startJobs } from './jobs.js';
+
+load();
+const PUB = path.join(ROOT, 'public');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff': 'font/woff', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.ico': 'image/x-icon' };
+const files = new Map();
+(function walk(dir, base) { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name), u = `${base}/${e.name}`; if (e.isDirectory()) walk(p, u); else { const body = fs.readFileSync(p), type = TYPES[path.extname(e.name)] || 'application/octet-stream', small = /text|json|svg|manifest/.test(type) && body.length > 1000; files.set(u, { body, type, tag: `"${crypto.createHash('sha1').update(body).digest('base64url')}"`, br: small ? zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }) : null, gz: small ? zlib.gzipSync(body) : null }); } } }(PUB, ''));
+
+const tiles = () => { try { return new URL(load().map.tiles.replace(/\{s\}/, '*').replace(/\{.\}/g, '0')).origin.replace('%2A', '*'); } catch { return ''; } };
+const csp = () => `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: ${tiles()}; media-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// a shared link shows a name and picture in WhatsApp; only things that are public anyway
+function preview(p) {
+  let m; const base = cfg.siteUrl;
+  if ((m = /^\/u\/([a-zA-Z0-9._]{1,32})$/.exec(p))) { const u = one("SELECT name,username,bio,avatar,open FROM users WHERE ukey=? AND state='active'", m[1].toLowerCase()); if (u) return { title: `${u.name} على BLINKCHAT`, text: u.open && u.bio ? u.bio : `أضف ${u.username} في بلينك شات`, img: u.avatar && `${base}/media/${u.avatar}` }; }
+  if ((m = /^\/p\/(\d{1,12})$/.exec(p))) { const x = one("SELECT name,about,city,cover FROM places WHERE id=? AND state='live'", Number(m[1])); if (x) return { title: `${x.name} · BLINK PLACES`, text: x.about || x.city, img: x.cover && `${base}/media/${x.cover}` }; }
+  return null;
+}
+function site(req, res, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+  if (url.pathname === '/healthz') { const ok = !!one('SELECT 1 x'); res.writeHead(ok ? 200 : 500, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ ok, version: VERSION })); }
+  let p; try { p = decodeURIComponent(url.pathname); } catch { p = '/'; }
+  let f = files.get(p), page = false;
+  if (!f || p.endsWith('.html')) { if (/\.[a-z0-9]{2,11}$/i.test(p) && !p.startsWith('/u/')) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('404'); } f = files.get(/^\/admin(\/|$)/.test(p) ? '/admin.html' : '/index.html'); page = true; }
+  const h = { 'Content-Type': f.type, ETag: f.tag, 'Cache-Control': page || /^\/(sw\.js|manifest)/.test(p) ? 'no-cache' : /-[A-Z0-9]{8}\./.test(p) ? 'public, max-age=31536000, immutable' : 'public, max-age=86400', Vary: 'Accept-Encoding' };
+  if (page) h['Content-Security-Policy'] = csp();
+  const pv = page && preview(p);
+  if (pv) { const b = Buffer.from(f.body.toString('utf8').replace('<title>BLINKCHAT</title>', `<title>${esc(pv.title)}</title>`).replace(/<meta property="og:title"[^>]*>/, `<meta property="og:title" content="${esc(pv.title)}">`).replace(/<meta property="og:description"[^>]*>/, `<meta property="og:description" content="${esc(pv.text)}">`).replace(/<meta property="og:image"[^>]*>/, pv.img ? `<meta property="og:image" content="${esc(pv.img)}">` : '')); delete h.ETag; h['Content-Length'] = b.length; res.writeHead(200, h); return res.end(req.method === 'HEAD' ? undefined : b); }
+  if (req.headers['if-none-match'] === f.tag) { res.writeHead(304, h); return res.end(); }
+  const ae = String(req.headers['accept-encoding'] || ''); let body = f.body;
+  if (f.br && /\bbr\b/.test(ae)) { body = f.br; h['Content-Encoding'] = 'br'; } else if (f.gz && /\bgzip\b/.test(ae)) { body = f.gz; h['Content-Encoding'] = 'gzip'; }
+  h['Content-Length'] = body.length; res.writeHead(200, h); return res.end(req.method === 'HEAD' ? undefined : body);
+}
+setHooks({ session: readSession, can, fallback: site });
+
+if (process.argv[2] === 'setup-code') {
+  const c = setupCode(); console.log(c ? `رمز الإعداد: ${c}` : 'حساب المالك موجود، ما تحتاج رمز.'); process.exit(0);
+}
+const server = createServer();
+server.listen(cfg.port, cfg.host, () => { log(`BLINKCHAT ${VERSION} listening on ${cfg.host}:${cfg.port}`); startJobs(); });
+let stopping = false;
+for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { if (stopping) return; stopping = true; log('stopping'); closeAll(); server.close(() => { try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); db.close(); } catch { /* closing anyway */ } process.exit(0); }); server.closeIdleConnections(); setTimeout(() => process.exit(0), 8000).unref(); });
+process.on('unhandledRejection', (e) => log('REJECTION', e?.stack || e));

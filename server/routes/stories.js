@@ -1,0 +1,182 @@
+import { all, count, marks, one, run, tx, val } from '../db.js';
+import { DAY, HOUR, ageFrom, bad, dayOf, denied, fail, fold, int, like, notFound, now, oneOf, text } from '../lib/util.js';
+import { DEL, GET, PATCH, POST } from '../lib/http.js';
+import { areFriends, blocked, card, follows, friendIds, isBest, isPlus, points, prefs, user } from '../lib/people.js';
+import { emit } from '../lib/live.js';
+import * as media from '../lib/media.js';
+import { note } from '../lib/notify.js';
+import { dm, mayMessage, post } from '../lib/chat.js';
+import { fxRule } from './chats.js';
+import { can } from '../lib/auth.js';
+import { S } from '../lib/settings.js';
+import { pickAds } from '../lib/adserver.js';
+
+const LIFE = DAY;
+export function canSee(me, s) {
+  if (!s) return false; if (s.user === me) return true;
+  if (s.state !== 'live' || (s.expires_at && s.expires_at < now())) return false;
+  const o = user(s.user); if (!o || o.state !== 'active' || blocked(me, s.user)) return false;
+  if (s.audience === 'public') return true;
+  if (prefs(o).privacy.hide.includes(me)) return false;
+  if (s.audience === 'followers') return areFriends(me, s.user) || follows(me, s.user);
+  if (s.audience === 'best') return isBest(s.user, me);
+  return areFriends(me, s.user);
+}
+// supervisors see public posts; a private one only when someone reported it (the report keeps its own copy)
+media.allow('story', (u, ref) => { const s = one('SELECT * FROM stories WHERE id=?', ref); return canSee(u.id, s) || (!!s && s.audience === 'public' && can(u, 'content')); });
+media.allow('memory', (u, ref) => !!one('SELECT 1 FROM memories WHERE id=? AND user=?', ref, u.id));
+
+export function storyView(s, me) {
+  const mine = s.user === me, p = s.place && one('SELECT id,name,logo,cover,verified,owner FROM places WHERE id=?', s.place);
+  return { id: s.id, user: card(user(s.user)), kind: s.kind, media: media.info(s.media), fx: s.fx || undefined, overlay: s.overlay || undefined, caption: s.caption || undefined, audience: mine ? s.audience : undefined,
+    place: p ? { id: p.id, name: p.name, logo: p.logo || p.cover, own: p.owner === s.user } : undefined, secs: s.secs, at: s.created_at, exp: s.expires_at || undefined, keep: !s.expires_at || undefined, public: s.audience === 'public' || undefined,
+    views: s.views, likes: s.likes, comments: s.comments, shares: s.shares, talk: !!s.comments_on, boosted: mine && s.boosted_until > now() ? s.boosted_until : undefined,
+    liked: !!one('SELECT 1 FROM story_likes WHERE story=? AND user=?', s.id, me), seen: mine || !!one('SELECT 1 FROM story_views WHERE story=? AND user=?', s.id, me) };
+}
+const LIVE = "state='live' AND (expires_at IS NULL OR expires_at>?)";
+
+POST('/api/stories', { flag: 'stories', limit: [40, 3600] }, (c) => {
+  const b = c.body, f = media.take(c, b.media, ['image', 'video']), o = media.take(c, b.overlay, ['image'], { optional: true });
+  let audience = oneOf(b.audience, ['friends', 'best', 'followers', 'public'], prefs(c.user).privacy.story);
+  if (audience === 'public' && !c.user.open) fail(403, 'closed', (ageFrom(c.user.birth) ?? 18) < 18 ? 'النشر العام لعمر 18 وأكبر' : 'فعّل الملف العام من الإعدادات عشان تنشر للجميع');
+  let place = null;
+  if (b.place) { const p = one("SELECT * FROM places WHERE id=? AND state='live'", int(b.place, 1, 1e12)); if (!p) notFound('المكان غير موجود'); place = p.id; }
+  const keep = !!b.keep && audience === 'public', t = now(), caption = text(b.caption, 200, { name: 'التعليق' });
+  const id = tx(() => {
+    const id = Number(run('INSERT INTO stories(user,kind,media,fx,overlay,caption,search,audience,place,secs,created_at,expires_at,comments_on) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      c.me, f.kind, f.id, fxRule(c.user, b.fx), o?.id || null, caption, fold(caption), audience, place, f.kind === 'video' ? Math.max(1, f.secs || 1) : 6, t, keep ? null : t + LIFE, b.talk === false || prefs(c.user).story.comments === 'off' ? 0 : 1).lastInsertRowid);
+    media.link(f.id, 'story', id); if (o) media.link(o.id, 'story', id);
+    return id;
+  });
+  points(c.me, 1); count('story', 1, dayOf()); count(f.kind === 'video' ? 'video' : 'photo', 1, dayOf());
+  const s = one('SELECT * FROM stories WHERE id=?', id), fr = friendIds(c.me).filter((x) => canSee(x, s));
+  emit([...fr, c.me], 'story', { user: c.me });
+  for (const x of fr) if (isBest(x, c.me)) note(x, 'story', { actor: c.me, title: 'نشر بلينكس جديدة', link: `/s/${id}` });
+  if (place) for (const x of all('SELECT user FROM place_follows WHERE place=? AND user<>? LIMIT 5000', place, c.me)) if (audience === 'public' && one('SELECT owner FROM places WHERE id=?', place).owner === c.me) note(x.user, 'story', { actor: c.me, title: 'نشر بلينكس من مكان تتابعه', link: `/s/${id}`, silent: true });
+  return { story: storyView(s, c.me) };
+});
+
+// ---- the "البلينكسات" page
+function groups(rows, me, keyOf, headOf) {
+  const m = new Map();
+  for (const s of rows) { if (!canSee(me, s)) continue; const k = keyOf(s); if (!m.has(k)) m.set(k, { ...headOf(s), stories: [] }); m.get(k).stories.push(storyView(s, me)); }
+  return [...m.values()].map((g) => ({ ...g, seen: g.stories.every((s) => s.seen), at: Math.max(...g.stories.map((s) => s.at)) })).sort((a, b) => a.seen - b.seen || b.at - a.at);
+}
+GET('/api/stories', { flag: 'stories' }, (c) => {
+  const me = c.me, t = now(), fr = friendIds(me), day = t - 30 * DAY;
+  const mine = all(`SELECT * FROM stories WHERE user=? AND ${LIVE} AND expires_at IS NOT NULL ORDER BY id`, me, t).map((s) => storyView(s, me));
+  const friends = fr.length ? groups(all(`SELECT * FROM stories WHERE user IN (${marks(fr)}) AND ${LIVE} AND created_at>? ORDER BY id`, ...fr, t, t - 3 * DAY), me, (s) => s.user, (s) => ({ user: card(user(s.user)) })) : [];
+  const f = new Set(fr);
+  const subs = groups(all(`SELECT * FROM stories WHERE (user IN (SELECT target FROM follows WHERE user=?1) OR place IN (SELECT place FROM place_follows WHERE user=?1)) AND user<>?1 AND audience IN ('public','followers') AND state='live' AND (expires_at IS NULL OR expires_at>?2) AND created_at>?3 ORDER BY id`, me, t, t - 3 * DAY), me, (s) => s.user, (s) => ({ user: card(user(s.user)) })).filter((g) => !f.has(g.user.id));
+  const latest = all(`SELECT * FROM stories WHERE user<>? AND ${LIVE} AND created_at>? ORDER BY id DESC LIMIT 200`, me, t, day).filter((s) => (f.has(s.user) || follows(me, s.user) || (s.place && one('SELECT 1 FROM place_follows WHERE place=? AND user=?', s.place, me))) && canSee(me, s)).slice(0, 40).map((s) => ({ ...storyView(s, me), friend: f.has(s.user) || undefined }));
+  const top = all(`SELECT * FROM stories WHERE audience='public' AND ${LIVE} AND created_at>? ORDER BY views DESC, likes DESC LIMIT 20`, t, t - 7 * DAY).filter((s) => canSee(me, s)).slice(0, 12).map((s) => storyView(s, me));
+  return { mine, friends, subs, latest, top, ads: pickAds(c.user, ['story', 'infeed'], 3) };
+});
+GET('/api/stories/of/:user', { flag: 'stories' }, (c) => {
+  const id = int(c.params.user, 1, 1e12), rows = all(`SELECT * FROM stories WHERE user=? AND ${LIVE} ORDER BY id DESC LIMIT 100`, id, now()).filter((s) => canSee(c.me, s));
+  return { live: rows.filter((s) => s.expires_at).reverse().map((s) => storyView(s, c.me)), kept: rows.filter((s) => !s.expires_at).map((s) => storyView(s, c.me)) };
+});
+
+// ---- explore
+GET('/api/explore', { flag: 'explore' }, (c) => {
+  const tab = oneOf(c.query.tab, ['public', 'friends'], 'public'), off = int(c.query.off, 0, 2000, 0), t = now(), s = String(c.query.q || '').trim();
+  let rows;
+  if (tab === 'friends') { const fr = friendIds(c.me); rows = fr.length ? all(`SELECT * FROM stories WHERE user IN (${marks(fr)}) AND ${LIVE} ORDER BY id DESC LIMIT 24 OFFSET ?`, ...fr, t, off) : []; }
+  else rows = all(`SELECT *, (likes*3 + comments*4 + shares*5 + views*0.2 + 1 + (boosted_until>?1)*60) / ((?1-created_at)/3600000.0 + 3) AS heat FROM stories
+      WHERE audience='public' AND state='live' AND (expires_at IS NULL OR expires_at>?1) AND (?2='' OR search LIKE ?3 ESCAPE '\\' OR user IN (SELECT id FROM users WHERE search LIKE ?3 ESCAPE '\\') OR place IN (SELECT id FROM places WHERE search LIKE ?3 ESCAPE '\\'))
+      ORDER BY heat DESC, id DESC LIMIT 24 OFFSET ?4`, t, fold(s), like(s), off);
+  const list = rows.filter((x) => canSee(c.me, x)).map((x) => storyView(x, c.me));
+  return { list, more: rows.length === 24, next: off + rows.length, ads: off === 0 && !s ? pickAds(c.user, ['featured', 'infeed'], 2) : [] };
+});
+
+// ---- one story
+const find = (c) => { const s = one('SELECT * FROM stories WHERE id=?', int(c.params.id, 1, 1e12)); if (!s || (!canSee(c.me, s) && !(s.audience === 'public' && can(c.user, 'content')))) notFound('هذه البلينكس انتهت أو انحذفت'); return s; };
+GET('/api/stories/:id', { flag: 'stories' }, (c) => ({ story: storyView(find(c), c.me) }));
+POST('/api/stories/:id/view', { limit: [600, 60] }, (c) => {
+  const s = find(c); if (s.user === c.me) return { ok: true }; const t = now();
+  const had = one('SELECT 1 FROM story_views WHERE story=? AND user=?', s.id, c.me);
+  run('INSERT INTO story_views(story,user,first_at,last_at) VALUES(?,?,?,?) ON CONFLICT(story,user) DO UPDATE SET last_at=excluded.last_at, times=times+1', s.id, c.me, t, t);
+  if (!had) { run('UPDATE stories SET views=views+1 WHERE id=?', s.id); count('view', 1, dayOf()); }
+  return { ok: true };
+});
+POST('/api/stories/:id/like', { limit: [120, 60] }, (c) => {
+  const s = find(c), had = one('SELECT 1 FROM story_likes WHERE story=? AND user=?', s.id, c.me);
+  if (had) run('DELETE FROM story_likes WHERE story=? AND user=?', s.id, c.me); else { run('INSERT INTO story_likes(story,user,at) VALUES(?,?,?)', s.id, c.me, now()); note(s.user, 'like', { actor: c.me, title: 'أعجبه بلينكس لك', link: `/s/${s.id}` }); }
+  run('UPDATE stories SET likes=(SELECT COUNT(*) FROM story_likes WHERE story=?1) WHERE id=?1', s.id);
+  return { liked: !had, likes: val('SELECT likes FROM stories WHERE id=?', s.id) };
+});
+GET('/api/stories/:id/viewers', (c) => {
+  const s = find(c); if (s.user !== c.me) denied(); const plus = isPlus(c.user);
+  const rows = all('SELECT v.*, (SELECT 1 FROM story_likes l WHERE l.story=v.story AND l.user=v.user) liked FROM story_views v WHERE story=? ORDER BY last_at DESC LIMIT 500', s.id);
+  // the time of each view and how often it was watched again are PLUS features
+  return { plus, list: rows.map((v) => ({ ...card(user(v.user)), liked: !!v.liked, at: plus ? v.first_at : undefined, times: plus && v.times > 1 ? v.times : undefined })) };
+});
+POST('/api/stories/:id/reply', { flag: 'chat', limit: [60, 600] }, (c) => {
+  const s = find(c); if (s.user === c.me) bad('هذه بلينكستك'); mayMessage(c.me, s.user);
+  const conv = dm(c.me, s.user); post(conv, c.me, { kind: 'story', body: text(c.body.body, 500, { min: 1, name: 'الرد', lines: true }), meta: { id: s.id, by: card(user(s.user)), caption: s.caption, video: s.kind === 'video', reply: true } });
+  return { conv };
+});
+const mayTalk = (c, s) => { if (!s.comments_on) fail(403, 'closed', 'التعليقات مقفلة'); const o = user(s.user), rule = prefs(o).story.comments; if (s.user !== c.me && (rule === 'off' || (rule === 'friends' && !areFriends(c.me, s.user)))) fail(403, 'closed', rule === 'off' ? 'التعليقات مقفلة' : 'التعليق للأصدقاء فقط'); };
+GET('/api/stories/:id/comments', (c) => {
+  const s = find(c), rows = all('SELECT * FROM story_comments WHERE story=? ORDER BY priority DESC, id DESC LIMIT 200', s.id).filter((x) => !blocked(c.me, x.user));
+  return { list: rows.map((x) => ({ id: x.id, user: card(user(x.user)), body: x.body, at: x.created_at, top: !!x.priority || undefined, mine: x.user === c.me || undefined })), open: !!s.comments_on, owner: s.user === c.me };
+});
+POST('/api/stories/:id/comments', { flag: 'comments', limit: [20, 60] }, (c) => {
+  const s = find(c); mayTalk(c, s); if (s.audience !== 'public' && s.audience !== 'followers') fail(403, 'closed', 'التعليقات على البلينكسات العامة. رد على صاحبها برسالة.');
+  const body = text(c.body.body, 300, { min: 1, name: 'التعليق' });
+  const id = Number(run('INSERT INTO story_comments(story,user,body,priority,created_at) VALUES(?,?,?,?,?)', s.id, c.me, body, isPlus(c.user) ? 1 : 0, now()).lastInsertRowid);
+  run('UPDATE stories SET comments=comments+1 WHERE id=?', s.id); count('comment', 1, dayOf());
+  note(s.user, 'comment', { actor: c.me, title: `علّق: ${body.slice(0, 60)}`, link: `/s/${s.id}` });
+  return { comment: { id, user: card(c.user), body, at: now(), mine: true, top: isPlus(c.user) || undefined } };
+});
+DEL('/api/comments/:id', (c) => {
+  const x = one('SELECT x.*, s.user owner FROM story_comments x JOIN stories s ON s.id=x.story WHERE x.id=?', int(c.params.id, 1, 1e12)); if (!x) notFound();
+  if (x.user !== c.me && x.owner !== c.me && !can(c.user, 'content')) denied();
+  run('DELETE FROM story_comments WHERE id=?', x.id); run('UPDATE stories SET comments=MAX(0,comments-1) WHERE id=?', x.story); return { ok: true };
+});
+PATCH('/api/stories/:id', (c) => {
+  const s = find(c); if (s.user !== c.me) denied();
+  if ('talk' in c.body) run('UPDATE stories SET comments_on=? WHERE id=?', c.body.talk ? 1 : 0, s.id);
+  if ('audience' in c.body) { const a = oneOf(c.body.audience, ['friends', 'best', 'followers', 'public']); if (a === 'public' && !c.user.open) fail(403, 'closed', 'فعّل الملف العام أول'); run('UPDATE stories SET audience=? WHERE id=?', a, s.id); }
+  if ('keep' in c.body) { if (c.body.keep && s.audience !== 'public') bad('الإبقاء الدائم للبلينكسات العامة'); run('UPDATE stories SET expires_at=? WHERE id=?', c.body.keep ? null : Math.max(now() + HOUR, s.created_at + LIFE), s.id); }
+  return { story: storyView(one('SELECT * FROM stories WHERE id=?', s.id), c.me) };
+});
+POST('/api/stories/:id/boost', (c) => {
+  const s = find(c); if (s.user !== c.me) denied(); if (!isPlus(c.user)) fail(402, 'plus', 'تعزيز البلينكس ضمن BLINKCHAT PLUS'); if (s.audience !== 'public') bad('التعزيز للبلينكسات العامة');
+  const last = val("SELECT MAX(created_at) FROM audit WHERE admin=? AND action='me.boost'", c.me); if (last && last > now() - 7 * DAY) bad('عززت بلينكس هذا الأسبوع. تقدر مرة كل 7 أيام.');
+  run('UPDATE stories SET boosted_until=? WHERE id=?', now() + DAY, s.id); run("INSERT INTO audit(admin,action,target,created_at) VALUES(?,'me.boost',?,?)", c.me, String(s.id), now());
+  return { story: storyView(one('SELECT * FROM stories WHERE id=?', s.id), c.me) };
+});
+export function dropStory(s, keepCopy = false) {
+  if (keepCopy) toMemories(s);
+  media.unlink('story', s.id); run('DELETE FROM stories WHERE id=?', s.id);
+}
+DEL('/api/stories/:id', (c) => { const s = find(c); if (s.user !== c.me) denied(); dropStory(s); emit([c.me, ...friendIds(c.me)], 'story', { user: c.me }); return { ok: true }; });
+
+// ---- memories: my own photos, kept until I delete them, up to the space of my plan
+export const quota = (u) => (isPlus(u) ? S().plus.plusMb : S().plus.freeMb) * 1048576;
+function keepIn(uid, x) { const id = Number(run('INSERT INTO memories(user,kind,media,fx,overlay,caption,created_at) VALUES(?,?,?,?,?,?,?)', uid, x.kind, x.media, x.fx || '', x.overlay || null, x.caption || '', x.at || now()).lastInsertRowid); media.link(x.media, 'memory', id); if (x.overlay) media.link(x.overlay, 'memory', id); return id; }
+function toMemories(s) {
+  const u = user(s.user); if (!u || u.demo || !prefs(u).story.autosave || one('SELECT 1 FROM memories WHERE user=? AND media=?', s.user, s.media)) return;
+  const size = one('SELECT size FROM media WHERE id=?', s.media)?.size; if (!size || media.usage(s.user) + size > quota(u)) return;
+  keepIn(s.user, { ...s, at: s.created_at });
+}
+const memView = (m) => ({ id: m.id, kind: m.kind, media: media.info(m.media), fx: m.fx || undefined, overlay: m.overlay || undefined, caption: m.caption || undefined, at: m.created_at });
+GET('/api/memories', (c) => { const rows = all('SELECT * FROM memories WHERE user=? AND id<? ORDER BY created_at DESC, id DESC LIMIT 60', c.me, int(c.query.before, 1, 1e15, 1e15)); return { list: rows.map(memView), more: rows.length === 60, used: media.usage(c.me), quota: quota(c.user) }; });
+POST('/api/memories', { limit: [60, 600] }, (c) => {
+  const f = media.take(c, c.body.media, ['image', 'video']), o = media.take(c, c.body.overlay, ['image'], { optional: true });
+  if (media.usage(c.me) + f.size > quota(c.user)) fail(402, isPlus(c.user) ? 'full' : 'plus', isPlus(c.user) ? 'مساحة الذكريات ممتلئة، احذف القديم' : 'مساحة الذكريات ممتلئة. احذف القديم أو كبّرها مع PLUS.');
+  const had = one('SELECT * FROM memories WHERE user=? AND media=?', c.me, f.id); if (had) return { memory: memView(had) };
+  return { memory: memView(one('SELECT * FROM memories WHERE id=?', keepIn(c.me, { kind: f.kind, media: f.id, fx: fxRule(c.user, c.body.fx), overlay: o?.id, caption: text(c.body.caption, 200) }))) };
+});
+DEL('/api/memories/:id', (c) => { const m = one('SELECT * FROM memories WHERE id=? AND user=?', int(c.params.id, 1, 1e12), c.me); if (!m) notFound(); media.unlink('memory', m.id); run('DELETE FROM memories WHERE id=?', m.id); return { ok: true }; });
+// a memory can be sent or published again without uploading it twice
+export function expireStories() { const rows = all("SELECT * FROM stories WHERE expires_at IS NOT NULL AND expires_at<? LIMIT 1000", now()); for (const s of rows) dropStory(s, s.state === 'live'); return rows.length; }
+
+GET('/api/stats', (c) => {
+  const d = dayOf(), t = now() - 30 * DAY;
+  return { views: val('SELECT COALESCE(SUM(views),0) FROM stories WHERE user=?', c.me), likes: val('SELECT COALESCE(SUM(likes),0) FROM stories WHERE user=?', c.me), comments: val('SELECT COALESCE(SUM(comments),0) FROM stories WHERE user=?', c.me), stories: val('SELECT COUNT(*) FROM stories WHERE user=?', c.me),
+    profile: c.user.views, score: c.user.score, snaps: val("SELECT COUNT(*) FROM messages WHERE sender=? AND kind='snap'", c.me), visits: val('SELECT COUNT(*) FROM checkins WHERE user=?', c.me), reviews: val('SELECT COUNT(*) FROM reviews WHERE user=?', c.me),
+    streaks: val("SELECT COUNT(*) FROM friends WHERE (a=?1 OR b=?1) AND streak>0 AND streak_day>=?2", c.me, d - 1), best: val("SELECT COALESCE(MAX(streak),0) FROM friends WHERE (a=?1 OR b=?1)", c.me),
+    days: Array.from({ length: 14 }, (_, i) => { const x = d - 13 + i, a = x * DAY - 3 * HOUR; return { day: x, n: a + DAY < t ? 0 : val('SELECT COUNT(*) FROM story_views v JOIN stories s ON s.id=v.story WHERE s.user=? AND v.first_at>=? AND v.first_at<?', c.me, a, a + DAY) }; }) };
+});

@@ -1,0 +1,193 @@
+// One SQLite file (WAL mode) holds everything except the photos and videos, which are plain files next to it.
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { cfg } from './config.js';
+
+fs.mkdirSync(cfg.dataDir, { recursive: true, mode: 0o700 });
+export const dbFile = path.join(cfg.dataDir, 'blinkchat.db');
+export const db = new DatabaseSync(dbFile);
+db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA temp_store=MEMORY;');
+
+const cache = new Map();
+export function q(sql) {
+  let s = cache.get(sql);
+  if (!s) { s = db.prepare(sql); cache.set(sql, s); }
+  return s;
+}
+export const one = (sql, ...a) => q(sql).get(...a);
+export const all = (sql, ...a) => q(sql).all(...a);
+export const run = (sql, ...a) => q(sql).run(...a);
+export const val = (sql, ...a) => { const r = q(sql).get(...a); return r ? Object.values(r)[0] : undefined; };
+export const marks = (list) => list.map(() => '?').join(',');
+
+let depth = 0;
+export function tx(fn) {
+  if (depth) return fn();
+  db.exec('BEGIN IMMEDIATE'); depth++;
+  try { const r = fn(); db.exec('COMMIT'); return r; }
+  catch (e) { db.exec('ROLLBACK'); throw e; }
+  finally { depth--; }
+}
+
+const V1 = `
+CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL);
+
+CREATE TABLE users(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT NOT NULL, ukey TEXT NOT NULL UNIQUE, name TEXT NOT NULL, search TEXT NOT NULL DEFAULT '',
+  phone TEXT UNIQUE, email TEXT UNIQUE, phone_ok INTEGER NOT NULL DEFAULT 0, email_ok INTEGER NOT NULL DEFAULT 0,
+  pass TEXT, birth TEXT, gender TEXT, city TEXT NOT NULL DEFAULT '', bio TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT '', status_at INTEGER,
+  avatar TEXT, cover TEXT, character TEXT,
+  account TEXT NOT NULL DEFAULT 'personal', open INTEGER NOT NULL DEFAULT 1,
+  verified INTEGER NOT NULL DEFAULT 0, plus_until INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0,
+  prefs TEXT NOT NULL DEFAULT '{}', interests TEXT NOT NULL DEFAULT '[]',
+  admin_role TEXT, admin_perms TEXT, totp TEXT, totp_on INTEGER NOT NULL DEFAULT 0, totp_last INTEGER NOT NULL DEFAULT 0,
+  state TEXT NOT NULL DEFAULT 'active', state_until INTEGER, state_note TEXT,
+  demo INTEGER NOT NULL DEFAULT 0, views INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL, seen_at INTEGER NOT NULL DEFAULT 0, deleted_at INTEGER);
+CREATE INDEX users_search ON users(search);
+CREATE INDEX users_created ON users(created_at);
+CREATE INDEX users_seen ON users(seen_at);
+
+CREATE TABLE sessions(id TEXT PRIMARY KEY, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL,
+  used_at INTEGER NOT NULL, ip TEXT, agent TEXT, admin_until INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX sessions_user ON sessions(user);
+CREATE TABLE codes(id INTEGER PRIMARY KEY AUTOINCREMENT, user INTEGER REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, target TEXT,
+  hash TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER);
+CREATE INDEX codes_user ON codes(user, kind);
+
+CREATE TABLE names(ukey TEXT PRIMARY KEY, note TEXT NOT NULL DEFAULT '', price REAL, created_by INTEGER, created_at INTEGER NOT NULL);
+CREATE TABLE name_requests(id INTEGER PRIMARY KEY AUTOINCREMENT, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, wanted TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'pending', reply TEXT, handled_by INTEGER, created_at INTEGER NOT NULL, handled_at INTEGER);
+
+CREATE TABLE friends(a INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, b INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  asked_by INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, accepted_at INTEGER,
+  streak INTEGER NOT NULL DEFAULT 0, streak_day INTEGER NOT NULL DEFAULT 0, a_day INTEGER NOT NULL DEFAULT 0, b_day INTEGER NOT NULL DEFAULT 0,
+  lost INTEGER NOT NULL DEFAULT 0, lost_at INTEGER, best_a INTEGER NOT NULL DEFAULT 0, best_b INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(a,b), CHECK(a<b));
+CREATE INDEX friends_b ON friends(b);
+CREATE TABLE follows(user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, target INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL, PRIMARY KEY(user,target));
+CREATE INDEX follows_target ON follows(target);
+CREATE TABLE blocks(user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, target INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL, PRIMARY KEY(user,target));
+CREATE INDEX blocks_target ON blocks(target);
+
+CREATE TABLE media(id TEXT PRIMARY KEY, owner INTEGER REFERENCES users(id) ON DELETE SET NULL, kind TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL,
+  w INTEGER, h INTEGER, secs REAL, thumb INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+CREATE INDEX media_owner ON media(owner);
+CREATE TABLE media_refs(media TEXT NOT NULL REFERENCES media(id) ON DELETE CASCADE, scope TEXT NOT NULL, ref INTEGER NOT NULL, PRIMARY KEY(media,scope,ref));
+CREATE INDEX media_refs_ref ON media_refs(scope, ref);
+
+CREATE TABLE convs(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, pair TEXT UNIQUE, name TEXT NOT NULL DEFAULT '', avatar TEXT, owner INTEGER,
+  ttl TEXT NOT NULL DEFAULT 'off', created_at INTEGER NOT NULL, last_id INTEGER NOT NULL DEFAULT 0, last_at INTEGER NOT NULL);
+CREATE TABLE members(conv INTEGER NOT NULL REFERENCES convs(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL DEFAULT 'member', joined_at INTEGER NOT NULL, read_id INTEGER NOT NULL DEFAULT 0, got_id INTEGER NOT NULL DEFAULT 0,
+  cleared_id INTEGER NOT NULL DEFAULT 0, muted_until INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0, wall TEXT, PRIMARY KEY(conv,user));
+CREATE INDEX members_user ON members(user);
+CREATE TABLE messages(id INTEGER PRIMARY KEY AUTOINCREMENT, conv INTEGER NOT NULL REFERENCES convs(id) ON DELETE CASCADE, sender INTEGER NOT NULL,
+  kind TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', media TEXT, meta TEXT NOT NULL DEFAULT '{}', reply_to INTEGER, cid TEXT,
+  created_at INTEGER NOT NULL, expires_at INTEGER, deleted INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX messages_conv ON messages(conv, id);
+CREATE INDEX messages_expire ON messages(expires_at) WHERE expires_at IS NOT NULL;
+CREATE UNIQUE INDEX messages_cid ON messages(sender, conv, cid) WHERE cid IS NOT NULL;
+CREATE TABLE snap_views(msg INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE, user INTEGER NOT NULL, opened_at INTEGER, plays INTEGER NOT NULL DEFAULT 0,
+  saved_at INTEGER, PRIMARY KEY(msg,user));
+CREATE TABLE saved_msgs(msg INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE, user INTEGER NOT NULL, PRIMARY KEY(msg,user));
+
+CREATE TABLE stories(id INTEGER PRIMARY KEY AUTOINCREMENT, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, media TEXT NOT NULL,
+  fx TEXT NOT NULL DEFAULT '', overlay TEXT, caption TEXT NOT NULL DEFAULT '', search TEXT NOT NULL DEFAULT '', audience TEXT NOT NULL DEFAULT 'friends', place INTEGER,
+  secs REAL NOT NULL DEFAULT 6, created_at INTEGER NOT NULL, expires_at INTEGER, views INTEGER NOT NULL DEFAULT 0, likes INTEGER NOT NULL DEFAULT 0,
+  comments INTEGER NOT NULL DEFAULT 0, shares INTEGER NOT NULL DEFAULT 0, boosted_until INTEGER NOT NULL DEFAULT 0, comments_on INTEGER NOT NULL DEFAULT 1,
+  state TEXT NOT NULL DEFAULT 'live');
+CREATE INDEX stories_user ON stories(user, created_at);
+CREATE INDEX stories_live ON stories(state, audience, created_at);
+CREATE INDEX stories_place ON stories(place) WHERE place IS NOT NULL;
+CREATE TABLE story_views(story INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE, user INTEGER NOT NULL, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL,
+  times INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(story,user));
+CREATE TABLE story_likes(story INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE, user INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(story,user));
+CREATE TABLE story_comments(id INTEGER PRIMARY KEY AUTOINCREMENT, story INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body TEXT NOT NULL, priority INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+CREATE INDEX story_comments_story ON story_comments(story, id);
+CREATE TABLE memories(id INTEGER PRIMARY KEY AUTOINCREMENT, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, media TEXT NOT NULL,
+  fx TEXT NOT NULL DEFAULT '', overlay TEXT, caption TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
+CREATE INDEX memories_user ON memories(user, id);
+
+CREATE TABLE places(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, search TEXT NOT NULL DEFAULT '', category TEXT NOT NULL, about TEXT NOT NULL DEFAULT '',
+  lat REAL NOT NULL, lng REAL NOT NULL, city TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', website TEXT NOT NULL DEFAULT '',
+  hours TEXT NOT NULL DEFAULT '', cover TEXT, logo TEXT, owner INTEGER REFERENCES users(id) ON DELETE SET NULL, added_by INTEGER, source TEXT NOT NULL DEFAULT 'user', osm TEXT UNIQUE,
+  state TEXT NOT NULL DEFAULT 'pending', note TEXT, verified INTEGER NOT NULL DEFAULT 0, featured_until INTEGER NOT NULL DEFAULT 0,
+  stars REAL NOT NULL DEFAULT 0, ratings INTEGER NOT NULL DEFAULT 0, demo INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+CREATE INDEX places_geo ON places(state, lat, lng);
+CREATE INDEX places_owner ON places(owner);
+CREATE TABLE place_photos(id INTEGER PRIMARY KEY AUTOINCREMENT, place INTEGER NOT NULL REFERENCES places(id) ON DELETE CASCADE, media TEXT NOT NULL, user INTEGER, created_at INTEGER NOT NULL);
+CREATE INDEX place_photos_place ON place_photos(place);
+CREATE TABLE place_follows(place INTEGER NOT NULL REFERENCES places(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY(place,user));
+CREATE TABLE place_saves(place INTEGER NOT NULL REFERENCES places(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY(place,user));
+CREATE TABLE checkins(id INTEGER PRIMARY KEY AUTOINCREMENT, place INTEGER NOT NULL REFERENCES places(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  shared INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+CREATE INDEX checkins_user ON checkins(user, id);
+CREATE INDEX checkins_place ON checkins(place, id);
+CREATE TABLE reviews(id INTEGER PRIMARY KEY AUTOINCREMENT, place INTEGER NOT NULL REFERENCES places(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  stars INTEGER NOT NULL, body TEXT NOT NULL DEFAULT '', media TEXT NOT NULL DEFAULT '[]', reply TEXT, reply_at INTEGER, created_at INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'live', UNIQUE(place,user));
+CREATE TABLE offers(id INTEGER PRIMARY KEY AUTOINCREMENT, place INTEGER NOT NULL REFERENCES places(id) ON DELETE CASCADE, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '',
+  percent INTEGER NOT NULL DEFAULT 0, code TEXT NOT NULL DEFAULT '', media TEXT, starts INTEGER NOT NULL, ends INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'live', created_at INTEGER NOT NULL);
+CREATE INDEX offers_place ON offers(place);
+
+CREATE TABLE merchants(user INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, business TEXT NOT NULL, category TEXT NOT NULL, licence TEXT NOT NULL DEFAULT '',
+  place INTEGER, state TEXT NOT NULL DEFAULT 'pending', note TEXT, verified INTEGER NOT NULL DEFAULT 0, doc TEXT, doc_state TEXT NOT NULL DEFAULT 'none',
+  balance REAL NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, approved_at INTEGER);
+
+CREATE TABLE ads(id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, place INTEGER, type TEXT NOT NULL, title TEXT NOT NULL,
+  body TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'image', media TEXT, category TEXT NOT NULL DEFAULT 'other', cta TEXT NOT NULL DEFAULT '', url TEXT NOT NULL DEFAULT '',
+  cities TEXT NOT NULL DEFAULT '[]', gender TEXT NOT NULL DEFAULT 'all', age_min INTEGER NOT NULL DEFAULT 18, age_max INTEGER NOT NULL DEFAULT 50, interests TEXT NOT NULL DEFAULT '[]',
+  budget_kind TEXT NOT NULL DEFAULT 'daily', budget REAL NOT NULL DEFAULT 0, starts INTEGER NOT NULL, ends INTEGER NOT NULL,
+  state TEXT NOT NULL DEFAULT 'review', note TEXT, spent REAL NOT NULL DEFAULT 0, views INTEGER NOT NULL DEFAULT 0, clicks INTEGER NOT NULL DEFAULT 0, likes INTEGER NOT NULL DEFAULT 0,
+  shares INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, approved_at INTEGER);
+CREATE INDEX ads_state ON ads(state, starts, ends);
+CREATE INDEX ads_owner ON ads(owner);
+CREATE TABLE ad_days(ad INTEGER NOT NULL REFERENCES ads(id) ON DELETE CASCADE, day INTEGER NOT NULL, views INTEGER NOT NULL DEFAULT 0, clicks INTEGER NOT NULL DEFAULT 0,
+  engage INTEGER NOT NULL DEFAULT 0, spent REAL NOT NULL DEFAULT 0, PRIMARY KEY(ad,day));
+CREATE TABLE ad_seen(ad INTEGER NOT NULL REFERENCES ads(id) ON DELETE CASCADE, user INTEGER NOT NULL, day INTEGER NOT NULL, views INTEGER NOT NULL DEFAULT 0, clicks INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(ad,user,day));
+CREATE TABLE ad_saves(ad INTEGER NOT NULL REFERENCES ads(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY(ad,user));
+CREATE TABLE ad_likes(ad INTEGER NOT NULL REFERENCES ads(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(ad,user));
+CREATE TABLE ad_alerts(merchant INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(merchant,user));
+
+CREATE TABLE payments(id INTEGER PRIMARY KEY AUTOINCREMENT, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, plan TEXT, for_user INTEGER, amount REAL NOT NULL,
+  code TEXT NOT NULL UNIQUE, state TEXT NOT NULL DEFAULT 'pending', note TEXT NOT NULL DEFAULT '', reply TEXT, handled_by INTEGER, created_at INTEGER NOT NULL, handled_at INTEGER);
+CREATE INDEX payments_user ON payments(user);
+CREATE INDEX payments_state ON payments(state, kind);
+CREATE TABLE plus_passes(id INTEGER PRIMARY KEY AUTOINCREMENT, giver INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, taker INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL);
+
+CREATE TABLE locations(user INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, lat REAL NOT NULL, lng REAL NOT NULL, acc REAL, at INTEGER NOT NULL);
+
+CREATE TABLE notes(id INTEGER PRIMARY KEY AUTOINCREMENT, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, actor INTEGER, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '',
+  link TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, read_at INTEGER);
+CREATE INDEX notes_user ON notes(user, id);
+CREATE TABLE push_subs(endpoint TEXT PRIMARY KEY, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, session TEXT, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE INDEX push_user ON push_subs(user);
+
+CREATE TABLE reports(id INTEGER PRIMARY KEY AUTOINCREMENT, reporter INTEGER NOT NULL, kind TEXT NOT NULL, ref INTEGER NOT NULL, about INTEGER, reason TEXT NOT NULL, details TEXT NOT NULL DEFAULT '',
+  copy TEXT NOT NULL DEFAULT '{}', state TEXT NOT NULL DEFAULT 'open', action TEXT, handled_by INTEGER, created_at INTEGER NOT NULL, handled_at INTEGER);
+CREATE INDEX reports_state ON reports(state, id);
+CREATE TABLE tickets(id INTEGER PRIMARY KEY AUTOINCREMENT, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, body TEXT NOT NULL, media TEXT, state TEXT NOT NULL DEFAULT 'open',
+  reply TEXT, handled_by INTEGER, created_at INTEGER NOT NULL, handled_at INTEGER);
+CREATE TABLE audit(id INTEGER PRIMARY KEY AUTOINCREMENT, admin INTEGER, action TEXT NOT NULL, target TEXT NOT NULL DEFAULT '', details TEXT NOT NULL DEFAULT '', ip TEXT, created_at INTEGER NOT NULL);
+CREATE TABLE counters(day INTEGER NOT NULL, name TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(day,name));
+`;
+
+const STEPS = [V1];
+export function migrate() {
+  const at = val('PRAGMA user_version');
+  if (at > STEPS.length) throw new Error(`the data was written by a newer version (schema ${at}); this one knows ${STEPS.length}`);
+  for (let i = at; i < STEPS.length; i++) {
+    db.exec('BEGIN IMMEDIATE');
+    try { db.exec(STEPS[i]); db.exec(`PRAGMA user_version=${i + 1}`); db.exec('COMMIT'); }
+    catch (e) { db.exec('ROLLBACK'); throw e; }
+  }
+  return { from: at, to: STEPS.length };
+}
+export const count = (name, n = 1, day) => run('INSERT INTO counters(day,name,n) VALUES(?,?,?) ON CONFLICT(day,name) DO UPDATE SET n=n+excluded.n', day, name, n);
+migrate();

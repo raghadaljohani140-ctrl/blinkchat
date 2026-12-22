@@ -1,0 +1,60 @@
+// Notifications to phones when the app is closed: Web Push (RFC 8030/8291/8292) with nothing but Node's own crypto.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { cfg } from '../config.js';
+import { all, run } from '../db.js';
+import { bad, log, now } from './util.js';
+
+const file = path.join(cfg.dataDir, 'vapid.json');
+if (!fs.existsSync(file)) {
+  const { privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  fs.writeFileSync(file, JSON.stringify(privateKey.export({ format: 'jwk' })), { mode: 0o600 });
+}
+const jwk = JSON.parse(fs.readFileSync(file, 'utf8'));
+const signKey = crypto.createPrivateKey({ key: jwk, format: 'jwk' });
+export const publicKey = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, 'base64url'), Buffer.from(jwk.y, 'base64url')]).toString('base64url');
+
+const HOSTS = [/(^|\.)googleapis\.com$/, /(^|\.)push\.apple\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/];
+export function checkEndpoint(url) {
+  try {
+    const u = new URL(url);
+    if (cfg.pushAnyHost) return u.href;
+    if (u.protocol === 'https:' && !u.port && url.length < 1200 && HOSTS.some((h) => h.test(u.hostname))) return u.href;
+  } catch { /* refused below */ }
+  return bad('جهازك ما يدعم التنبيهات');
+}
+const mac = (k, ...d) => { const h = crypto.createHmac('sha256', k); d.forEach((x) => h.update(x)); return h.digest(); };
+export function encrypt(payload, p256dh, auth) {
+  const ua = Buffer.from(p256dh, 'base64url'), secret = Buffer.from(auth, 'base64url');
+  const e = crypto.createECDH('prime256v1'); const pub = e.generateKeys();
+  const ikm = mac(mac(secret, e.computeSecret(ua)), 'WebPush: info\0', ua, pub, Buffer.from([1]));
+  const salt = crypto.randomBytes(16), prk = mac(salt, ikm);
+  const cek = mac(prk, 'Content-Encoding: aes128gcm\0', Buffer.from([1])).subarray(0, 16);
+  const nonce = mac(prk, 'Content-Encoding: nonce\0', Buffer.from([1])).subarray(0, 12);
+  const c = crypto.createCipheriv('aes-128-gcm', cek, nonce);
+  const data = Buffer.concat([c.update(Buffer.concat([Buffer.from(payload), Buffer.from([2])])), c.final(), c.getAuthTag()]);
+  const head = Buffer.alloc(21); salt.copy(head); head.writeUInt32BE(4096, 16); head[20] = pub.length;
+  return Buffer.concat([head, pub, data]);
+}
+export function vapid(endpoint) {
+  const enc = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const body = `${enc({ typ: 'JWT', alg: 'ES256' })}.${enc({ aud: new URL(endpoint).origin, exp: Math.floor(now() / 1000) + 12 * 3600, sub: cfg.siteUrl.startsWith('https://') ? cfg.siteUrl : 'mailto:admin@example.com' })}`;
+  const sig = crypto.sign('sha256', Buffer.from(body), { key: signKey, dsaEncoding: 'ieee-p1363' }).toString('base64url');
+  return `vapid t=${body}.${sig}, k=${publicKey}`;
+}
+async function deliver(sub, msg) {
+  try {
+    const r = await fetch(sub.endpoint, { method: 'POST', signal: AbortSignal.timeout(15e3), redirect: 'error',
+      headers: { TTL: String(msg.ttl ?? 86400), Urgency: msg.urgent ? 'high' : 'normal', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: vapid(sub.endpoint) },
+      body: encrypt(JSON.stringify(msg), sub.p256dh, sub.auth) });
+    if (r.status === 404 || r.status === 410) run('DELETE FROM push_subs WHERE endpoint=?', sub.endpoint);
+    else if (!r.ok) log('push', new URL(sub.endpoint).hostname, r.status);
+    return r.ok;
+  } catch (e) { log('push failed', String(e?.cause?.code || e?.message || e).slice(0, 120)); return false; }
+}
+export async function push(user, msg) {
+  const subs = all('SELECT * FROM push_subs WHERE user=?', user);
+  const r = await Promise.all(subs.map((s) => deliver(s, msg)));
+  return r.filter(Boolean).length;
+}

@@ -1,0 +1,274 @@
+import { all, count, one, run, tx, val } from '../db.js';
+import { DAY, ageFrom, bad, dayOf, email, fail, fold, json, latinDigits, now, oneOf, phone, text } from '../lib/util.js';
+import { DEL, GET, PATCH, POST, forget, limit } from '../lib/http.js';
+import { S } from '../lib/settings.js';
+import { checkPass, checkTotp, clearCookie, endOthers, endSession, hashPass, makeCode, newTotp, startSession, useCode } from '../lib/auth.js';
+import { counts, isPlus, mergePrefs, owner, prefs, user } from '../lib/people.js';
+import { dropUser } from '../lib/live.js';
+import { look, mustBeFree } from '../lib/names.js';
+import { mailOn, sendMail } from '../lib/mail.js';
+import * as media from '../lib/media.js';
+import { unread } from '../lib/notify.js';
+import { publicKey } from '../lib/push.js';
+import { VERSION, cfg } from '../config.js';
+
+
+export function meView(u) {
+  const m = one('SELECT state,verified,place,balance,doc_state,note FROM merchants WHERE user=?', u.id);
+  return { id: u.id, username: u.username, name: u.name, phone: u.phone, email: u.email, emailOk: !!u.email_ok, phoneOk: !!u.phone_ok, birth: u.birth, gender: u.gender, city: u.city, bio: u.bio, status: u.status, statusAt: u.status_at,
+    avatar: u.avatar, cover: u.cover, look: json(u.character, null), open: !!u.open, verified: !!u.verified, plus: isPlus(u), plusUntil: isPlus(u) ? u.plus_until : 0, score: u.score, prefs: prefs(u), interests: json(u.interests, []),
+    account: u.account, merchant: m ? { state: m.state, verified: !!m.verified, place: m.place, balance: m.balance, doc: m.doc_state, note: m.note } : null,
+    admin: u.admin_role || undefined, perms: u.admin_role ? json(u.admin_perms, []) : undefined, totp: !!u.totp_on, since: u.created_at, counts: counts(u.id) };
+}
+export function publicConfig() {
+  const s = S();
+  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, pay: s.pay.iban ? s.pay : null, mail: mailOn(), pushKey: publicKey,
+    ready: !!owner(), ice: undefined };
+}
+const passRule = (p) => { if (typeof p !== 'string' || [...p].length < 8) bad('كلمة المرور 8 خانات على الأقل'); if (p.length > 200) bad('كلمة المرور طويلة'); if (/^(\d)\1+$|^12345678|^password/i.test(p)) bad('كلمة المرور سهلة. اختر أصعب منها'); return p; };
+const byLogin = (v) => {
+  const s = latinDigits(v).trim(), e = email(s), p = !e && phone(s);
+  return (e && one('SELECT * FROM users WHERE email=?', e)) || (p && one('SELECT * FROM users WHERE phone=?', p)) || one('SELECT * FROM users WHERE ukey=?', s.toLowerCase().replace(/^@/, ''));
+};
+const STOP = { banned: 'هذا الحساب محظور', suspended: 'هذا الحساب موقوف مؤقتًا' };
+
+export function createUser(f) {
+  const t = now();
+  return Number(run('INSERT INTO users(username,ukey,name,search,phone,email,pass,birth,gender,city,created_at,seen_at,admin_role,demo,open,account,prefs) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    f.username, f.username, f.name, fold(`${f.name} ${f.username}`), f.phone || null, f.email || null, f.pass || null, f.birth || null, f.gender || null, f.city || '', f.at || t, t, f.admin || null, f.demo ? 1 : 0, f.open === false ? 0 : 1, f.account || 'personal', JSON.stringify(f.prefs || {})).lastInsertRowid);
+}
+export function birthRule(v) {
+  const s = latinDigits(v), a = ageFrom(s);
+  if (a === null || a > 110 || a < 0) bad('تاريخ الميلاد غير صحيح');
+  if (a < S().signup.minAge) fail(403, 'too_young', `التطبيق لعمر ${S().signup.minAge} سنة وأكبر`);
+  return s;
+}
+
+GET('/api/config', { auth: false, always: true }, () => publicConfig());
+GET('/api/me', { auth: false, always: true }, (c) => ({ user: c.user ? meView(c.user) : null, unread: c.user ? unread(c.me) : 0, config: publicConfig() }));
+GET('/api/names/check', { auth: false, limit: [90, 60] }, (c) => look(c.query.name || '', c.me));
+
+POST('/api/auth/register', { auth: false, flag: 'signup', limit: [60, 3600] }, async (c) => {
+  const b = c.body, name = text(b.name, 40, { min: 2, name: 'الاسم' });
+  const id = String(b.contact ?? ''), e = id.includes('@') ? email(id) : null, p = e ? null : phone(id);
+  if (!e && !p) bad(id.includes('@') ? 'الإيميل غير صحيح' : 'اكتب رقم الجوال (05xxxxxxxx) أو الإيميل');
+  const birth = birthRule(b.birth), gender = oneOf(b.gender, ['m', 'f', ''], '');
+  if (b.terms !== true) bad('وافق على الشروط وسياسة الخصوصية أول');
+  passRule(b.pass);
+  if (one('SELECT 1 FROM users WHERE email=? OR phone=?', e || '-', p || '-')) fail(409, 'exists', e ? 'هذا الإيميل مسجل. سجّل دخولك.' : 'هذا الرقم مسجل. سجّل دخولك.');
+  mustBeFree(b.username, 0);
+  limit(`newuser|${c.ip}`, Number(process.env.SIGNUPS_PER_HOUR) || 12, 3600, 'انفتحت حسابات كثيرة من نفس الشبكة. جرّب بعد ساعة.');
+  const pass = await hashPass(b.pass);
+  const uid = tx(() => {
+    const username = mustBeFree(b.username, 0);
+    if (one('SELECT 1 FROM users WHERE email=? OR phone=?', e || '-', p || '-')) fail(409, 'exists', 'الحساب مسجل من قبل');
+    // under 18: no public profile and no public posts until the person chooses otherwise at 18
+    return createUser({ username, name, phone: p, email: e, pass, birth, gender, city: text(b.city, 40), open: ageFrom(birth) >= 18 });
+  });
+  count('signup', 1, dayOf());
+  startSession(c, uid);
+  if (e && mailOn()) sendCode(uid, 'email', e).catch(() => {});
+  return { user: meView(user(uid)) };
+});
+
+async function sendCode(uid, kind, to) {
+  const code = makeCode(uid, kind, to, 20);
+  return sendMail(to, kind === 'reset' ? 'رمز استعادة حسابك في BLINKCHAT' : 'رمز تأكيد إيميلك في BLINKCHAT', [kind === 'reset' ? 'هذا رمز استعادة حسابك، صالح 20 دقيقة:' : 'هذا رمز تأكيد إيميلك، صالح 20 دقيقة:', { big: code }, 'إذا ما طلبته، تجاهل الرسالة ولا تعطي الرمز لأحد.']);
+}
+
+POST('/api/auth/login', { auth: false, always: true, limit: [40, 600] }, async (c) => {
+  const who = String(c.body.login ?? '').trim().toLowerCase().slice(0, 120), u = byLogin(who);
+  limit(`login|${u?.id || who}`, 10, 900, 'محاولات دخول كثيرة. جرّب بعد ربع ساعة.');
+  const ok = await checkPass(c.body.pass, u?.pass);
+  if (!ok || !u || u.state === 'deleted') fail(401, 'wrong', 'بيانات الدخول غير صحيحة');
+  if (u.state === 'suspended' && u.state_until && u.state_until < now()) run("UPDATE users SET state='active' WHERE id=?", u.id);
+  else if (u.state !== 'active') fail(403, u.state, STOP[u.state] + (u.state_note ? `: ${u.state_note}` : ''), { until: u.state_until || undefined });
+  if (u.totp_on) {
+    if (!c.body.code) fail(401, 'need_code', 'اكتب رمز تطبيق المصادقة');
+    if (!checkTotp(u.id, u.totp, latinDigits(c.body.code))) fail(401, 'wrong_code', 'رمز المصادقة غير صحيح');
+  }
+  forget(`login|${u.id}`);
+  startSession(c, u.id);
+  count('login', 1, dayOf());
+  return { user: meView(u) };
+});
+POST('/api/auth/logout', { always: true }, (c) => { endSession(c.session.id); clearCookie(c.res); return { ok: true }; });
+
+POST('/api/auth/forgot', { auth: false, limit: [8, 3600] }, async (c) => {
+  const u = byLogin(String(c.body.login ?? ''));
+  if (!mailOn()) return { by: 'support' };
+  if (u?.email && u.state === 'active') await sendCode(u.id, 'reset', u.email);
+  return { by: 'email' };
+});
+POST('/api/auth/reset', { auth: false, limit: [12, 3600] }, async (c) => {
+  const u = byLogin(String(c.body.login ?? '')); passRule(c.body.pass);
+  if (!u || !useCode(u.id, 'reset', latinDigits(c.body.code).trim())) fail(400, 'wrong_code', 'الرمز غير صحيح أو انتهى');
+  run('UPDATE users SET pass=? WHERE id=?', await hashPass(c.body.pass), u.id);
+  endOthers(u.id); forget(`login|${u.id}`);
+  startSession(c, u.id);
+  return { user: meView(user(u.id)) };
+});
+POST('/api/me/email/send', { limit: [5, 3600] }, async (c) => {
+  if (!c.user.email) bad('أضف إيميل أول');
+  const r = await sendCode(c.me, 'email', c.user.email); if (!r.ok) fail(503, 'mail', r.message);
+  return { ok: true };
+});
+POST('/api/me/email/confirm', (c) => {
+  const r = useCode(c.me, 'email', latinDigits(c.body.code).trim());
+  if (!r || r.target !== c.user.email) fail(400, 'wrong_code', 'الرمز غير صحيح أو انتهى');
+  run('UPDATE users SET email_ok=1 WHERE id=?', c.me); return { user: meView(user(c.me)) };
+});
+
+// ---- first start: the owner proves access to the server with the code the installer shows
+export function setupCode() { return owner() ? null : makeCode(null, 'setup', null, 24 * 60); }
+GET('/api/setup', { auth: false, always: true }, () => ({ needed: !owner() }));
+POST('/api/setup', { auth: false, always: true, limit: [15, 900] }, async (c) => {
+  if (owner()) fail(409, 'done', 'تم إعداد التطبيق من قبل');
+  const b = c.body, name = text(b.name, 40, { min: 2, name: 'الاسم' }), id = String(b.contact ?? ''), e = email(id), p = e ? null : phone(id);
+  if (!e && !p) bad('اكتب رقم الجوال (05xxxxxxxx) أو الإيميل');
+  const username = String(b.username ?? '').trim().toLowerCase();
+  const r = look(username, 0);
+  // the owner may take any well-formed free name, including one letter and reserved words
+  if (['bad', 'taken'].includes(r.state)) bad(r.message);
+  passRule(b.pass); if ([...b.pass].length < 10) bad('كلمة مرور المالك 10 خانات على الأقل');
+  if (!useCode(null, 'setup', latinDigits(b.code).trim())) fail(400, 'wrong_code', 'رمز الإعداد غير صحيح أو انتهى');
+  const uid = createUser({ username: r.name, name, phone: p, email: e, pass: await hashPass(b.pass), birth: null, gender: '', admin: 'owner' });
+  run('UPDATE users SET verified=1 WHERE id=?', uid);
+  startSession(c, uid, { admin: true });
+  if (b.demo) { const { loadDemo } = await import('../demo.js'); await loadDemo(uid); }
+  return { user: meView(user(uid)) };
+});
+
+// ---- my account
+PATCH('/api/me', (c) => {
+  const b = c.body, u = c.user, set = {};
+  if ('name' in b) set.name = text(b.name, 40, { min: 2, name: 'الاسم' });
+  if ('bio' in b) set.bio = text(b.bio, 200, { name: 'النبذة', lines: true });
+  if ('city' in b) set.city = text(b.city, 40, { name: 'المدينة' });
+  if ('gender' in b) set.gender = oneOf(b.gender, ['m', 'f', ''], '');
+  if ('birth' in b) set.birth = birthRule(b.birth);
+  if ('open' in b) { if (b.open && (ageFrom(set.birth || u.birth) ?? 18) < 18) fail(403, 'too_young', 'الملف العام لعمر 18 وأكبر'); set.open = b.open ? 1 : 0; }
+  if ('status' in b) { set.status = text(b.status, 80, { name: 'الحالة' }); set.status_at = now(); }
+  if ('interests' in b) set.interests = JSON.stringify([...new Set((Array.isArray(b.interests) ? b.interests : []).map(String))].filter((x) => INTERESTS.includes(x)));
+  if ('look' in b) set.character = b.look ? JSON.stringify(lookRule(b.look)) : null;
+  if ('email' in b) {
+    const e = b.email ? email(b.email) : null; if (b.email && !e) bad('الإيميل غير صحيح');
+    if (!e && !u.phone) bad('لازم يبقى رقم جوال أو إيميل في حسابك');
+    if (e && one('SELECT 1 FROM users WHERE email=? AND id<>?', e, c.me)) bad('هذا الإيميل مستخدم في حساب ثاني');
+    if (e !== u.email) { set.email = e; set.email_ok = 0; }
+  }
+  if ('phone' in b) {
+    const p = b.phone ? phone(b.phone) : null; if (b.phone && !p) bad('رقم الجوال غير صحيح');
+    if (!p && !(set.email ?? u.email)) bad('لازم يبقى رقم جوال أو إيميل في حسابك');
+    if (p && one('SELECT 1 FROM users WHERE phone=? AND id<>?', p, c.me)) bad('هذا الرقم مستخدم في حساب ثاني');
+    if (p !== u.phone) { set.phone = p; set.phone_ok = 0; }
+  }
+  for (const k of ['avatar', 'cover']) if (k in b) {
+    if (b[k]) { const m = media.take(c, b[k], ['image']); media.relink(m.id, k, c.me); set[k] = m.id; } else { media.unlink(k, c.me); set[k] = null; }
+  }
+  if (set.name) set.search = fold(`${set.name} ${u.username}`);
+  const keys = Object.keys(set);
+  if (keys.length) run(`UPDATE users SET ${keys.map((k) => k + '=?').join(', ')} WHERE id=?`, ...keys.map((k) => set[k]), c.me);
+  return { user: meView(user(c.me)) };
+});
+export const INTERESTS = ['coffee', 'food', 'travel', 'cars', 'sports', 'fitness', 'tech', 'games', 'fashion', 'beauty', 'photo', 'camping', 'books', 'music', 'business', 'family'];
+const LOOK = { skin: 6, head: 7, hair: 7, tint: 6, beard: 5, glasses: 4, wear: 6, color: 8, back: 8, mouth: 4 };
+export function lookRule(v) { const o = {}; for (const [k, n] of Object.entries(LOOK)) o[k] = Math.min(n - 1, Math.max(0, Math.trunc(Number(v?.[k]) || 0))); return o; }
+
+PATCH('/api/me/prefs', (c) => {
+  const { prefs: p, needPlus } = mergePrefs(c.user, c.body);
+  run('UPDATE users SET prefs=? WHERE id=?', JSON.stringify(p), c.me);
+  if (p.privacy.location === 'ghost') run('DELETE FROM locations WHERE user=?', c.me);
+  if (needPlus.length) fail(402, 'plus', 'هذا الاختيار ضمن BLINKCHAT PLUS');
+  return { user: meView(user(c.me)) };
+});
+PATCH('/api/me/username', { limit: [6, 3600] }, (c) => {
+  const last = val("SELECT MAX(created_at) FROM audit WHERE admin=? AND action='me.username'", c.me);
+  if (last && last > now() - 14 * DAY && c.user.admin_role !== 'owner') bad('تقدر تغيّر اليوزر مرة كل 14 يوم');
+  const r = look(c.body.username, c.me);
+  if (r.state === 'mine') return { user: meView(c.user) };
+  if (!r.ok && !(c.user.admin_role === 'owner' && ['admin', 'reserved', 'approval'].includes(r.state))) bad(r.message, 'name_' + r.state);
+  tx(() => {
+    run('UPDATE users SET username=?, ukey=?, search=? WHERE id=?', r.name, r.name, fold(`${c.user.name} ${r.name}`), c.me);
+    run('DELETE FROM names WHERE ukey=?', r.name);
+    run("INSERT INTO audit(admin,action,target,details,ip,created_at) VALUES(?,'me.username',?,?,?,?)", c.me, r.name, c.user.username, c.ip, now());
+  });
+  return { user: meView(user(c.me)) };
+});
+GET('/api/me/names', (c) => ({ list: all('SELECT id,wanted,note,state,reply,created_at at FROM name_requests WHERE user=? ORDER BY id DESC LIMIT 20', c.me) }));
+POST('/api/me/names', { limit: [6, 86400] }, (c) => {
+  const r = look(c.body.name, c.me);
+  if (r.state === 'free') bad('هذا اليوزر متاح، غيّره مباشرة بدون طلب');
+  if (!['approval', 'reserved'].includes(r.state)) bad(r.message, 'name_' + r.state);
+  if (one("SELECT 1 FROM name_requests WHERE user=? AND state='pending'", c.me)) bad('عندك طلب يوزر قيد المراجعة');
+  run('INSERT INTO name_requests(user,wanted,note,created_at) VALUES(?,?,?,?)', c.me, r.name, text(c.body.note, 200), now());
+  return { ok: true };
+});
+
+POST('/api/me/password', { limit: [10, 3600] }, async (c) => {
+  if (!(await checkPass(c.body.old, c.user.pass))) fail(403, 'wrong', 'كلمة المرور الحالية غير صحيحة');
+  passRule(c.body.pass); if (c.user.admin_role && [...c.body.pass].length < 10) bad('كلمة مرور الإدارة 10 خانات على الأقل');
+  run('UPDATE users SET pass=? WHERE id=?', await hashPass(c.body.pass), c.me); endOthers(c.me, c.session.id);
+  return { ok: true };
+});
+POST('/api/me/totp', { limit: [20, 3600] }, async (c) => {
+  if (!(await checkPass(c.body.pass, c.user.pass))) fail(403, 'wrong', 'كلمة المرور غير صحيحة');
+  const secret = newTotp(); run('UPDATE users SET totp=?, totp_on=0 WHERE id=?', secret, c.me);
+  return { secret, url: `otpauth://totp/BLINKCHAT:${encodeURIComponent(c.user.username)}?secret=${secret}&issuer=BLINKCHAT` };
+});
+POST('/api/me/totp/on', { limit: [20, 3600] }, (c) => {
+  if (!c.user.totp || !checkTotp(c.me, c.user.totp, latinDigits(c.body.code))) fail(400, 'wrong_code', 'الرمز غير صحيح. تأكد من وقت جهازك.');
+  run('UPDATE users SET totp_on=1 WHERE id=?', c.me); return { user: meView(user(c.me)) };
+});
+POST('/api/me/totp/off', { limit: [20, 3600] }, async (c) => {
+  if (!(await checkPass(c.body.pass, c.user.pass))) fail(403, 'wrong', 'كلمة المرور غير صحيحة');
+  run('UPDATE users SET totp=NULL, totp_on=0 WHERE id=?', c.me); return { user: meView(user(c.me)) };
+});
+GET('/api/me/sessions', (c) => ({ list: all('SELECT id,created_at,used_at,ip,agent FROM sessions WHERE user=? ORDER BY used_at DESC', c.me).map((s) => ({ id: s.id.slice(0, 16), at: s.used_at, since: s.created_at, ip: s.ip, agent: s.agent, here: s.id === c.session.id })) }));
+DEL('/api/me/sessions/:id', (c) => {
+  if (c.params.id === 'others') endOthers(c.me, c.session.id);
+  else for (const s of all('SELECT id FROM sessions WHERE user=?', c.me)) if (s.id.slice(0, 16) === c.params.id && s.id !== c.session.id) endSession(s.id);
+  return { ok: true };
+});
+
+// ---- take my data, or leave
+GET('/api/me/export', { limit: [4, 3600] }, (c) => {
+  const id = c.me, u = c.user;
+  const data = {
+    account: { username: u.username, name: u.name, phone: u.phone, email: u.email, birth: u.birth, gender: u.gender, city: u.city, bio: u.bio, status: u.status, since: new Date(u.created_at).toISOString(), points: u.score, settings: prefs(u), interests: json(u.interests, []) },
+    friends: all("SELECT x.username,x.name,f.state FROM friends f JOIN users x ON x.id=CASE WHEN f.a=?1 THEN f.b ELSE f.a END WHERE f.a=?1 OR f.b=?1", id),
+    following: all('SELECT x.username FROM follows f JOIN users x ON x.id=f.target WHERE f.user=?', id).map((r) => r.username),
+    messages: all("SELECT conv,kind,body,created_at FROM messages WHERE sender=? AND deleted=0 ORDER BY id DESC LIMIT 20000", id).map((m) => ({ ...m, created_at: new Date(m.created_at).toISOString() })),
+    stories: all('SELECT id,kind,caption,audience,created_at,views,likes,comments FROM stories WHERE user=?', id),
+    comments: all('SELECT story,body,created_at FROM story_comments WHERE user=?', id),
+    reviews: all('SELECT p.name place,r.stars,r.body,r.created_at FROM reviews r JOIN places p ON p.id=r.place WHERE r.user=?', id),
+    visits: all('SELECT p.name place,c.created_at FROM checkins c JOIN places p ON p.id=c.place WHERE c.user=?', id),
+    payments: all('SELECT kind,plan,amount,code,state,created_at FROM payments WHERE user=?', id),
+    location: one('SELECT lat,lng,at FROM locations WHERE user=?', id) || null,
+    devices: all('SELECT created_at,used_at,ip,agent FROM sessions WHERE user=?', id),
+  };
+  const b = Buffer.from(JSON.stringify(data, null, 2));
+  c.res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': b.length, 'Content-Disposition': `attachment; filename="blinkchat-${u.username}.json"`, 'Cache-Control': 'no-store' });
+  c.res.end(b);
+});
+export function eraseUser(id) {
+  tx(() => {
+    const files = all('SELECT id FROM media WHERE owner=?', id).map((r) => r.id), rated = all('SELECT place FROM reviews WHERE user=?', id);
+    for (const t of ['push_subs', 'codes', 'name_requests', 'follows', 'memories', 'checkins', 'reviews', 'place_follows', 'place_saves', 'locations', 'notes', 'tickets', 'ad_saves', 'ad_likes', 'ad_alerts', 'stories', 'story_comments', 'members', 'blocks', 'story_views', 'story_likes', 'snap_views', 'saved_msgs', 'ad_seen']) run(`DELETE FROM ${t} WHERE user=?`, id);
+    run('DELETE FROM follows WHERE target=?', id); run('DELETE FROM friends WHERE a=? OR b=?', id, id);
+    run("UPDATE messages SET body='', media=NULL, meta='{}', deleted=1 WHERE sender=?", id);
+    run("UPDATE ads SET state='ended' WHERE owner=?", id); run('UPDATE places SET owner=NULL WHERE owner=?', id); run('DELETE FROM merchants WHERE user=?', id);
+    run("UPDATE users SET state='deleted', deleted_at=?, username=?, ukey=?, name='حساب محذوف', search='', phone=NULL, email=NULL, pass=NULL, birth=NULL, gender=NULL, city='', bio='', status='', avatar=NULL, cover=NULL, character=NULL, prefs='{}', interests='[]', totp=NULL, totp_on=0, admin_role=NULL WHERE id=?", now(), `deleted-${id}`, `deleted-${id}`, id);
+    for (const f of files) run('DELETE FROM media_refs WHERE media=?', f);
+    run('DELETE FROM sessions WHERE user=?', id);
+    for (const p of rated) recount(p.place);
+    return files;
+  }).forEach((f) => media.removeFile(f));
+  dropUser(id);
+}
+export function recount(place) { run("UPDATE places SET ratings=(SELECT COUNT(*) FROM reviews WHERE place=?1 AND state='live'), stars=COALESCE((SELECT AVG(stars) FROM reviews WHERE place=?1 AND state='live'),0) WHERE id=?1", place); }
+POST('/api/me/delete', { limit: [6, 3600] }, async (c) => {
+  if (!(await checkPass(c.body.pass, c.user.pass))) fail(403, 'wrong', 'كلمة المرور غير صحيحة');
+  if (c.user.admin_role === 'owner') bad('حساب المالك ما ينحذف من التطبيق');
+  eraseUser(c.me); clearCookie(c.res); return { ok: true };
+});

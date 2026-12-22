@@ -1,0 +1,26 @@
+// Settings that come from the environment. Everything the owner can change later lives in the database (see settings.js).
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const env = process.env;
+export const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+export const VERSION = '1.0.0';
+
+export const cfg = {
+  host: env.HOST || '127.0.0.1',
+  port: Number(env.PORT || 8097),
+  dataDir: path.resolve(env.DATA_DIR || path.join(ROOT, 'data')),
+  siteUrl: (env.SITE_URL || '').replace(/\/+$/, ''),
+  // the public address is always https; only a local run without https turns this off
+  cookieSecure: env.COOKIE_SECURE !== '0',
+  maxImage: 12 * 1024 * 1024,
+  maxVideo: Number(env.MAX_VIDEO_MB || 60) * 1024 * 1024,
+  maxAudio: 10 * 1024 * 1024,
+  turnUrl: env.TURN_URL || '',
+  turnSecret: env.TURN_SECRET || '',
+  logLevel: env.LOG_LEVEL || 'info',
+  overpass: env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter',
+  brevo: env.BREVO_URL || 'https://api.brevo.com/v3/smtp/email',
+  // tests push to a local receiver instead of Apple, Google and Mozilla
+  pushAnyHost: env.PUSH_ANY_HOST === '1',
+};

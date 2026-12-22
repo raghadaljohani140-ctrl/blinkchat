@@ -1,0 +1,35 @@
+// What the owner can change from the admin panel. Stored as one JSON value per group, merged over these defaults.
+import { all, run } from '../db.js';
+import { json, now } from './util.js';
+
+export const DEFAULTS = {
+  flags: { signup: true, explore: true, stories: true, snaps: true, chat: true, calls: true, map: true, places: true, ads: true, comments: true, games: true },
+  maintenance: { on: false, message: 'نشتغل على تحديث سريع ونرجع لك.' },
+  names: { min: 4, max: 24 },
+  signup: { minAge: 13 },
+  review: { places: true, merchants: true, ads: true },
+  plus: { monthly: 14.99, half: 79.99, yearly: 119.99, freeMb: 300, plusMb: 3000, passes: 2 },
+  ads: { cpm: 10, cpc: 0.5, minDaily: 10, cap: 4 },
+  pay: { bank: '', holder: '', iban: '', note: '' },
+  map: { tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', credit: '© OpenStreetMap', lat: 24.4709, lng: 39.6111, zoom: 12 },
+  support: { email: '', whatsapp: '' },
+  mail: { key: '', from: '', name: 'BLINKCHAT' },
+  keep: { snapHours: 24, snapDays: 30, backups: 7 },
+};
+// never sent to the app, and shown masked in the admin panel
+export const SECRET = new Set(['mail']);
+
+let cur;
+export function load() {
+  cur = structuredClone(DEFAULTS);
+  for (const r of all('SELECT key,value FROM settings')) {
+    if (DEFAULTS[r.key]) cur[r.key] = { ...cur[r.key], ...json(r.value, {}) };
+    else cur[r.key] = json(r.value, null);
+  }
+  return cur;
+}
+export const S = () => cur || load();
+export function save(key, value) {
+  run('INSERT INTO settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at', key, JSON.stringify(value), now());
+  load();
+}
