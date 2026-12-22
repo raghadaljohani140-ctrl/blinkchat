@@ -11,7 +11,10 @@ import { hit } from './http.js';
 export const DIR = path.join(cfg.dataDir, 'media');
 const TMP = path.join(cfg.dataDir, 'tmp');
 fs.mkdirSync(DIR, { recursive: true, mode: 0o700 });
-fs.rmSync(TMP, { recursive: true, force: true }); fs.mkdirSync(TMP, { recursive: true, mode: 0o700 });
+fs.mkdirSync(TMP, { recursive: true, mode: 0o700 });
+// Half-received uploads left by a crash. Only the server itself does this, when it starts: a command run beside it (setup-code, backup) must
+// not take away the files that are arriving right now.
+export const clearHalfUploads = () => { for (const f of fs.readdirSync(TMP)) fs.rmSync(path.join(TMP, f), { force: true }); };
 
 const keyFile = path.join(cfg.dataDir, 'secret.key');
 if (!fs.existsSync(keyFile)) fs.writeFileSync(keyFile, crypto.randomBytes(32), { mode: 0o600 });
@@ -95,7 +98,7 @@ function receive(req, file, max) {
 export async function upload(ctx) {
   const kind = ctx.query.kind;
   if (!LIMIT[kind]) bad('نوع الملف غير مدعوم');
-  if (freeBytes() < 700 * 1024 * 1024) fail(507, 'disk_full', 'مساحة السيرفر ممتلئة. بلّغنا وبنحلها.');
+  if (freeBytes() < cfg.minFree) fail(507, 'disk_full', 'مساحة السيرفر ممتلئة. بلّغنا وبنحلها.');
   if (hit(`up|${ctx.me}`, 300, 3600)) fail(429, 'slow_down', 'رفعت ملفات كثيرة. جرّب بعد شوي.');
   const id = rid(18), tmp = path.join(TMP, id);
   try {

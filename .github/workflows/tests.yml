@@ -1,0 +1,21 @@
+name: tests
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      # inside the very image the server uses
+      - run: docker run --rm -v "$PWD:/app" -w /app node:22-slim npm test
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      # the real installer beside a small copy of the project it shares the server with: real Docker, real Caddy, real call relay
+      - run: sudo -E env "PATH=$PATH" BLINK_THROWAWAY=1 bash tests/installer.sh

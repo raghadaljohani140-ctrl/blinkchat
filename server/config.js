@@ -16,6 +16,8 @@ export const cfg = {
   maxImage: 12 * 1024 * 1024,
   maxVideo: Number(env.MAX_VIDEO_MB || 60) * 1024 * 1024,
   maxAudio: 10 * 1024 * 1024,
+  // uploads stop while less than this is free: the disk is shared with other projects on the server
+  minFree: Number(env.MIN_FREE_MB || 1500) * 1024 * 1024,
   turnUrl: env.TURN_URL || '',
   turnSecret: env.TURN_SECRET || '',
   logLevel: env.LOG_LEVEL || 'info',

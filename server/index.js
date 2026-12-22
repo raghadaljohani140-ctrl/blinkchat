@@ -3,11 +3,14 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { ROOT, VERSION, cfg } from './config.js';
-import { db, one } from './db.js';
+import { db, one, run } from './db.js';
 import { createServer, setHooks } from './lib/http.js';
-import { readSession, can } from './lib/auth.js';
+import { can, makeCode, readSession } from './lib/auth.js';
 import { load } from './lib/settings.js';
 import { closeAll } from './lib/live.js';
+import { makeBackup } from './lib/backup.js';
+import { clearHalfUploads } from './lib/media.js';
+import { owner } from './lib/people.js';
 import { log } from './lib/util.js';
 import { setupCode } from './routes/auth.js';
 import './routes/social.js';
@@ -52,9 +55,17 @@ function site(req, res, url) {
 }
 setHooks({ session: readSession, can, fallback: site });
 
-if (process.argv[2] === 'setup-code') {
-  const c = setupCode(); console.log(c ? `رمز الإعداد: ${c}` : 'حساب المالك موجود، ما تحتاج رمز.'); process.exit(0);
+// Commands for whoever has the server in hand; they run beside the live app (see server.sh)
+const cmd = process.argv[2];
+if (cmd === 'setup-code') { const c = setupCode(); console.log(c ? `رمز الإعداد: ${c}` : 'حساب المالك موجود، ما تحتاج رمز.'); process.exit(0); }
+if (cmd === 'owner-code') { // the owner forgot the password or lost the phone with the authenticator app
+  const o = owner(); if (!o) { console.log('ما فيه حساب مالك إلى الآن.'); process.exit(1); }
+  run('UPDATE users SET totp=NULL, totp_on=0 WHERE id=?', o.id); console.log(`owner ${o.username}\ncode ${makeCode(o.id, 'reset', null, 60)}`); process.exit(0);
 }
+if (cmd === 'backup') { console.log(`backups/${(await makeBackup(load().keep.backups)).name}`); process.exit(0); }
+if (cmd) { console.error('setup-code | owner-code | backup'); process.exit(2); }
+
+clearHalfUploads();
 const server = createServer();
 server.listen(cfg.port, cfg.host, () => { log(`BLINKCHAT ${VERSION} listening on ${cfg.host}:${cfg.port}`); startJobs(); });
 let stopping = false;
