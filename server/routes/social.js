@@ -7,6 +7,7 @@ import { list as noteList, note, unread } from '../lib/notify.js';
 import { checkEndpoint, push } from '../lib/push.js';
 import { delivered, dm, post } from '../lib/chat.js';
 import * as media from '../lib/media.js';
+import { canSee } from './stories.js';
 
 // ---- live channel
 GET('/api/events', { always: true, stream: true }, (c) => {
@@ -168,15 +169,16 @@ POST('/api/push/test', { limit: [6, 600] }, async (c) => {
 
 // ---- reports and support
 const REASONS = ['nudity', 'harass', 'fake', 'spam', 'violence', 'minor', 'scam', 'privacy', 'wrong', 'other'];
+// only what the reporter can see himself can be reported: a guessed number must not put a private post in front of the supervisors
 export function evidence(kind, ref, me) {
   const pick = (r, about, files, copy) => (r ? { about, files: files.filter(Boolean), copy } : null);
   if (kind === 'user') { const u = alive(ref); return pick(u, ref, [u?.avatar], { name: u?.name, username: u?.username, bio: u?.bio }); }
-  if (kind === 'story') { const s = one('SELECT * FROM stories WHERE id=?', ref); return pick(s, s?.user, [s?.media, s?.overlay], { caption: s?.caption, audience: s?.audience }); }
-  if (kind === 'comment') { const s = one('SELECT * FROM story_comments WHERE id=?', ref); return pick(s, s?.user, [], { text: s?.body, story: s?.story }); }
+  if (kind === 'story') { const s = one('SELECT * FROM stories WHERE id=?', ref); return pick(canSee(me, s) && s, s?.user, [s?.media, s?.overlay], { caption: s?.caption, audience: s?.audience }); }
+  if (kind === 'comment') { const s = one('SELECT * FROM story_comments WHERE id=?', ref); return pick(s && canSee(me, one('SELECT * FROM stories WHERE id=?', s.story)) && s, s?.user, [], { text: s?.body, story: s?.story }); }
   if (kind === 'message') { const m = one('SELECT m.* FROM messages m JOIN members x ON x.conv=m.conv AND x.user=? WHERE m.id=? AND m.deleted=0', me, ref); return pick(m, m?.sender, [m?.media, json(m?.meta, {}).overlay], { text: m?.body, kind: m?.kind }); }
-  if (kind === 'place') { const p = one('SELECT * FROM places WHERE id=?', ref); return pick(p, p?.owner || p?.added_by, [p?.cover], { name: p?.name, about: p?.about }); }
-  if (kind === 'review') { const r = one('SELECT * FROM reviews WHERE id=?', ref); return pick(r, r?.user, json(r?.media, []), { text: r?.body, stars: r?.stars, place: r?.place }); }
-  if (kind === 'ad') { const a = one('SELECT * FROM ads WHERE id=?', ref); return pick(a, a?.owner, [a?.media], { title: a?.title, text: a?.body, url: a?.url }); }
+  if (kind === 'place') { const p = one("SELECT * FROM places WHERE id=? AND state='live'", ref); return pick(p, p?.owner || p?.added_by, [p?.cover], { name: p?.name, about: p?.about }); }
+  if (kind === 'review') { const r = one("SELECT r.* FROM reviews r JOIN places p ON p.id=r.place AND p.state='live' WHERE r.id=?", ref); return pick(r, r?.user, json(r?.media, []), { text: r?.body, stars: r?.stars, place: r?.place }); }
+  if (kind === 'ad') { const a = one("SELECT * FROM ads WHERE id=? AND state IN ('active','paused','ended')", ref); return pick(a, a?.owner, [a?.media], { title: a?.title, text: a?.body, url: a?.url }); }
   return null;
 }
 POST('/api/reports', { limit: [30, 3600] }, (c) => {

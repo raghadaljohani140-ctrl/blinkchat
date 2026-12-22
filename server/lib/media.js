@@ -21,7 +21,10 @@ if (!fs.existsSync(keyFile)) fs.writeFileSync(keyFile, crypto.randomBytes(32), {
 export const KEY = fs.readFileSync(keyFile);
 
 const fileOf = (id, thumb) => path.join(DIR, id.slice(0, 2), id + (thumb ? '.t' : ''));
-export const freeBytes = () => { try { const s = fs.statfsSync(cfg.dataDir); return s.bavail * s.bsize; } catch { return Infinity; } };
+// The disk is shared with other projects on the server: uploads stop while less than this is free (5% of the disk, and never under MIN_FREE_MB).
+const roomLeft = () => { try { const s = fs.statfsSync(cfg.dataDir); return s.bavail * s.bsize - Math.max(cfg.minFree, s.blocks * s.bsize * 0.05); } catch { return Infinity; } };
+// How much one account may send in a day, so that one person cannot fill the disk. A new account gets less on its first day.
+const GB = 1024 ** 3, perDay = (u) => (u.admin_role ? 20 : u.plus_until > now() ? 4 : now() - u.created_at < DAY ? 0.4 : 1.5) * GB * cfg.dayScale;
 
 function sniff(b) {
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return ['image', 'image/jpeg'];
@@ -98,11 +101,13 @@ function receive(req, file, max) {
 export async function upload(ctx) {
   const kind = ctx.query.kind;
   if (!LIMIT[kind]) bad('نوع الملف غير مدعوم');
-  if (freeBytes() < cfg.minFree) fail(507, 'disk_full', 'مساحة السيرفر ممتلئة. بلّغنا وبنحلها.');
+  if (roomLeft() <= 0) fail(507, 'disk_full', 'مساحة السيرفر ممتلئة. بلّغنا وبنحلها.');
   if (hit(`up|${ctx.me}`, 300, 3600)) fail(429, 'slow_down', 'رفعت ملفات كثيرة. جرّب بعد شوي.');
+  const sent = val('SELECT COALESCE(SUM(size),0) FROM media WHERE owner=? AND created_at>?', ctx.me, now() - DAY), left = perDay(ctx.user) - sent;
+  if (left <= 0 || Number(ctx.req.headers['content-length'] || 0) > left) fail(429, 'day_full', 'وصلت حد الرفع اليومي. جرّب بكرة.');
   const id = rid(18), tmp = path.join(TMP, id);
   try {
-    const size = await receive(ctx.req, tmp, LIMIT[kind]);
+    const size = await receive(ctx.req, tmp, Math.min(LIMIT[kind], left));
     if (size < 32) bad('الملف فاضي');
     const head = Buffer.alloc(16); const f = await fsp.open(tmp, 'r'); await f.read(head, 0, 16, 0); await f.close();
     const t = sniff(head); let mime = t?.[1], w = null, h = null, bytes = size;

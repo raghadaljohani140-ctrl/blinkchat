@@ -80,8 +80,10 @@ names_free() { # a name that belongs to another project stops the work before an
 }
 free_mb() { local d="$1"; while [ ! -d "$d" ]; do d="$(dirname "$d")"; done; df -Pm "$d" 2>/dev/null | awk 'NR==2 {print $4}' || true; }
 room() {
-  local d m; d="$(free_mb "$ROOT")"; m="$(awk '/^MemAvailable:/ {print int($2/1024)}' "${BLINK_MEMINFO:-/proc/meminfo}" 2>/dev/null || true)"
-  if [[ "$d" =~ ^[0-9]+$ ]] && [ "$d" -lt 2500 ]; then die "only $d MB of disk is free, and BLINKCHAT needs about 2.5 GB to start and grow. Nothing was changed."; fi
+  local d m need; d="$(free_mb "$ROOT")"; m="$(awk '/^MemAvailable:/ {print int($2/1024)}' "${BLINK_MEMINFO:-/proc/meminfo}" 2>/dev/null || true)"
+  # the app itself stops taking photos while less than 1.5 GB (or 5% of the disk) is free, so a new install needs a gigabyte more than that
+  need=700; if [ ! -f "$ENV_FILE" ]; then need="$(df -Pm "$(dirname "$ROOT")" 2>/dev/null | awk 'NR==2 {f = $2 / 20; if (f < 1500) f = 1500; print int(f) + 1000}' || true)"; fi; need="${need:-2500}"
+  if [[ "$d" =~ ^[0-9]+$ ]] && [ "$d" -lt "$need" ]; then die "only $d MB of disk is free, and $need MB is needed here so that BLINKCHAT never takes the room your other projects need. Nothing was changed."; fi
   if ! running "$WEB" && [[ "$m" =~ ^[0-9]+$ ]] && [ "$m" -lt 300 ]; then die "only $m MB of memory is free. BLINKCHAT needs about 200 MB, and starting it could slow your other projects. Nothing was changed."; fi
   ok "room: ${d:-?} MB of disk and ${m:-?} MB of memory free"
 }

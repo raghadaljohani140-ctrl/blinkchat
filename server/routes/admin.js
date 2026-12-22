@@ -262,14 +262,16 @@ GET('/api/admin/audit', { admin: 'system' }, (c) => { const p = page(c, 60); ret
 // ---- settings
 const GROUPS = { names: 'settings', signup: 'settings', review: 'settings', plus: 'finance', ads: 'finance', pay: 'finance', map: 'settings', support: 'settings', mail: 'settings', keep: 'system', flags: 'system', maintenance: 'system' };
 const shown = () => { const s = structuredClone(S()); s.mail.key = s.mail.key ? '••••' + s.mail.key.slice(-4) : ''; return s; };
-GET('/api/admin/settings', { admin: 'any' }, () => ({ settings: shown(), defaults: { ...DEFAULTS, mail: undefined }, mailOn: mailOn() }));
+// each supervisor gets the groups he may change; the map is needed by every page that draws one
+const forWho = (u) => { const s = shown(); return Object.fromEntries(Object.keys(s).filter((g) => g === 'map' || (GROUPS[g] && can(u, GROUPS[g]))).map((g) => [g, s[g]])); };
+GET('/api/admin/settings', { admin: 'any' }, (c) => ({ settings: forWho(c.user), mailOn: mailOn() }));
 POST('/api/admin/settings/:group', { admin: 'any' }, (c) => {
   const g = c.params.group; if (!GROUPS[g]) notFound(); if (!can(c.user, GROUPS[g])) denied(); const cur = S()[g], out = { ...cur }, d = DEFAULTS[g];
   for (const [k, v] of Object.entries(c.body)) { if (!(k in d)) continue; if (typeof d[k] === 'boolean') out[k] = !!v; else if (typeof d[k] === 'number') out[k] = num(v, k === 'lat' ? -85 : k === 'lng' ? -180 : 0, 1e6); else out[k] = text(v, 400); }
   if (g === 'mail' && /^••••/.test(out.key)) out.key = cur.key;
   if (g === 'names') { out.min = Math.min(8, Math.max(2, out.min)); out.max = Math.min(32, Math.max(12, out.max)); } if (g === 'signup') out.minAge = Math.min(21, Math.max(13, out.minAge)); if (g === 'map' && !/^https:\/\/[^\s"'<>]+\{z\}[^\s"'<>]*$/.test(out.tiles)) bad('رابط الخريطة غير صحيح'); if (g === 'pay') out.iban = out.iban.replace(/\s/g, '').toUpperCase(); if (g === 'pay' && out.iban && !/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(out.iban)) bad('رقم الآيبان غير صحيح'); if (g === 'ads') { out.cpm = Math.max(0.1, out.cpm); out.cap = Math.max(1, out.cap); } if (g === 'keep') { out.snapHours = Math.max(1, out.snapHours); out.snapDays = Math.max(1, out.snapDays); out.backups = Math.min(60, Math.max(2, out.backups)); }
   save(g, out); audit(c, 'settings.' + g, '', Object.keys(c.body).join(' ')); if (['flags', 'maintenance', 'plus', 'names', 'map', 'support', 'pay'].includes(g)) emitAll('config', {});
-  return { settings: shown(), mailOn: mailOn() };
+  return { settings: forWho(c.user), mailOn: mailOn() };
 });
 POST('/api/admin/mail/test', { admin: 'settings', limit: [6, 600] }, async (c) => { const to = c.user.email; if (!to) bad('أضف إيميلك في حسابك أول'); const r = await sendMail(to, 'تجربة إيميل BLINKCHAT', ['إذا وصلتك هذه الرسالة فالإيميل شغال.']); if (!r.ok) fail(502, 'mail', r.message); return { ok: true, to }; });
 
