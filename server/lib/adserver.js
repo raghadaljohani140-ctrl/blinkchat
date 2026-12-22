@@ -41,7 +41,7 @@ export function pickAds(u, types, n) {
   for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
   return list.slice(0, n).map((a) => adView(a, u.id));
 }
-// one row per ad, person and day decides what is charged: views up to the cap, one click a day
+// one row per ad, person and day decides what is charged: views up to the cap, one click a day (more taps count as engagement and are free)
 export function adEvent(u, id, what, tok) {
   const a = one('SELECT * FROM ads WHERE id=?', id), d = dayOf();
   if (!a || !(same(tok || '', token(id, u.id, d)) || same(tok || '', token(id, u.id, d - 1)))) fail(400, 'bad_input', 'طلب غير صالح');
@@ -49,8 +49,8 @@ export function adEvent(u, id, what, tok) {
   tx(() => {
     const seen = one('SELECT * FROM ad_seen WHERE ad=? AND user=? AND day=?', id, u.id, d) || { views: 0, clicks: 0 }, r = S().ads; let cost = 0, v = 0, k = 0;
     if (what === 'view' && seen.views < r.cap) { v = 1; cost = r.cpm / 1000; }
-    if (what === 'click') { k = 1; if (!seen.clicks) cost = r.cpc; }
-    if (!v && !k) return;
+    if (what === 'click' && !seen.clicks) { k = 1; cost = r.cpc; }
+    if (!v && !k) { if (what === 'click') engage(id); return; }
     run('INSERT INTO ad_seen(ad,user,day,views,clicks) VALUES(?,?,?,?,?) ON CONFLICT(ad,user,day) DO UPDATE SET views=views+excluded.views, clicks=clicks+excluded.clicks', id, u.id, d, v, k);
     const demo = user(a.owner)?.demo, bal = val('SELECT balance FROM merchants WHERE user=?', a.owner) || 0; if (demo) cost = 0; else cost = Math.min(cost, bal);
     run('INSERT INTO ad_days(ad,day,views,clicks,spent) VALUES(?,?,?,?,?) ON CONFLICT(ad,day) DO UPDATE SET views=views+excluded.views, clicks=clicks+excluded.clicks, spent=spent+excluded.spent', id, d, v, k, cost);

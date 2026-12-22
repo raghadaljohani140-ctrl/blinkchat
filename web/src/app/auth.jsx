@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PiCheckCircleFill, PiWarningCircleFill, PiEye, PiEyeSlash, PiShieldCheck, PiLifebuoy } from 'react-icons/pi';
+import { PiCheckCircleFill, PiWarningCircleFill, PiEye, PiEyeSlash, PiShieldCheck, PiLifebuoy, PiClock } from 'react-icons/pi';
 import { api } from '../shared/api.js';
 import { Back, Btn, Field, IconBtn, In, Logo, Seg, oops, tryIt, sheet } from '../shared/ui.jsx';
 import { cx, digits, ymd } from '../shared/util.js';
@@ -9,8 +9,8 @@ import { Legal } from './legal.jsx';
 export function NameCheck({ value, onChange, onState, mine }) {
   const [r, set] = useState(null), t = useRef();
   useEffect(() => { clearTimeout(t.current); onState?.(null); const v = value.trim(); if (!v) { set(null); return undefined; } set((x) => (x?.name === v.toLowerCase() ? x : { busy: true })); t.current = setTimeout(() => api('/api/names/check?name=' + encodeURIComponent(v)).then((x) => { set(x); onState?.(x); }).catch(() => set(null)), 280); return () => clearTimeout(t.current); }, [value]);
-  const ok = r && !r.busy && (r.ok || (mine && r.state === 'approval'));
-  return <div className="namecheck"><div className={cx('in-wrap', r && !r.busy && (ok ? 'ok' : 'no'))}><input className="in ltr" value={value} onChange={(e) => onChange(digits(e.target.value).replace(/\s/g, '').toLowerCase())} placeholder="m7md" autoCapitalize="none" autoCorrect="off" spellCheck="false" maxLength={32} aria-label="اليوزر" />{r && !r.busy && (ok ? <PiCheckCircleFill /> : <PiWarningCircleFill />)}</div>{r && !r.busy && <div className={cx('namestate', ok ? 'ok' : 'no')} role="status">{ok && <PiCheckCircleFill />}{r.message}</div>}</div>;
+  const ok = r && !r.busy && (r.ok || (mine && r.state === 'approval')), wait = ok && !r.ok;
+  return <div className="namecheck"><div className={cx('in-wrap', r && !r.busy && (wait ? 'wait' : ok ? 'ok' : 'no'))}><input className="in ltr" value={value} onChange={(e) => onChange(digits(e.target.value).replace(/\s/g, '').toLowerCase())} placeholder="m7md" autoCapitalize="none" autoCorrect="off" spellCheck="false" maxLength={32} aria-label="اليوزر" />{r && !r.busy && (ok ? wait ? <PiClock /> : <PiCheckCircleFill /> : <PiWarningCircleFill />)}</div>{r && !r.busy && <div className={cx('namestate', wait ? 'wait' : ok ? 'ok' : 'no')} role="status">{ok && !wait && <PiCheckCircleFill />}{wait && <PiClock />}{r.message}</div>}</div>;
 }
 export function Pass({ value, onChange, placeholder, auto = 'current-password', ...p }) { const [show, set] = useState(false); return <div className="in-wrap"><input className="in" type={show ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete={auto} {...p} /><button type="button" className="eye" aria-label={show ? 'إخفاء' : 'إظهار'} onClick={() => set(!show)}>{show ? <PiEyeSlash /> : <PiEye />}</button></div>; }
 const Page = ({ title, sub, back, children }) => <div className="auth"><header>{back && <IconBtn label="رجوع" onClick={back}><Back /></IconBtn>}<Logo h={24} /></header><div className="auth-b"><h1>{title}</h1>{sub && <p className="sub">{sub}</p>}{children}</div></div>;

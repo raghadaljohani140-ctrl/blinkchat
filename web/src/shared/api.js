@@ -26,7 +26,7 @@ export const media = (id, thumb) => (id ? `/media/${id}${thumb ? '/thumb' : ''}`
 export const pic = (m, big) => (m ? media(m.id, !big && (m.thumb || m.kind === 'video')) : '');
 
 let es, wanted = false, timer, handler = () => {}, hold = () => false;
-function open() { if (es || !wanted) return; es = new EventSource('/api/events'); es.onopen = () => handler({ t: 'open' }); es.onmessage = (e) => { try { handler(JSON.parse(e.data)); } catch { /* a broken line is skipped */ } }; es.onerror = () => { if (es?.readyState === 2) { close(); setTimeout(open, 4000); } }; }
+function open() { if (es || !wanted) return; es = new EventSource('/api/events'); es.onopen = () => handler({ t: 'open' }); es.onmessage = (e) => { try { handler(JSON.parse(e.data)); } catch { /* a broken line is skipped */ } }; es.onerror = async () => { if (es?.readyState !== 2) return; close(); try { const r = await api('/api/me'); if (!r.user) { onAuth(); return; } } catch { /* the server is away for a moment */ } setTimeout(open, 4000); }; } // refused: either this device was signed out, or the server is restarting
 function close() { es?.close(); es = null; }
 export function live(fn, keep) { handler = fn; hold = keep || hold; wanted = true; open(); }
 export function stopLive() { wanted = false; close(); }

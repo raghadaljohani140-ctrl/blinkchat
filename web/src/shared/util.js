@@ -16,7 +16,7 @@ export const clock = (t) => new Intl.DateTimeFormat('ar-SA-u-nu-latn', { hour: '
 export const ymd = (t = Date.now()) => new Date(t + 3 * HOUR).toISOString().slice(0, 10);
 export const fromDay = (d) => (typeof d === 'number' ? d * DAY : Date.parse(d + 'T00:00:00Z'));
 export const mmss = (s) => `${Math.floor((s || 0) / 60)}:${String(Math.floor((s || 0) % 60)).padStart(2, '0')}`;
-export const bytes = (b) => (b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b >= 1048576 ? Math.round(b / 1048576) + ' MB' : Math.max(0, Math.round(b / 1024)) + ' KB');
+export const bytes = (b) => `\u2066${b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b >= 1048576 ? Math.round(b / 1048576) + ' MB' : Math.max(0, Math.round(b / 1024)) + ' KB'}\u2069`; // the marks keep the unit after the number inside Arabic text
 export const dist = (k) => (k === undefined || k === null ? '' : k < 1 ? `${Math.max(10, Math.round(k * 100) * 10)} م` : `${k < 10 ? k.toFixed(1) : Math.round(k)} كم`);
 export const plural = (x, one, two, few, many) => (x === 1 ? one : x === 2 ? two : x % 100 >= 3 && x % 100 <= 10 ? `${x} ${few}` : `${x} ${many}`);
 export const digits = (s) => String(s ?? '').replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x6f0);

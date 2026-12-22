@@ -1,6 +1,6 @@
 import { createStore, bus } from '../shared/store.js';
 import { api, live, onSignedOut, stopLive } from '../shared/api.js';
-import { forgetAll } from '../shared/ui.jsx';
+import { closeSheets, forgetAll, toast } from '../shared/ui.jsx';
 import { keep } from '../shared/util.js';
 
 export const app = createStore({ me: undefined, config: null, chats: keep.get('chats', null), unread: 0, online: new Set(), call: null, reqs: 0, newBuild: false });
@@ -45,9 +45,9 @@ export function start() {
 export async function signOut(local) {
   stopLive(); try { const r = await navigator.serviceWorker?.getRegistration(), s = await r?.pushManager?.getSubscription(); if (s) { if (!local) await api('/api/push', { endpoint: s.endpoint }, 'DELETE').catch(() => {}); await s.unsubscribe(); } } catch { /* no notifications on this device */ }
   if (!local) await api('/api/auth/logout', {}).catch(() => {});
-  forgetAll(); keep.set('chats', null); app.set({ me: null, chats: null, unread: 0, reqs: 0, call: null, online: new Set() }); history.replaceState(null, '', '/');
+  forgetAll(); closeSheets(); keep.set('chats', null); app.set({ me: null, chats: null, unread: 0, reqs: 0, call: null, online: new Set() }); history.replaceState(null, '', '/');
 }
-onSignedOut(() => { if (me()) signOut(true); });
+onSignedOut(() => { if (me()) { signOut(true); toast('انتهت جلستك على هذا الجهاز. سجّل الدخول مرة ثانية.', 'bad'); } });
 
 // ---- sounds are made on the spot; there are no audio files
 let ac; export const audio = () => { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; };

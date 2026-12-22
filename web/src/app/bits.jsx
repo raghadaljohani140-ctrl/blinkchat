@@ -9,7 +9,7 @@ import { back, go, nav, tab } from './nav.jsx';
 export const Wave = () => <svg className="wave" viewBox="0 0 390 44" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34C46 4 82 10 126 30" /><path d="M264 30C308 10 344 4 390 34" /></svg>;
 export const Swoosh = () => <svg className="swoosh" viewBox="0 0 120 12" aria-hidden="true"><path d="M4 9C26 -1 48 3 62 6S96 12 116 4C98 8 80 5 64 3S28 -2 4 9Z" /></svg>;
 export function TabHead({ title, onSearch, end }) {
-  const me = useMe(), unread = app.use((s) => s.unread + s.reqs);
+  const me = useMe(), unread = app.use((s) => s.unread || s.reqs);
   return <header className="tabhead"><Wave /><IconBtn label="بحث" cls="lg" onClick={onSearch}><PiMagnifyingGlass /></IconBtn><div className="mid"><Logo h={24} /><h1>{title}</h1><Swoosh /></div><div className="ends">{end}<button className="mebtn" aria-label="حسابي" onClick={() => go('me')}>{me?.avatar || me?.look ? <Avatar u={me} s={36} ring="gold" /> : <PiUser />}{unread > 0 && <b className="bub">{unread > 99 ? '99+' : unread}</b>}</button></div></header>;
 }
 const ITEMS = [['explore', 'اكسبلور', PiCompass, PiCompassFill], ['blinks', 'البلينكسات', PiPlay, PiPlayFill], ['camera', 'الكاميرا', PiCamera, PiCamera], ['chats', 'المحادثات', PiChatCircleDots, PiChatCircleDotsFill], ['ads', 'الإعلانات', PiMegaphone, PiMegaphoneFill]];
