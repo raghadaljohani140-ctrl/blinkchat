@@ -3,7 +3,7 @@
 @import './chat.css';
 @import './pages.css';
 
-html { overflow: hidden; background: var(--bg); } body { position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; } input, textarea, .tx, .legal, .advb, .payto, .keyc { user-select: text; -webkit-user-select: text; }
+html { overflow: hidden; background: var(--bg); } html:has(.cam, .stage-w), html:has(.cam, .stage-w) body { background: #000; } body { position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; } input, textarea, .tx, .legal, .advb, .payto, .keyc { user-select: text; -webkit-user-select: text; }
 #root { position: fixed; top: var(--top, 0px); left: 0; right: 0; height: var(--h, 100dvh); max-width: 520px; margin: 0 auto; overflow: hidden; background: var(--bg); } @media (min-width: 560px) { body { background: var(--cream); } #root { box-shadow: 0 0 70px rgba(60, 4, 18, .16); } [data-theme=dark] body { background: #050505; } }
 .boot { height: 100%; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; } .boot > img { width: 104px; height: 104px; }
 .home, .page, .layer, .screen, .camlayer { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); } .home.covered, .layer.under { pointer-events: none; visibility: hidden; transition: visibility 0s .32s; } .layer { z-index: 5; animation: push .26s cubic-bezier(.2, .75, .3, 1); } .layer.full { background: #000; animation: grow .2s; } .hide { display: none !important; }
