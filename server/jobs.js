@@ -22,8 +22,9 @@ const jobs = [
   [10 * MIN, 'daily backup', async () => { const last = listBackups()[0]?.at || 0, h = new Date(now() + 3 * HOUR).getUTCHours(); if (now() - last > 25 * HOUR || (h === 3 && now() - last > 3 * HOUR)) await makeBackup(S().keep.backups); }],
 ];
 export function startJobs() {
+  const first = Number(process.env.JOBS_START_MS || 3000);
   for (const [every, name, fn] of jobs) {
     const go = async () => { try { await fn(); } catch (e) { log('JOB', name, e?.stack || e); } };
-    setTimeout(go, 3000 + Math.random() * 4000).unref(); setInterval(go, every).unref();
+    setTimeout(go, first + Math.random() * Math.min(first, 4000)).unref(); setInterval(go, every).unref();
   }
 }

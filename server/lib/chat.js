@@ -65,7 +65,7 @@ function snapState(m, meta, me, u) {
     s.opened = views.filter((x) => x.user !== me).map((x) => ({ user: x.user, at: x.opened_at, again: x.plays > 1, saved: !!x.saved_at }));
     s.canPlay = !!m.media && isPlus(u || user(me));
   } else {
-    s.isNew = !v?.opened_at; s.saved = !!v?.saved_at;
+    s.isNew = !v?.opened_at && !!m.media; s.missed = !v?.opened_at && !m.media; s.saved = !!v?.saved_at;
     const max = meta.mode === 'keep' || v?.saved_at ? 99 : 1 + (meta.mode === 'once' ? 0 : extraPlays(u || user(me)));
     s.left = m.media ? Math.max(0, max - (v?.plays || 0)) : 0;
     s.canSave = meta.mode === 'keep' && !v?.saved_at && !!m.media;

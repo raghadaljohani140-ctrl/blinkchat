@@ -19,3 +19,9 @@ jobs:
       - uses: actions/checkout@v5
       # the real installer beside a small copy of the project it shares the server with: real Docker, real Caddy, real call relay
       - run: sudo -E env "PATH=$PATH" BLINK_THROWAWAY=1 bash tests/installer.sh
+      # the very line of the README, from GitHub itself. This machine is not the app's server, so it must stop at the address check
+      - run: |
+          sudo docker run -d --name caddy caddy:2-alpine > /dev/null
+          line="$(grep -m1 '^bash <(curl' README.md)"; echo "$line"
+          out="$(sudo bash -c "$line" 2>&1 || true)"; echo "$out"
+          grep -q "does not point at this server" <<< "$out" && test ! -e /opt/blinkchat

@@ -31,7 +31,7 @@ test('a supervisor reaches his own section only, and sees no money or keys elsew
   for (const r of routes) { const need = /admin: '(\w+)'/.exec(r.opts)?.[1]; if (!need || need === 'any' || need === 'support') continue; const q = await hit(s, r); eq(q.status, 403, `${r.method} ${r.path}`); eq(q.error, 'denied', r.path); }
   for (const g of ['flags', 'mail', 'pay', 'maintenance', 'map', 'keep', 'support', 'names', 'plus', 'ads', 'nonsense']) assert.ok([400, 403, 404].includes((await s.post('/api/admin/settings/' + g, { on: true })).status), 'settings ' + g);
   for (const w of ['users', 'payments', 'places', 'merchants', 'nonsense']) assert.ok([400, 403, 404].includes((await s.raw('GET', '/api/admin/export/' + w)).status), 'export ' + w);
-  for (const u of ['me', 'overview', 'overview?days=30', 'stats', 'waiting', 'settings', 'tickets']) { const q = await s.raw('GET', '/api/admin/' + u), t = await q.text(); assert.ok(!/SA0380000000608010167519|very-secret|1234/.test(t), u); if (/overview|stats/.test(u) && q.status === 200) assert.ok(!/"(revenue|income|paid|money)":\s*[1-9]/.test(t), u); }
+  for (const u of ['me', 'overview', 'overview?days=30', 'stats', 'waiting', 'settings', 'tickets']) { const q = await s.raw('GET', '/api/admin/' + u), t = await q.text(); assert.ok(!/SA0380000000608010167519|very-secret|xkeysib|••••/.test(t), u); if (/overview|stats/.test(u) && q.status === 200) assert.ok(!/"(revenue|income|paid|money)":\s*[1-9]/.test(t), u); }
 });
 test("a stranger who knows every number still cannot open or change another member's things", async () => {
   // everything the victim owns
