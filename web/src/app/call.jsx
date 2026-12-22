@@ -1,0 +1,47 @@
+import { useEffect, useRef, useState } from 'react';
+import { PiPhoneFill, PiPhoneDisconnectFill, PiMicrophoneFill, PiMicrophoneSlashFill, PiVideoCameraFill, PiVideoCameraSlashFill, PiCameraRotateFill } from 'react-icons/pi';
+import { api } from '../shared/api.js';
+import { Avatar, oops, toast } from '../shared/ui.jsx';
+import { cx, mmss } from '../shared/util.js';
+import { app, bus, me, ring } from './state.js';
+
+// One call at a time. Sound and picture travel directly between the two phones (WebRTC); the server only passes the introductions.
+let pc, local, queueIce = [], stopRing = () => {}, facing = 'user';
+const set = (p) => app.set((s) => ({ call: s.call ? { ...s.call, ...p } : null })), cur = () => app.get().call, say = (what, data) => api(`/api/calls/${cur()?.id}`, { what, data });
+async function mic(video) { try { return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: video ? { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } } : false }); } catch (e) { if (video) { try { return await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { /* falls to the message */ } } throw new Error(e?.name === 'NotAllowedError' ? 'اسمح للتطبيق باستخدام المايك والكاميرا' : 'ما لقينا مايك على هذا الجهاز'); } }
+function clean() { stopRing(); stopRing = () => {}; local?.getTracks().forEach((t) => t.stop()); local = null; pc?.close(); pc = null; queueIce = []; }
+function finish(msg) { clean(); if (cur()) { set({ st: 'over', msg }); setTimeout(() => { if (cur()?.st === 'over') app.set({ call: null }); }, 1500); } }
+function peer(ice) {
+  pc = new RTCPeerConnection({ iceServers: ice }); pc.onicecandidate = (e) => e.candidate && say('ice', e.candidate.toJSON()).catch(() => {}); const remote = new MediaStream(); pc.ontrack = (e) => { remote.addTrack(e.track); set({ remote, tick: Date.now() }); };
+  pc.onconnectionstatechange = () => { const s = pc?.connectionState; if (s === 'connected') { stopRing(); set({ st: 'on', since: cur()?.since || Date.now() }); } if (s === 'failed') { toast('ما قدرنا نوصل الجهازين ببعض على هذه الشبكة', 'bad'); hang(); } if (s === 'disconnected') set({ st: 'weak' }); };
+  local.getTracks().forEach((t) => pc.addTrack(t, local)); return pc;
+}
+export async function startCall(u, video) {
+  if (cur()) { toast('أنت في مكالمة', 'bad'); return; } if (!window.RTCPeerConnection) { toast('متصفحك ما يدعم المكالمات', 'bad'); return; } app.set({ call: { st: 'dial', user: u, video, out: true, muted: false, cam: video } });
+  try { local = await mic(video); if (!cur()) { clean(); return; } set({ local, cam: video && local.getVideoTracks().length > 0 }); const r = await api('/api/calls', { to: u.id, video }); if (!cur()) { api(`/api/calls/${r.call}`, { what: 'end' }).catch(() => {}); clean(); return; } set({ id: r.call, conv: r.conv }); peer(r.ice); stopRing = ring('pulse', 0.05); } catch (e) { clean(); app.set({ call: null }); oops(e); }
+}
+export async function answer() { const c = cur(); if (!c || c.st !== 'ring') return; stopRing(); set({ st: 'join' }); try { local = await mic(c.video); set({ local, cam: c.video && local.getVideoTracks().length > 0 }); peer(c.ice); const r = await say('accept'); set({ dev: r.me }); } catch (e) { oops(e); say('reject').catch(() => {}); clean(); app.set({ call: null }); } }
+export function hang() { const c = cur(); if (!c) return; if (c.id) say(c.st === 'ring' ? 'reject' : 'end').catch(() => {}); clean(); app.set({ call: null }); }
+export function incoming(e) { if (cur()) { if (cur().id !== e.call) api(`/api/calls/${e.call}`, { what: 'reject' }).catch(() => {}); return; } app.set({ call: { st: 'ring', id: e.call, conv: e.conv, user: e.from, video: e.video, ice: e.ice, muted: false, cam: e.video } }); stopRing = ring(me().prefs.sound.ring); }
+bus.on('call', async (e) => {
+  if (e.what === 'ring') { incoming(e); return; } const c = cur(); if (!c || c.id !== e.call) return;
+  try {
+    if (e.what === 'end') { finish({ reject: 'ما قدر يرد الآن', timeout: 'ما تم الرد' }[e.why] || 'انتهت المكالمة'); return; }
+    if (e.what === 'taken') { if (c.st === 'ring') { clean(); app.set({ call: null }); toast('تم الرد من جهاز ثاني'); } return; }
+    if (e.what === 'accept' && c.out) { stopRing(); set({ st: 'join' }); const o = await pc.createOffer(); await pc.setLocalDescription(o); await say('offer', { type: o.type, sdp: o.sdp }); }
+    if (!pc) return; const flush = async () => { for (const i of queueIce.splice(0)) await pc.addIceCandidate(i).catch(() => {}); };
+    if (e.what === 'offer') { await pc.setRemoteDescription(e.data); await flush(); const a = await pc.createAnswer(); await pc.setLocalDescription(a); await say('answer', { type: a.type, sdp: a.sdp }); }
+    if (e.what === 'answer') { await pc.setRemoteDescription(e.data); await flush(); } if (e.what === 'ice') { if (pc.remoteDescription) await pc.addIceCandidate(e.data).catch(() => {}); else queueIce.push(e.data); }
+    if (e.what === 'state') set({ far: e.data });
+  } catch (x) { console.warn(x); finish('تعذر الاتصال'); }
+});
+bus.on('open', () => { if (!cur()) api('/api/calls/waiting').then((r) => r.call && incoming(r.call)).catch(() => {}); });
+const Vid = ({ s, cls, muted }) => { const r = useRef(); useEffect(() => { if (r.current && r.current.srcObject !== s) { r.current.srcObject = s; r.current.play?.().catch(() => {}); } }); return <video ref={r} className={cls} playsInline autoPlay muted={muted} />; };
+export function CallView() {
+  const c = app.use((s) => s.call), [, tick] = useState(0); useEffect(() => { if (!c?.since) return undefined; const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t); }, [c?.since]); if (!c) return null;
+  const far = c.remote?.getVideoTracks().length > 0 && c.far?.cam !== false, mute = () => { const m = !c.muted; local?.getAudioTracks().forEach((t) => { t.enabled = !m; }); set({ muted: m }); }, cam = () => { const v = !c.cam; local?.getVideoTracks().forEach((t) => { t.enabled = v; }); set({ cam: v }); say('state', { cam: v }).catch(() => {}); }, flip = async () => { facing = facing === 'user' ? 'environment' : 'user'; try { const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing } }), t = s.getVideoTracks()[0], o = local.getVideoTracks()[0]; await pc.getSenders().find((x) => x.track?.kind === 'video')?.replaceTrack(t); o.stop(); local.removeTrack(o); local.addTrack(t); set({ local, tick: Date.now() }); } catch (e) { oops(e); } };
+  const word = { dial: 'جاري الاتصال...', ring: c.video ? 'مكالمة فيديو واردة' : 'مكالمة صوتية واردة', join: 'جاري التوصيل...', weak: 'الشبكة ضعيفة...', over: c.msg }[c.st] || mmss((Date.now() - c.since) / 1000);
+  return <div className={cx('callv', far && 'video')} role="dialog" aria-label="مكالمة">{c.remote && <Vid s={c.remote} cls={cx('remote', !far && 'hidden')} />}{c.local && c.video && c.cam && <Vid s={c.local} cls={cx('self', facing === 'user' && 'mirror')} muted />}
+    <div className="call-t"><Avatar u={c.user} s={far ? 48 : 128} ring="gold" /><h2>{c.user.name}</h2><p role="status">{word}</p></div>
+    <div className="call-b">{c.st === 'ring' ? <><button className="end" onClick={hang}><PiPhoneDisconnectFill /><small>رفض</small></button><button className="yes" onClick={answer}>{c.video ? <PiVideoCameraFill /> : <PiPhoneFill />}<small>رد</small></button></> : c.st !== 'over' && <><button className={cx(c.muted && 'off')} onClick={mute}>{c.muted ? <PiMicrophoneSlashFill /> : <PiMicrophoneFill />}<small>{c.muted ? 'مكتوم' : 'المايك'}</small></button>{c.video && c.local?.getVideoTracks().length > 0 && <><button className={cx(!c.cam && 'off')} onClick={cam}>{c.cam ? <PiVideoCameraFill /> : <PiVideoCameraSlashFill />}<small>الكاميرا</small></button>{pc && <button onClick={flip}><PiCameraRotateFill /><small>قلب</small></button>}</>}<button className="end" onClick={hang}><PiPhoneDisconnectFill /><small>إنهاء</small></button></>}</div></div>;
+}

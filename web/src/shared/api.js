@@ -1,0 +1,35 @@
+// Talking to the server: JSON calls, uploads with progress, and the live channel.
+export class ApiError extends Error { constructor(status, d) { super(d?.message || 'ما قدرنا نوصل للسيرفر. تأكد من الإنترنت.'); this.status = status; this.code = d?.error || (status ? 'http' : 'offline'); this.data = d || {}; } }
+let onAuth = () => {};
+export const onSignedOut = (fn) => { onAuth = fn; };
+export async function api(path, body, method) {
+  let r;
+  try { r = await fetch(path.startsWith('/') ? path : '/api/' + path, { method: method || (body === undefined ? 'GET' : 'POST'), headers: { 'x-blink': '1', ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'same-origin' }); }
+  catch { throw new ApiError(0); }
+  const d = await r.json().catch(() => null);
+  if (!r.ok) { const e = new ApiError(r.status, d); if (r.status === 401 && e.code === 'signin') onAuth(); throw e; }
+  return d;
+}
+export const put = (path, body) => api(path, body, 'PATCH');
+export const del = (path, body) => api(path, body, 'DELETE');
+
+export function upload(blob, kind, { w, h, secs, onProgress, path } = {}) {
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest(), q = new URLSearchParams({ kind }); if (w) q.set('w', Math.round(w)); if (h) q.set('h', Math.round(h)); if (secs) q.set('secs', secs.toFixed(2));
+    x.open('POST', path || `/api/media?${q}`); x.setRequestHeader('x-blink', '1'); x.setRequestHeader('content-type', 'application/octet-stream'); x.responseType = 'json';
+    x.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
+    x.onload = () => (x.status === 200 ? ok(x.response) : no(new ApiError(x.status, x.response))); x.onerror = () => no(new ApiError(0)); x.send(blob);
+  });
+}
+export const media = (id, thumb) => (id ? `/media/${id}${thumb ? '/thumb' : ''}` : '');
+// the smaller picture when there is one
+export const pic = (m, big) => (m ? media(m.id, !big && (m.thumb || m.kind === 'video')) : '');
+
+let es, wanted = false, timer, handler = () => {}, hold = () => false;
+function open() { if (es || !wanted) return; es = new EventSource('/api/events'); es.onopen = () => handler({ t: 'open' }); es.onmessage = (e) => { try { handler(JSON.parse(e.data)); } catch { /* a broken line is skipped */ } }; es.onerror = () => { if (es?.readyState === 2) { close(); setTimeout(open, 4000); } }; }
+function close() { es?.close(); es = null; }
+export function live(fn, keep) { handler = fn; hold = keep || hold; wanted = true; open(); }
+export function stopLive() { wanted = false; close(); }
+// in the background the channel closes after a moment, so new messages come as phone notifications instead
+document.addEventListener('visibilitychange', () => { clearTimeout(timer); if (document.hidden) timer = setTimeout(() => { if (!hold()) close(); }, 15e3); else if (!es) open(); else handler({ t: 'open' }); });
+window.addEventListener('online', () => { close(); open(); });

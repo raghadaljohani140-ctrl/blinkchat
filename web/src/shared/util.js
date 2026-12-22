@@ -1,0 +1,41 @@
+export const cx = (...a) => a.filter(Boolean).join(' ');
+export const MIN = 60e3, HOUR = 3600e3, DAY = 86400e3;
+const TZ = 'Asia/Riyadh';
+export function ago(t, long) {
+  if (!t) return ''; const d = Date.now() - t; if (d < 45e3) return 'الآن';
+  const m = Math.round(d / MIN), h = Math.floor(d / HOUR + 0.02), y = Math.floor(d / DAY);
+  if (long) return m < 60 ? `منذ ${m} دقيقة` : h < 24 ? `منذ ${h} ساعة` : y < 30 ? `منذ ${y} يوم` : date(t);
+  return m < 60 ? `منذ ${m} د` : h < 24 ? `منذ ${h} س` : y < 30 ? `منذ ${y} ي` : date(t);
+}
+export const n = (x) => { x = Number(x) || 0; const f = (v, s) => (v >= 100 ? Math.floor(v) : Math.floor(v * 10) / 10) + s; return x >= 1e6 ? f(x / 1e6, 'M') : x >= 1e4 || (x >= 1e3 && x < 1e4) ? f(x / 1e3, 'K') : String(x); };
+export const full = (x) => (Number(x) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+export const sar = (x) => `${full(x)} ر.س`;
+export const date = (t) => new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric', timeZone: TZ }).format(t);
+export const dateTime = (t) => new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: TZ }).format(t);
+export const clock = (t) => new Intl.DateTimeFormat('ar-SA-u-nu-latn', { hour: 'numeric', minute: '2-digit', timeZone: TZ }).format(t);
+export const ymd = (t = Date.now()) => new Date(t + 3 * HOUR).toISOString().slice(0, 10);
+export const fromDay = (d) => (typeof d === 'number' ? d * DAY : Date.parse(d + 'T00:00:00Z'));
+export const mmss = (s) => `${Math.floor((s || 0) / 60)}:${String(Math.floor((s || 0) % 60)).padStart(2, '0')}`;
+export const bytes = (b) => (b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b >= 1048576 ? Math.round(b / 1048576) + ' MB' : Math.max(0, Math.round(b / 1024)) + ' KB');
+export const dist = (k) => (k === undefined || k === null ? '' : k < 1 ? `${Math.max(10, Math.round(k * 100) * 10)} م` : `${k < 10 ? k.toFixed(1) : Math.round(k)} كم`);
+export const plural = (x, one, two, few, many) => (x === 1 ? one : x === 2 ? two : x % 100 >= 3 && x % 100 <= 10 ? `${x} ${few}` : `${x} ${many}`);
+export const digits = (s) => String(s ?? '').replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x6f0);
+
+export const CATS = { cafe: 'كافيهات', restaurant: 'مطاعم', fastfood: 'وجبات سريعة', sweets: 'حلويات', shop: 'متاجر', mall: 'مولات', hotel: 'فنادق ومنتجعات', fuel: 'محطات وقود', gym: 'نوادي', health: 'صحة', beauty: 'جمال وعناية', park: 'حدائق', landmark: 'معالم', mosque: 'مساجد', service: 'خدمات', other: 'أخرى' };
+export const CAT1 = { cafe: 'مقهى', restaurant: 'مطعم', fastfood: 'وجبات سريعة', sweets: 'حلويات', shop: 'متجر', mall: 'مول', hotel: 'فندق أو منتجع', fuel: 'محطة وقود', gym: 'نادي رياضي', health: 'صحة', beauty: 'جمال وعناية', park: 'حديقة', landmark: 'معلم', mosque: 'مسجد', service: 'خدمات', other: 'أخرى' };
+export const INTERESTS = { coffee: 'قهوة', food: 'مطاعم وأكل', travel: 'سفر', cars: 'سيارات', sports: 'رياضة', fitness: 'لياقة', tech: 'تقنية', games: 'ألعاب', fashion: 'أزياء', beauty: 'جمال', photo: 'تصوير', camping: 'كشتات وبر', books: 'كتب', music: 'فن', business: 'أعمال', family: 'عائلة' };
+export const CITIES = ['الرياض', 'جدة', 'مكة المكرمة', 'المدينة المنورة', 'الدمام', 'الخبر', 'الظهران', 'الأحساء', 'الطائف', 'تبوك', 'بريدة', 'عنيزة', 'حائل', 'أبها', 'خميس مشيط', 'جازان', 'نجران', 'الباحة', 'ينبع', 'الجبيل', 'العلا', 'سكاكا', 'عرعر', 'القطيف', 'حفر الباطن', 'الخرج'];
+export const REASONS = { nudity: 'محتوى غير لائق', harass: 'إزعاج أو مضايقة', fake: 'حساب مزيف أو انتحال', spam: 'إزعاج دعائي', violence: 'عنف أو تهديد', minor: 'سلامة طفل', scam: 'احتيال', privacy: 'انتهاك خصوصية', wrong: 'معلومات غير صحيحة', other: 'سبب آخر' };
+export const AD_CATS = { food: 'مطاعم ومقاهي', shopping: 'متاجر وتسوق', travel: 'سياحة وسفر', health: 'صحة وجمال', other: 'أخرى' };
+export const AD_TYPES = { story: ['قصة (Story)', 'إعلان بين البلينكسات بصيغة صورة أو فيديو'], infeed: ['إعلان داخل المحتوى', 'يظهر بين البلينكسات والمنشورات'], featured: ['إعلان مميز', 'ظهور أعلى وانتشار أكبر'], places: ['إعلان للمواقع (BLINK PLACES)', 'الترويج لموقع أو نشاط تجاري داخل خريطة بلينك'] };
+export const AD_STATE = { review: 'قيد المراجعة', active: 'نشط', soon: 'مجدول', paused: 'موقوف', ended: 'منتهي', rejected: 'مرفوض' };
+export const PLANS = { monthly: 'شهري', half: 'نصف سنوي', yearly: 'سنوي' };
+const Z = [[120, 'الجدي'], [219, 'الدلو'], [321, 'الحوت'], [420, 'الحمل'], [521, 'الثور'], [622, 'الجوزاء'], [723, 'السرطان'], [823, 'الأسد'], [923, 'العذراء'], [1023, 'الميزان'], [1122, 'العقرب'], [1222, 'القوس'], [1232, 'الجدي']];
+export const zodiac = (b) => { const m = /^\d+-(\d+)-(\d+)$/.exec(b || ''); if (!m) return ''; const k = +m[1] * 100 + +m[2]; return Z.find(([t]) => k < t)[1]; };
+export const ageOf = (b) => { if (!b) return null; const x = new Date(b), t = new Date(); let a = t.getFullYear() - x.getFullYear(); if (t.getMonth() < x.getMonth() || (t.getMonth() === x.getMonth() && t.getDate() < x.getDate())) a--; return a; };
+export function device(ua = '') { const os = /iPhone/.test(ua) ? 'آيفون' : /iPad/.test(ua) ? 'آيباد' : /Android/.test(ua) ? 'أندرويد' : /Mac OS/.test(ua) ? 'ماك' : /Windows/.test(ua) ? 'ويندوز' : /Linux/.test(ua) ? 'لينكس' : 'جهاز'; const b = /EdgA?\//.test(ua) ? 'إيدج' : /CriOS|Chrome\//.test(ua) ? 'كروم' : /FxiOS|Firefox\//.test(ua) ? 'فايرفوكس' : /Safari\//.test(ua) ? 'سفاري' : ''; return b ? `${os} · ${b}` : os; }
+export const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+export const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+export async function copy(s) { try { await navigator.clipboard.writeText(s); return true; } catch { const t = document.createElement('textarea'); t.value = s; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok; } }
+export const keep = { get(k, d) { try { const v = localStorage.getItem('bc.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('bc.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
+export const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);

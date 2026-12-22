@@ -1,0 +1,49 @@
+import { useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { PiWifiSlash, PiWrench, PiDeviceMobile, PiBell, PiX, PiExport, PiPlusSquare, PiArrowClockwise } from 'react-icons/pi';
+import { Btn, Empty, IconBtn, Layers, Logo, oops, sheet, toast } from '../shared/ui.jsx';
+import { cx, isIOS, keep, standalone } from '../shared/util.js';
+import { app, boot, paint } from './state.js';
+import { Stack, go, nav, openLink, tab } from './nav.jsx';
+import { TabBar } from './bits.jsx';
+import { Auth } from './auth.jsx';
+import { Blinks, Explore } from './home.jsx';
+import { Chats } from './chats.jsx';
+import { Chat, Photo, SnapView } from './chat.jsx';
+import { ChatInfo } from './chatinfo.jsx';
+import { Ads, AdView, AdsMap } from './ads.jsx';
+import { AdReport, MyAd, MyAds, NewAd, Topup } from './myads.jsx';
+import { StoryView } from './story.jsx';
+import { Camera } from './camera.jsx';
+import { EditMe, Follows, Friends, LookMaker, Me, Memories, Stats, User, Crown } from './profile.jsx';
+import { MapView } from './map.jsx';
+import { AddPlace, MyPlaces, Place, Places } from './places.jsx';
+import { Merchant, Offers, ShopReviews, Store } from './merchant.jsx';
+import { Plus } from './plus.jsx';
+import { Settings, pushOn, pushState } from './settings.jsx';
+import { Notes, Search } from './notes.jsx';
+import { CallView } from './call.jsx';
+
+const SCREENS = { chat: Chat, chatinfo: ChatInfo, snap: SnapView, photo: Photo, story: StoryView, camera: Camera, me: Me, user: User, friends: Friends, follows: Follows, editme: EditMe, look: LookMaker, stats: Stats, memories: Memories, map: MapView, places: Places, place: Place, addplace: AddPlace, myplaces: MyPlaces, merchant: Merchant, store: Store, offers: Offers, shopreviews: ShopReviews, ad: AdView, adsmap: AdsMap, myads: MyAds, newad: NewAd, myad: MyAd, adreport: AdReport, topup: Topup, plus: Plus, settings: Settings, notes: Notes, search: Search };
+const PAGES = { explore: Explore, blinks: Blinks, chats: Chats, ads: Ads };
+// a feature of PLUS was touched without a subscription
+oops.plus = (msg) => sheet((close) => <div className="plusask"><Crown s={110} /><h3>{msg || 'هذه الميزة ضمن BLINKCHAT PLUS'}</h3><Btn cls="gold wide" onClick={() => { close(); go('plus'); }}>شوف مزايا PLUS</Btn><Btn cls="soft wide" onClick={() => close()}>بعدين</Btn></div>);
+
+// the visible area above the phone's keyboard
+const vv = window.visualViewport, fit = () => { const r = document.documentElement.style; if (vv) { r.setProperty('--h', `${Math.round(vv.height)}px`); r.setProperty('--top', `${Math.round(vv.offsetTop)}px`); } document.documentElement.classList.toggle('typing-on', !!vv && window.innerHeight - vv.height > 130); };
+vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit); fit(); document.addEventListener('focusout', () => setTimeout(() => window.scrollTo(0, 0), 60));
+
+function Tips() { // two gentle suggestions after sign-in: put the app on the home screen, and allow notifications
+  const [t, set] = useState(null), prompt = useRef(null); useEffect(() => { const h = (e) => { e.preventDefault(); prompt.current = e; }; addEventListener('beforeinstallprompt', h); const x = setTimeout(async () => { const off = keep.get('tips', {}); if (!standalone() && !off.home && (isIOS || prompt.current) && 'ontouchstart' in window) set('home'); else if (!off.push && 'Notification' in window && Notification.permission === 'default' && (!isIOS || standalone()) && !(await pushState())) set('push'); }, 9000); return () => { removeEventListener('beforeinstallprompt', h); clearTimeout(x); }; }, []); const { stack } = nav.use(); if (!t || stack.length) return null; const close = () => { keep.set('tips', { ...keep.get('tips', {}), [t]: 1 }); set(null); };
+  return <div className="tipbar">{t === 'home' ? <><PiDeviceMobile /><span><b>خلّ BLINKCHAT على شاشتك</b><small>{isIOS ? 'يفتح مثل التطبيقات وتوصلك التنبيهات' : 'يفتح أسرع وبدون متصفح'}</small></span><Btn cls="small gold" onClick={async () => { if (prompt.current) { prompt.current.prompt(); close(); } else sheet(() => <div className="report"><h3>إضافة للشاشة الرئيسية</h3><ol className="ol"><li>اضغط زر المشاركة <PiExport /> أسفل سفاري.</li><li>انزل واختر «إضافة إلى الشاشة الرئيسية» <PiPlusSquare />.</li><li>اضغط «إضافة»، وافتح التطبيق من الأيقونة.</li></ol></div>); }}>كيف؟</Btn></> : <><PiBell /><span><b>لا تفوتك رسائل أصدقائك</b><small>فعّل التنبيهات على هذا الجهاز</small></span><Btn cls="small gold" onClick={async () => { try { await pushOn(); toast('تفعّلت التنبيهات'); } catch (e) { oops(e); } close(); }}>تفعيل</Btn></>}<IconBtn label="إخفاء" onClick={close}><PiX /></IconBtn></div>;
+}
+function Sending() { const s = app.use((x) => x.sending); if (!s) return null; return <div className={cx('sendingbar', s.bad && 'bad')}>{s.bad ? <><span>ما انرسلت: {s.bad}</span><button onClick={s.again}>إعادة المحاولة</button><button aria-label="إلغاء" onClick={() => app.set({ sending: null })}><PiX /></button></> : <><span>جاري الإرسال {Math.round(s.p * 100)}%</span><i><u style={{ width: `${s.p * 100}%` }} /></i></>}</div>; }
+function Root() {
+  const { me, config, newBuild } = app.use(), { tab: cur, seen, stack } = nav.use(), [err, bad] = useState(null), [net, setNet] = useState(navigator.onLine), first = useRef(location.pathname); const start = () => { bad(null); boot().catch(bad); }; useEffect(() => { start(); const a = () => setNet(true), b = () => setNet(false); addEventListener('online', a); addEventListener('offline', b); return () => { removeEventListener('online', a); removeEventListener('offline', b); }; }, []);
+  useEffect(() => { if (!me) return; const p = first.current; first.current = '/'; nav.set({ stack: [] }); history.replaceState({ d: 0 }, '', '/'); if (p !== '/' && !/^\/(setup|admin)/.test(p)) openLink(p); else tab('explore'); }, [me?.id]);
+  if (err) return <div className="boot"><Logo h={34} /><Empty icon={<PiWifiSlash />} title={err.message}><Btn onClick={start}>إعادة المحاولة</Btn></Empty></div>; if (me === undefined) return <div className="boot"><img src="/brand/icon.svg" alt="BLINKCHAT" className="pulse" /></div>;
+  if (config?.maintenance.on && !me?.admin) return <div className="boot"><Logo h={34} /><Empty icon={<PiWrench />} title="التطبيق تحت الصيانة" text={config.maintenance.message}><Btn cls="soft" onClick={start}>تحديث</Btn></Empty></div>; if (!me) return <><Auth /><Layers /></>;
+  return <><main className={cx('home', stack.length > 0 && 'covered')}>{Object.entries(PAGES).map(([k, P]) => seen[k] && <section key={k} className={cx('page', cur === k && 'on')} hidden={cur !== k}><P /></section>)}<TabBar /></main><Stack screens={SCREENS} /><Sending />{!net && <div className="offline"><PiWifiSlash />ما فيه إنترنت</div>}{newBuild && <button className="offline new" onClick={() => location.reload()}><PiArrowClockwise />تحديث جديد، اضغط للتحديث</button>}<Tips /><CallView /><Layers /></>;
+}
+paint(); createRoot(document.getElementById('root')).render(<Root />);
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) { navigator.serviceWorker.register('/sw.js').then((r) => { r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) app.set({ newBuild: true }); }); }); setInterval(() => r.update().catch(() => {}), 30 * 60e3); }).catch(() => {}); navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.link && app.get().me) openLink(e.data.link); }); }

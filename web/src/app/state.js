@@ -1,0 +1,61 @@
+import { createStore, bus } from '../shared/store.js';
+import { api, live, onSignedOut, stopLive } from '../shared/api.js';
+import { forgetAll } from '../shared/ui.jsx';
+import { keep } from '../shared/util.js';
+
+export const app = createStore({ me: undefined, config: null, chats: keep.get('chats', null), unread: 0, online: new Set(), call: null, reqs: 0, newBuild: false });
+export const me = () => app.get().me;
+export const useMe = () => app.use((s) => s.me);
+export const useConfig = () => app.use((s) => s.config);
+export { bus };
+
+const PLUS_ACCENTS = ['maroon', 'gold', 'emerald', 'royal', 'rose', 'violet'];
+export function paint() {
+  const p = me()?.prefs || keep.get('look', { theme: 'light', accent: 'maroon' }), dark = p.theme === 'dark' || (p.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches), r = document.documentElement;
+  r.dataset.theme = dark ? 'dark' : 'light'; r.dataset.accent = PLUS_ACCENTS.includes(p.accent) ? p.accent : 'maroon'; keep.set('look', { theme: p.theme, accent: p.accent });
+  requestAnimationFrame(() => document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(r).getPropertyValue('--bg').trim()));
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
+export function setMe(user, config) { app.set((s) => ({ me: user, config: config || s.config })); paint(); }
+export async function boot() {
+  const r = await api('/api/me'); app.set({ config: r.config, unread: r.unread || 0 }); setMe(r.user, r.config);
+  if (r.user) start(); return r;
+}
+export async function refreshMe() { const r = await api('/api/me'); app.set({ unread: r.unread || 0 }); setMe(r.user, r.config); return r.user; }
+
+let t1; const soon = (fn, ms = 120) => { clearTimeout(t1); t1 = setTimeout(fn, ms); };
+export async function loadChats() { try { const r = await api('/api/chats'); app.set({ chats: r.list }); keep.set('chats', r.list.slice(0, 40)); badge(); } catch (e) { if (e.code === 'off') app.set({ chats: [] }); } }
+export const unreadChats = (l) => (l || []).filter((c) => (c.unread || c.snaps) && !c.muted).length;
+function badge() { const c = unreadChats(app.get().chats); try { if (c) navigator.setAppBadge?.(c); else navigator.clearAppBadge?.(); } catch { /* not supported */ } }
+export async function loadReqs() { try { const r = await api('/api/friends'); app.set({ reqs: r.got.length }); bus.emit('friends', r); } catch { /* shown on its own page */ } }
+
+export function start() {
+  loadChats(); loadReqs(); api('/api/online').then((r) => app.set({ online: new Set(r.list) })).catch(() => {});
+  live((e) => {
+    if (e.t === 'open') { loadChats(); bus.emit('open'); return; }
+    if (['msg', 'got', 'read', 'myread', 'upd', 'gone', 'conv'].includes(e.t)) { bus.emit('chat', e); soon(loadChats); if (e.t === 'msg' && e.msg.from !== me()?.id && e.msg.kind !== 'system') chime(e.conv); return; }
+    if (e.t === 'here') { const o = new Set(app.get().online); if (e.on) o.add(e.user); else o.delete(e.user); app.set({ online: o }); bus.emit('here', e); return; }
+    if (e.t === 'friends') { loadReqs(); soon(loadChats); return; }
+    if (e.t === 'note') { app.set({ unread: e.unread }); bus.emit('note', e.note); return; }
+    if (e.t === 'me' || e.t === 'config') { refreshMe(); return; }
+    if (e.t === 'reload') { app.set({ newBuild: true }); return; }
+    bus.emit(e.t, e);
+  }, () => !!app.get().call);
+}
+export async function signOut(local) {
+  stopLive(); try { const r = await navigator.serviceWorker?.getRegistration(), s = await r?.pushManager?.getSubscription(); if (s) { if (!local) await api('/api/push', { endpoint: s.endpoint }, 'DELETE').catch(() => {}); await s.unsubscribe(); } } catch { /* no notifications on this device */ }
+  if (!local) await api('/api/auth/logout', {}).catch(() => {});
+  forgetAll(); keep.set('chats', null); app.set({ me: null, chats: null, unread: 0, reqs: 0, call: null, online: new Set() }); history.replaceState(null, '', '/');
+}
+onSignedOut(() => { if (me()) signOut(true); });
+
+// ---- sounds are made on the spot; there are no audio files
+let ac; export const audio = () => { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; };
+addEventListener('pointerdown', () => { try { audio(); } catch { /* no sound on this device */ } }, { once: true });
+function tone(f, at, len, vol = 0.12, type = 'sine') { const a = audio(), o = a.createOscillator(), g = a.createGain(), t = a.currentTime + at; o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g).connect(a.destination); o.start(t); o.stop(t + len + 0.03); }
+const NOTE = { blink: () => { tone(880, 0, 0.16); tone(1318, 0.09, 0.3); }, drop: () => { tone(620, 0, 0.1); tone(310, 0.07, 0.24); }, coin: () => { tone(987, 0, 0.09, 0.09, 'square'); tone(1318, 0.08, 0.34, 0.07, 'square'); }, soft: () => { tone(523, 0, 0.5, 0.08); tone(659, 0.06, 0.5, 0.07); }, none: () => {} };
+const RING = { classic: [[784, 0], [988, 0.18], [784, 0.36], [988, 0.54]], bells: [[1046, 0], [1318, 0.22], [1568, 0.44], [1318, 0.66]], oud: [[294, 0], [311, 0.16], [370, 0.32], [392, 0.48], [370, 0.64], [311, 0.8]], pulse: [[440, 0], [440, 0.2], [440, 0.4], [660, 0.62]], desert: [[330, 0], [440, 0.24], [495, 0.48], [392, 0.74]] };
+export const playNote = (k) => { try { (NOTE[k] || NOTE.blink)(); } catch { /* silent */ } };
+export function ring(k, vol = 0.14) { let on = true; const go = () => { if (!on) return; try { (RING[k] || RING.classic).forEach(([f, t]) => tone(f, t, 0.34, vol, k === 'pulse' ? 'triangle' : 'sine')); navigator.vibrate?.([200, 120, 200]); } catch { /* silent */ } }; go(); const t = setInterval(go, 2400); return () => { on = false; clearInterval(t); navigator.vibrate?.(0); }; }
+let openConv = 0; export const setOpenConv = (id) => { openConv = id; };
+function chime(conv) { const c = app.get().chats?.find((x) => x.id === conv); if (c?.muted || (openConv === conv && !document.hidden)) return; playNote(me()?.prefs.sound.note); }

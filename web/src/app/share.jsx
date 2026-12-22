@@ -1,0 +1,24 @@
+import { useMemo, useState } from 'react';
+import { PiCheckBold, PiLink, PiShareNetwork, PiUsersThree, PiPaperPlaneTiltFill } from 'react-icons/pi';
+import { api } from '../shared/api.js';
+import { Avatar, Btn, Empty, Name, Wait, sheet, toast, tryIt, useLoad } from '../shared/ui.jsx';
+import { copy, cx } from '../shared/util.js';
+import { app } from './state.js';
+import { share } from './bits.jsx';
+
+const norm = (s) => String(s || '').toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+export function usePeople() { // friends first by how close, then groups
+  const q = useLoad('friends', () => api('/api/friends')), chats = app.use((s) => s.chats) || [], groups = chats.filter((c) => c.kind === 'group'); return { q, friends: q.d?.friends || [], groups };
+}
+export function PeoplePick({ value, onChange, groups: withGroups = true, max = 60 }) {
+  const { q, friends, groups } = usePeople(), [s, set] = useState(''), f = (x) => !s || norm(x).includes(norm(s)); const flip = (k) => onChange(value.includes(k) ? value.filter((x) => x !== k) : value.length < max ? [...value, k] : value);
+  const recent = useMemo(() => { const c = (app.get().chats || []).filter((x) => x.kind === 'dm' && x.friend).slice(0, 6).map((x) => x.user.id); return new Map(c.map((x, i) => [x, i])); }, []); const L = [...friends].sort((a, b) => (recent.get(a.id) ?? 99) - (recent.get(b.id) ?? 99));
+  return <><input className="in find" type="search" placeholder="ابحث في أصدقائك" value={s} onChange={(e) => set(e.target.value)} /><Wait q={q}>{() => (friends.length || groups.length ? <div className="ppl">{withGroups && groups.filter((g) => f(g.name)).map((g) => <PickRow key={'g' + g.id} on={value.includes('g' + g.id)} onClick={() => flip('g' + g.id)} av={<Avatar src={g.avatar && `/media/${g.avatar}`} u={{ id: g.id, name: g.name }} icon={<PiUsersThree />} s={44} />} name={g.name} sub={`${g.size} أعضاء`} />)}{L.filter((u) => f(u.name + ' ' + u.username)).map((u) => <PickRow key={u.id} on={value.includes('u' + u.id)} onClick={() => flip('u' + u.id)} av={<Avatar u={u} s={44} />} name={<Name u={u} />} sub={u.rel.streak ? `🔥 ${u.rel.streak}` : u.username} />)}</div> : <Empty icon={<PiUsersThree />} title="ما عندك أصدقاء للحين" text="أضف أصدقاءك أول وبيظهرون هنا." />)}</Wait></>;
+}
+export const PickRow = ({ on, onClick, av, name, sub }) => <button type="button" className={cx('prow', on && 'on')} role="checkbox" aria-checked={on} onClick={onClick}>{av}<span className="prow-t"><b>{name}</b><small>{sub}</small></span><i className="tick">{on && <PiCheckBold />}</i></button>;
+export const split = (v) => ({ users: v.filter((x) => x[0] === 'u').map((x) => +x.slice(1)), chats: v.filter((x) => x[0] === 'g').map((x) => +x.slice(1)) });
+export const openShare = (o) => sheet((close) => <Share o={o} close={close} />, { tall: true });
+function Share({ o, close }) {
+  const [v, set] = useState([]), [note, setNote] = useState(''), send = () => tryIt(async () => { const r = await api('/api/share', { kind: o.kind, ref: o.ref, body: note.trim() || undefined, ...split(v) }); close(); toast(`انرسل لـ ${r.sent}`); });
+  return <div className="sharebox"><h3>مشاركة</h3>{o.url && <div className="two"><Btn cls="soft small" icon={<PiLink />} onClick={async () => { const u = new URL(o.url, location.origin).href; toast((await copy(u)) ? 'انتسخ الرابط' : u); }}>نسخ الرابط</Btn><Btn cls="soft small" icon={<PiShareNetwork />} onClick={() => share(o.url, o.text)}>خارج التطبيق</Btn></div>}<div className="sharelist"><PeoplePick value={v} onChange={set} /></div>{v.length > 0 && <div className="sharefoot"><input className="in" placeholder="أضف رسالة (اختياري)" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} /><Btn icon={<PiPaperPlaneTiltFill />} onClick={send}>إرسال ({v.length})</Btn></div>}</div>;
+}
