@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PiCheckCircleFill, PiWarningCircleFill, PiEye, PiEyeSlash, PiShieldCheck, PiLifebuoy, PiClock } from 'react-icons/pi';
 import { api } from '../shared/api.js';
-import { Back, Btn, Field, IconBtn, In, Logo, Seg, oops, tryIt, sheet } from '../shared/ui.jsx';
+import { Back, Btn, Field, IconBtn, In, Logo, Seg, clearToasts, oops, tryIt, sheet } from '../shared/ui.jsx';
 import { cx, digits, ymd } from '../shared/util.js';
 import { setMe, start, useConfig } from './state.js';
 import { Legal } from './legal.jsx';
@@ -14,7 +14,7 @@ export function NameCheck({ value, onChange, onState, mine }) {
 }
 export function Pass({ value, onChange, placeholder, auto = 'current-password', ...p }) { const [show, set] = useState(false); return <div className="in-wrap"><input className="in" type={show ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete={auto} {...p} /><button type="button" className="eye" aria-label={show ? 'إخفاء' : 'إظهار'} onClick={() => set(!show)}>{show ? <PiEyeSlash /> : <PiEye />}</button></div>; }
 const Page = ({ title, sub, back, children }) => <div className="auth"><header>{back && <IconBtn label="رجوع" onClick={back}><Back /></IconBtn>}<Logo h={24} /></header><div className="auth-b"><h1>{title}</h1>{sub && <p className="sub">{sub}</p>}{children}</div></div>;
-const enter = (r) => { setMe(r.user); start(); history.replaceState({ d: 0 }, '', '/'); };
+const enter = (r) => { clearToasts(); setMe(r.user); start(); history.replaceState({ d: 0 }, '', '/'); };
 
 export function Auth() {
   const [at, go] = useState(/^\/setup/.test(location.pathname) ? 'setup' : /^\/forgot/.test(location.pathname) ? 'code' : 'hello'), config = useConfig();

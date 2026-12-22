@@ -290,6 +290,7 @@ denied-peer-ip=127.0.0.0-127.255.255.255
 denied-peer-ip=169.254.0.0-169.254.255.255
 denied-peer-ip=172.16.0.0-172.31.255.255
 denied-peer-ip=192.168.0.0-192.168.255.255
+allowed-peer-ip=$1
 log-file=stdout
 simple-log
 CONF
@@ -309,7 +310,9 @@ cmd_calls() {
       wait_for "${BLINK_TRIES:-40}" "${BLINK_SLEEP:-2}" healthy || die "the app did not come back. Look at:  blinkchat logs"
       ok "the call relay is on"; say "  If DigitalOcean's own firewall is on for this server (Networking > Firewalls), open there: 3478 TCP and UDP, ${CALL_PORTS/:/-} UDP." ;;
     off)
-      one_at_a_time; docker rm -f "$TURN" >/dev/null 2>&1 || true; close_calls; kv_del TURN_SECRET; kv_del TURN_URL; dc "$APP" up -d --no-build "$WEB"; ok "the call relay is off; calls connect directly" ;;
+      one_at_a_time; docker rm -f "$TURN" >/dev/null 2>&1 || true; close_calls; kv_del TURN_SECRET; kv_del TURN_URL; dc "$APP" up -d --no-build "$WEB"
+      wait_for "${BLINK_TRIES:-40}" "${BLINK_SLEEP:-2}" healthy || die "the app did not come back. Look at:  blinkchat logs"
+      ok "the call relay is off; calls connect directly" ;;
     *) die "use:  blinkchat calls on   or   blinkchat calls off" ;;
   esac
 }

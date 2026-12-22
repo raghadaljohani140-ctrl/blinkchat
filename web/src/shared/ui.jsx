@@ -21,6 +21,7 @@ export const remember = (k, v) => cache.set(k, v);
 
 // ---- layers above the page: messages, questions, menus
 const top = createStore({ toasts: [], sheets: [] }); let id = 0;
+export const clearToasts = () => top.set({ toasts: [] });
 export function toast(text, kind = 'ok') { const t = { id: ++id, text: String(text), kind }; top.set((s) => ({ toasts: [...s.toasts.slice(-2), t] })); setTimeout(() => top.set((s) => ({ toasts: s.toasts.filter((x) => x.id !== t.id) })), Math.min(6000, 2200 + t.text.length * 45)); }
 export const oops = (e) => { if (e?.code === 'plus' && oops.plus) return oops.plus(e.message); return toast(e?.message || 'صار خطأ', 'bad'); };
 export const tryIt = async (fn, done) => { try { const r = await fn(); if (done) toast(done); return r ?? true; } catch (e) { oops(e); return undefined; } };
