@@ -58,4 +58,16 @@ final class Fingers: XCTestCase {
         if icon.waitForExistence(timeout: 8) { step("opened from the home screen"); icon.tap() } else { step("NO ICON"); tree(board, "board"); return }
         for _ in 0..<60 { if get("__done", 5) == "yes" { break }; sleep(2) }; step("done")
     }
+
+    // Explore under the finger: another one with every pull, the buttons, the comments with the keyboard; all of it filmed
+    func testD() throws {
+        start(); step("Explore"); tap("اكسبلور"); sleep(6); pic("d1-explore")
+        note("rec-on"); sleep(2); for i in 1...3 { step("pull \(i)"); drag((0.62, 0.30), (0.62, 0.60), 800, hold: 0.05); usleep(1_700_000) }; note("rec-off"); sleep(1); pic("d2-pulled")
+        step("a short pull that stays"); drag((0.62, 0.30), (0.62, 0.36), 500, hold: 0.2); sleep(2)
+        note("rec-on"); sleep(2); step("heart"); tap("إعجاب"); usleep(1_500_000); step("passed on"); tap("إعادة نشر"); usleep(1_500_000); step("comments"); tap("التعليقات"); sleep(3); note("rec-off"); pic("d3-comments")
+        step("the keyboard"); tap("اكتب تعليق"); sleep(4); pic("d4-keyboard"); for x in [0.15, 0.45, 0.65, 0.35] { at(x, 0.735).tap(); usleep(300_000) }; sleep(1); pic("d5-words"); tap("إرسال"); sleep(3); pic("d6-sent"); step("an answer"); if tap("رد") { sleep(2); pic("d7-answer") }
+        step("away"); note("rec-on"); sleep(2); drag((0.5, 0.2), (0.5, 0.75), 1200); sleep(2); note("rec-off"); pic("d8-away")
+        step("a call"); tap("المحادثات"); sleep(3); at(0.6, 0.27).tap(); sleep(3); pic("d9-chat"); if tap("مكالمة فيديو") { sleep(4); let b = board.alerts.buttons; for n in ["Allow", "OK", "السماح", "موافق"] where b[n].exists { b[n].tap(); sleep(2) }; pic("d10-call"); tap("إنهاء"); sleep(2) }
+        step("done"); sleep(1)
+    }
 }

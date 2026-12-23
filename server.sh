@@ -6,6 +6,7 @@
 #   code              a new setup code for /setup (only until the owner account exists)
 #   owner             a way back in for the owner who forgot the password or lost the phone
 #   push-test [NAME]  a notification to the owner's phones (or NAME's), with Apple's own answer
+#   reviewer          an account for Apple's reviewer, with a new password each time
 #   logs              the last lines of its log
 #   backup            one file with everything: accounts, messages, photos -> /opt/blinkchat/backups
 #   restore FILE      put a backup back
@@ -231,6 +232,12 @@ cmd_owner() {
   say "  3. Code      $(printf '%s\n' "$o" | awk '$1 == "code" {print $2}')   (one hour, one use), then choose a new password"; say "=================================================="
   say "  Two-step sign-in was turned off for the owner: turn it on again afterwards."
 }
+cmd_reviewer() {
+  local o; must_run; o="$(run_app reviewer 2>/dev/null || true)"; [[ "$o" == *"password "* ]] || die "there is no owner account yet. Use:  blinkchat code"
+  say ""; say "=================================================="; say "  Apple's reviewer signs in with this account:"; say ""; say "  User name    $(printf '%s\n' "$o" | awk '$1 == "user" {print $2}')"; say "  Password     $(printf '%s\n' "$o" | awk '$1 == "password" {print $2}')"; say ""
+  say "  Write both in App Store Connect: BLINKCHAT, TestFlight,"; say "  Test Information, Sign-In Information"; say "=================================================="
+  say "  Asking for it again makes a new password; the old one stops working."
+}
 cmd_status() {
   local d; installed; d="$(kv_get DOMAIN)"; docker ps -a --filter "label=com.docker.compose.project=$P" --format '  {{.Names}}: {{.Status}}'
   if healthy; then ok "the app answers inside the server"; else say "  [!!] the app does not answer. Look at:  blinkchat logs"; fi
@@ -339,11 +346,12 @@ case "${1:-status}" in
   code) cmd_code ;;
   owner) cmd_owner ;;
   push-test) must_run; run_app push-test "${2:-}" ;;
+  reviewer) cmd_reviewer ;;
   logs) docker logs --tail "${2:-60}" "$WEB" ;;
   backup) cmd_backup ;;
   restore) cmd_restore "${2:-}" ;;
   calls) cmd_calls "${2:-}" ;;
   web) installed; case "${2:-}" in on) change_caddy add ;; off) change_caddy remove ;; *) die "use:  blinkchat web on   or   blinkchat web off" ;; esac ;;
   uninstall) cmd_uninstall "${2:-}" ;;
-  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac
