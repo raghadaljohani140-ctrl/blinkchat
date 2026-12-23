@@ -85,13 +85,13 @@ final class Fingers: XCTestCase {
 
     // the new look on a real system: every section, the offers on their map, the page where one is written with the wheel for its hours, the dark version, and no connection
     func testF() throws {
-        note("rec-on"); start(); note("rec-off"); pic("f01-camera"); step("chats"); tap("المحادثات"); sleep(5); pic("f02-chats")
+        note("rec-on"); start(); note("rec-off"); pic("f01-camera"); step("a chat"); tap("المحادثات"); sleep(4); pic("f00-chats"); tap("الكاميرا"); sleep(3); film(); pic("f01-video"); tap("رجوع"); sleep(3); step("chats"); tap("المحادثات"); sleep(5); pic("f02-chats")
         step("around"); tap("حولك"); sleep(10); pic("f03-around"); tap("الجمعة"); sleep(4); pic("f04-friday"); step("the next card"); drag((0.25, 0.80), (0.85, 0.80), 600); sleep(4); pic("f05-next")
         step("about it"); at(0.4, 0.80).tap(); sleep(3); pic("f06-offer"); drag((0.5, 0.5), (0.5, 0.95), 1400); sleep(3); step("the map is moved"); drag((0.6, 0.5), (0.3, 0.42), 500, hold: 0.3); sleep(4); pic("f07-moved")
         step("+"); tap("أضف عرضك"); sleep(8); pic("f08-form"); tap("كل المشروبات بـ10"); letters(); pic("f09-typing"); drag((0.5, 0.32), (0.5, 0.27), 300, hold: 0.2); sleep(2); tap("الجمعة"); sleep(1); tap("السبت"); sleep(2); pic("f10-days")
         step("the hours"); tap("من الساعة"); sleep(4); pic("f11-wheel"); at(0.5, 0.12).tap(); sleep(3); pic("f12-after"); step("published"); tap("انشر العرض"); sleep(6); pic("f13-published")
         step("the ads"); tap("الإعلانات"); sleep(4); pic("f14-ads"); step("Explore"); tap("اكسبلور"); sleep(8); pic("f15-explore"); step("blinks"); tap("البلينكسات"); sleep(5); pic("f16-blinks")
         step("me"); tap("حسابي"); sleep(4); pic("f17-me"); tap("الإعدادات"); sleep(3); tap("المظهر*"); sleep(3); pic("f18-look"); step("dark"); tap("داكن"); sleep(3); pic("f19-dark"); tap("رجوع"); sleep(2); tap("رجوع"); sleep(2); pic("f20-me-dark"); tap("رجوع"); sleep(3); tap("المحادثات"); sleep(4); pic("f21-chats-dark"); tap("حولك"); sleep(6); pic("f22-around-dark")
-        step("no connection"); app.terminate(); app.launchEnvironment["BLINK_URL"] = "http://127.0.0.1:9/"; app.launch(); sleep(12); pic("f23-offline"); step("done"); sleep(1)
+        step("no connection"); app.terminate(); app.launchEnvironment["BLINK_URL"] = "http://127.0.0.1:8129/"; app.launch(); sleep(14); pic("f23-offline"); step("done"); sleep(1)
     }
 }

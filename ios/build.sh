@@ -23,7 +23,7 @@ if [ "${1:-}" = fingers ]; then # real fingers on a virtual iPhone
   defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false; xcrun simctl boot "$dev"
   X=(-project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Debug -destination "platform=iOS Simulator,id=$dev" -derivedDataPath "$T/dd" CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO)
   xcodebuild "${X[@]}" -quiet build-for-testing; xcrun simctl bootstatus "$dev" >/dev/null; date "+%T built and up"
-  O="$T/trial"; mkdir -p "$O"; xcrun simctl install "$dev" "$T/dd/Build/Products/Debug-iphonesimulator/BLINKCHAT.app"; for p in photos-add location microphone; do xcrun simctl privacy "$dev" grant "$p" "$ID" || true; done
+  xcrun simctl location "$dev" set 24.4672,39.6111 || true; O="$T/trial"; mkdir -p "$O"; xcrun simctl install "$dev" "$T/dd/Build/Products/Debug-iphonesimulator/BLINKCHAT.app"; for p in photos-add location microphone; do xcrun simctl privacy "$dev" grant "$p" "$ID" || true; done
   cp Fingers/sample.mp4 "$(xcrun simctl get_app_container "$dev" "$ID" data)/tmp/sample.mov" || true
   (cd .. && exec node --disable-warning=ExperimentalWarning ios/trial.mjs "$dev" "$O" > "$O/server.log" 2>&1) & srv=$!; for _ in $(seq 1 60); do [ -s "$O/ready.json" ] && break; sleep 1; done
   TEST_RUNNER_BLINK_URL="$(node -p "require('$O/ready.json').url")" TEST_RUNNER_BLINK_COOKIE="$(node -p "require('$O/ready.json').cookie")" TEST_RUNNER_BLINK_JS="$(cat Fingers/watch.js)" \
