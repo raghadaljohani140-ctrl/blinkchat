@@ -21,3 +21,4 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           SEND: '1'
+          LOOK: ${{ github.ref != 'refs/heads/main' && '1' || '' }}   # from another branch: only how it stands at Apple
