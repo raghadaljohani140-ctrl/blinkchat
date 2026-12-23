@@ -6,6 +6,7 @@ import { expireStories } from './routes/stories.js';
 import { rollAds } from './lib/adserver.js';
 import { closeStreaks } from './lib/people.js';
 import { sweep } from './lib/media.js';
+import { sweepSounds } from './lib/sounds.js';
 import { listBackups, makeBackup } from './lib/backup.js';
 import { refreshDemo } from './demo.js';
 
@@ -15,6 +16,7 @@ const jobs = [
   [5 * MIN, 'ads', () => rollAds()],
   [10 * MIN, 'active users', () => { const d = dayOf(), n = val("SELECT COUNT(*) FROM users WHERE seen_at>=? AND state='active' AND demo=0", dayStart(d)); run('INSERT INTO counters(day,name,n) VALUES(?,?,?) ON CONFLICT(day,name) DO UPDATE SET n=MAX(n,excluded.n)', d, 'active', n); }],
   [HOUR, 'streaks', () => closeStreaks()],
+  [HOUR, 'sounds nobody uses', () => sweepSounds()],
   [HOUR, 'files nobody uses', () => sweep()],
   [HOUR, 'samples', () => refreshDemo()],
   [HOUR, 'old rows', () => { const t = now(); run('DELETE FROM notes WHERE created_at<?', t - 90 * DAY); run('DELETE FROM codes WHERE expires_at<?', t - DAY); run('DELETE FROM ad_seen WHERE day<?', dayOf() - 40); run("DELETE FROM media_refs WHERE scope='report' AND ref IN (SELECT id FROM reports WHERE state<>'open' AND handled_at<?)", t - 30 * DAY); run('DELETE FROM sessions WHERE used_at<?', t - 90 * DAY); }],

@@ -189,7 +189,17 @@ ALTER TABLE stories ADD COLUMN reposts INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE story_views ADD COLUMN watched REAL;
 ALTER TABLE story_views ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
 `;
-const STEPS = [V1, V2];
+// sounds: the app's own (key), what the panel added, and what people recorded or brought themselves. open: everybody may use it. from_story: taken from a blink that has a voice of its own
+const V3 = `
+CREATE TABLE sounds(id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT UNIQUE, media TEXT, owner INTEGER REFERENCES users(id) ON DELETE CASCADE, title TEXT NOT NULL, artist TEXT NOT NULL DEFAULT '', search TEXT NOT NULL DEFAULT '', cat TEXT NOT NULL DEFAULT '',
+  secs REAL NOT NULL DEFAULT 0, wave TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'live', open INTEGER NOT NULL DEFAULT 0, uses INTEGER NOT NULL DEFAULT 0, from_story INTEGER, mark TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
+CREATE INDEX sounds_live ON sounds(state, open, uses); CREATE INDEX sounds_owner ON sounds(owner);
+CREATE TABLE sound_saves(sound INTEGER NOT NULL REFERENCES sounds(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, at INTEGER NOT NULL, PRIMARY KEY(sound,user)) WITHOUT ROWID;
+ALTER TABLE stories ADD COLUMN sound INTEGER; ALTER TABLE stories ADD COLUMN sound_at REAL NOT NULL DEFAULT 0; ALTER TABLE stories ADD COLUMN sound_in INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX stories_sound ON stories(sound) WHERE sound IS NOT NULL;
+ALTER TABLE memories ADD COLUMN sound INTEGER; ALTER TABLE memories ADD COLUMN sound_at REAL NOT NULL DEFAULT 0; ALTER TABLE memories ADD COLUMN sound_in INTEGER NOT NULL DEFAULT 0;
+`;
+const STEPS = [V1, V2, V3];
 export function migrate() {
   const at = val('PRAGMA user_version');
   if (at > STEPS.length) throw new Error(`the data was written by a newer version (schema ${at}); this one knows ${STEPS.length}`);

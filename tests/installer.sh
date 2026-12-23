@@ -103,7 +103,7 @@ O="$("$BLINK_BIN" owner 2>&1 || true)"; t "blinkchat owner lets the owner back i
 
 echo "== backup, update, a broken update, restore"
 t "a full backup" "$BLINK_BIN" backup; B="$(find "$BLINK_ROOT/backups" -name 'blinkchat-*.tar.gz' | head -n 1)"
-is "it holds the database, the keys and the photo" "$(tar -tzf "$B" | grep -cE '^(backups/blinkchat-.*\.db\.gz|secret\.key|vapid\.json|media/../[A-Za-z0-9_-]+)$')" 4
+is "it holds the database, the keys, the photo and the app's sounds" "$(tar -tzf "$B" | grep -cE '^(backups/blinkchat-.*\.db\.gz|secret\.key|vapid\.json|media/../[A-Za-z0-9_-]+)$')" "$((4 + $(node -p "require('$HERE/server/sounds/list.json').length")))"
 t "an update" install_from "$T/v2.tgz"; is "the new version runs" "$(curl -fsS "$BASE/healthz")" '{"ok":true,"version":"9.9.9"}'; t "accounts and photos are still there" api check first
 no "a version that does not start" "the version before is running again" env BLINK_TRIES=6 BLINK_TARBALL="file://$T/v3.tgz" bash "$HERE/get.sh"
 is "the version before answers" "$(curl -fsS "$BASE/healthz")" '{"ok":true,"version":"9.9.9"}'; t "accounts and photos are still there" api check first

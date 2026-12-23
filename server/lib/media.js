@@ -32,6 +32,8 @@ function sniff(b) {
   if (b.toString('latin1', 4, 8) === 'ftyp') return ['mp4', 'video/mp4'];
   if (b.readUInt32BE(0) === 0x1a45dfa3) return ['webm', 'video/webm'];
   if (b.toString('latin1', 0, 4) === 'OggS') return ['audio', 'audio/ogg'];
+  if (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WAVE') return ['audio', 'audio/wav'];
+  if (b.toString('latin1', 0, 3) === 'ID3' || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0 && (b[1] & 0x06) !== 0)) return ['audio', 'audio/mpeg'];
   return null;
 }
 // JPEG: keep the picture, drop EXIF/XMP/IPTC/comments (camera, date, GPS). Returns { buf, w, h } or null when it is not a sound JPEG.
@@ -169,9 +171,10 @@ export const unlink = (scope, ref) => run('DELETE FROM media_refs WHERE scope=? 
 export const unlinkOne = (media, scope, ref) => run('DELETE FROM media_refs WHERE media=? AND scope=? AND ref=?', media, scope, ref);
 export function relink(media, scope, ref) { unlink(scope, ref); link(media, scope, ref); }
 
+export const onDisk = (id) => !!id && fs.existsSync(fileOf(id));
 export function removeFile(id) { for (const t of [false, true]) fs.rmSync(fileOf(id, t), { force: true }); run('DELETE FROM media WHERE id=?', id); }
 // a use disappears with the thing that used the file, however that thing was deleted
-const HOME = { msg: 'messages', story: 'stories', memory: 'memories', place: 'places', review: 'reviews', offer: 'offers', ad: 'ads', ticket: 'tickets', report: 'reports', group: 'convs', avatar: 'users', cover: 'users', wall: 'users' };
+const HOME = { sound: 'sounds', msg: 'messages', story: 'stories', memory: 'memories', place: 'places', review: 'reviews', offer: 'offers', ad: 'ads', ticket: 'tickets', report: 'reports', group: 'convs', avatar: 'users', cover: 'users', wall: 'users' };
 export function tidy() { for (const [scope, table] of Object.entries(HOME)) run(`DELETE FROM media_refs WHERE scope=? AND ref NOT IN (SELECT id FROM ${table})`, scope); }
 export function sweep() {
   tidy();

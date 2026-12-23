@@ -3,7 +3,7 @@ import { api, live, onSignedOut, stopLive } from '../shared/api.js';
 import { closeSheets, forgetAll, toast } from '../shared/ui.jsx';
 import { keep } from '../shared/util.js';
 
-export const app = createStore({ me: undefined, config: null, chats: keep.get('chats', null), unread: 0, online: new Set(), call: null, reqs: 0, newBuild: false });
+export const app = createStore({ me: undefined, config: null, chats: keep.get('chats', null), unread: 0, online: new Set(), call: null, reqs: 0, newBuild: false, tune: null }); // tune: the sound chosen for the next shot
 export const me = () => app.get().me;
 export const useMe = () => app.use((s) => s.me);
 export const useConfig = () => app.use((s) => s.config);

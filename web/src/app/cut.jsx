@@ -8,14 +8,18 @@ export const canCut = !!native?.vid;
 const N = 768 * 1024, ask = async (a, o) => { const r = (await native.vid(a, o)) || {}; if (r.err) throw new Error('ما قدرنا نجهز الفيديو. جرّب مرة ثانية.'); return r; };
 const b64 = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = no; r.readAsDataURL(b); });
 let has = null; // the video that the phone has got, or is getting
+const EXT = [[/quicktime/, 'mov'], [/mpeg|mp3/, 'mp3'], [/wav/, 'wav'], [/^audio\/(mp4|x-m4a|aac)/, 'm4a']], give = async (blob, tune) => { const last = Math.max(0, Math.ceil(blob.size / N) - 1), ext = EXT.find(([r]) => r.test(blob.type))?.[1] || 'mp4'; for (let i = 0; i <= last; i++) await ask('put', { i, data: await b64(blob.slice(i * N, (i + 1) * N)), ext, last: i === last, tune }); };
 function hand(blob) {
-  if (has?.blob !== blob) { const last = Math.max(0, Math.ceil(blob.size / N) - 1), go = async () => { for (let i = 0; i <= last; i++) await ask('put', { i, data: await b64(blob.slice(i * N, (i + 1) * N)), ext: /quicktime/.test(blob.type) ? 'mov' : 'mp4', last: i === last }); }; const h = { blob }; h.done = go().catch((e) => { if (has === h) has = null; throw e; }); has = h; } return has.done;
+  if (has?.blob !== blob) { const h = { blob }; h.done = give(blob, false).catch((e) => { if (has === h) has = null; throw e; }); has = h; } return has.done;
 }
+async function take(size) { const parts = []; for (let i = 0, got = 0; got < size; i++) { const b = bytes((await ask('part', { i })).data || ''); if (!b.length) throw new Error('ما قدرنا نجهز الفيديو. جرّب مرة ثانية.'); got += b.length; parts.push(b); } return parts; }
 export const letGo = () => { if (has) { has = null; native.vid('drop'); } };
-export async function cut(blob, { from, to, speed, mute }) {
-  await hand(blob); const r = await ask('cut', { from, to, speed, mute }), parts = []; for (let i = 0, got = 0; got < r.size; i++) { const b = bytes((await ask('part', { i })).data || ''); if (!b.length) throw new Error('ما قدرنا نجهز الفيديو. جرّب مرة ثانية.'); got += b.length; parts.push(b); }
-  return { blob: new Blob(parts, { type: 'video/mp4' }), thumb: new Blob([bytes(r.thumb)], { type: 'image/jpeg' }), w: r.w, h: r.h, secs: r.secs };
+// tune: { blob, at }: a sound that is mixed into the video, under its own voice or in place of it
+export async function cut(blob, { from, to, speed, mute }, tune) {
+  await hand(blob); if (tune) await give(tune.blob, true); const r = await ask('cut', { from, to, speed, mute, ...(tune && { tune: tune.at }) });
+  return { blob: new Blob(await take(r.size), { type: 'video/mp4' }), thumb: new Blob([bytes(r.thumb)], { type: 'image/jpeg' }), w: r.w, h: r.h, secs: r.secs };
 }
+export async function voiceOf(blob) { await hand(blob); const r = await ask('voice'); if (!r.size) throw new Error('هذا الفيديو بدون صوت'); return { blob: new Blob(await take(r.size), { type: 'audio/mp4' }), secs: r.secs }; }
 export const isCut = (h, secs) => h.from > 0.05 || h.to < secs - 0.05 || h.speed !== 1 || h.mute;
 
 // the video as a strip of stills with a handle at each end; it runs from the left, as videos do everywhere. v: the video that shows it

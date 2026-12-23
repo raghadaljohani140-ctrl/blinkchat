@@ -249,6 +249,7 @@ GET('/api/me/export', { limit: [4, 3600] }, (c) => {
     visits: all('SELECT p.name place,c.created_at FROM checkins c JOIN places p ON p.id=c.place WHERE c.user=?', id),
     payments: all('SELECT kind,plan,amount,code,state,created_at FROM payments WHERE user=?', id),
     location: one('SELECT lat,lng,at FROM locations WHERE user=?', id) || null,
+    sounds: all('SELECT title,secs,open,uses,created_at FROM sounds WHERE owner=?', id),
     explore: all('SELECT what,score,at FROM tastes WHERE user=?', id).map((r) => ({ what: r.what.startsWith('u:') ? '@' + (user(+r.what.slice(2))?.username || '') : r.what, score: Math.round(r.score * 10) / 10 })), // what explore learnt from what was watched
     devices: all('SELECT created_at,used_at,ip,agent FROM sessions WHERE user=?', id),
   };
@@ -259,7 +260,8 @@ GET('/api/me/export', { limit: [4, 3600] }, (c) => {
 export function eraseUser(id) {
   tx(() => {
     const files = all('SELECT id FROM media WHERE owner=?', id).map((r) => r.id), rated = all('SELECT place FROM reviews WHERE user=?', id);
-    for (const t of ['push_subs', 'codes', 'name_requests', 'follows', 'memories', 'checkins', 'reviews', 'place_follows', 'place_saves', 'locations', 'notes', 'tickets', 'ad_saves', 'ad_likes', 'ad_alerts', 'stories', 'story_comments', 'members', 'blocks', 'story_views', 'story_likes', 'snap_views', 'saved_msgs', 'ad_seen']) run(`DELETE FROM ${t} WHERE user=?`, id);
+    for (const t of ['push_subs', 'codes', 'name_requests', 'follows', 'memories', 'checkins', 'reviews', 'place_follows', 'place_saves', 'locations', 'notes', 'tickets', 'ad_saves', 'ad_likes', 'ad_alerts', 'stories', 'story_comments', 'members', 'blocks', 'story_views', 'story_likes', 'snap_views', 'saved_msgs', 'ad_seen', 'sound_saves']) run(`DELETE FROM ${t} WHERE user=?`, id);
+    run('DELETE FROM sounds WHERE owner=?', id);
     run('DELETE FROM follows WHERE target=?', id); run('DELETE FROM friends WHERE a=? OR b=?', id, id);
     run("UPDATE messages SET body='', media=NULL, meta='{}', deleted=1 WHERE sender=?", id);
     run("UPDATE ads SET state='ended' WHERE owner=?", id); run('UPDATE places SET owner=NULL WHERE owner=?', id); run('DELETE FROM merchants WHERE user=?', id);
