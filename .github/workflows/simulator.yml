@@ -18,7 +18,7 @@ jobs:
   app:
     strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-15] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

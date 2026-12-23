@@ -24,7 +24,8 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
   xcodebuild -project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$T/dd" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" -quiet build
   xcrun simctl bootstatus "$dev" >/dev/null; O="$T/trial"; mkdir -p "$O"; date "+%T the simulator is up"
   xcrun simctl install "$dev" "$T/dd/Build/Products/Debug-iphonesimulator/BLINKCHAT.app"; for p in photos-add location microphone; do xcrun simctl privacy "$dev" grant "$p" "$ID" || true; done
-  ( xcrun simctl io "$dev" recordVideo --codec=h264 --force "$O/sample.mov" & r=$!; sleep 4; kill -INT "$r"; wait "$r" ) >/dev/null 2>&1 || true
+  # a few seconds of film for the camera that a simulator does not have. The recorder of a slow machine may not hear that it should stop: then it is made to
+  xcrun simctl io "$dev" recordVideo --codec=h264 --force "$O/sample.mov" >/dev/null 2>&1 & r=$!; sleep 8; for n in INT INT TERM KILL; do kill -"$n" "$r" 2>/dev/null || break; for _ in 1 2 3 4 5 6 7 8; do kill -0 "$r" 2>/dev/null || break 2; sleep 1; done; done; wait "$r" 2>/dev/null || true; date "+%T filmed $(wc -c < "$O/sample.mov" 2>/dev/null || echo 0) bytes"
   cp "$O/sample.mov" "$(xcrun simctl get_app_container "$dev" "$ID" data)/tmp/" || true
   (cd .. && exec node --disable-warning=ExperimentalWarning ios/trial.mjs "$dev" "$O" > "$O/server.log" 2>&1 < /dev/null) & srv=$!; trap 'kill "$srv" 2>/dev/null || true' EXIT   # a log of its own: node would leave this one unable to take the long pictures below
   for _ in $(seq 1 60); do [ -s "$O/ready.json" ] && break; sleep 1; done; cat "$O/server.log"
