@@ -26,7 +26,7 @@ export const wave = (v) => (Array.isArray(v) ? v : []).slice(0, 160).map((x) => 
 // in a blink or a snap: what is heard, from where, and what it is called. in: 0 in place of the video's own voice, 1 already mixed into the file, 2 beside that voice
 export function brief(id, at, inside) {
   const s = id && one('SELECT * FROM sounds WHERE id=?', id); if (!s || (s.state !== 'live' && inside !== 1)) return undefined;
-  return { id: s.id, title: s.title, by: byName(s), media: s.media, at: at || 0, secs: s.secs, in: inside || undefined, open: (s.open && s.state === 'live') || undefined };
+  return { id: s.id, title: s.title, by: byName(s), media: s.media, at: at || 0, secs: s.secs, in: inside || undefined, open: (s.open && s.state === 'live') || undefined, cat: s.cat || undefined, own: s.owner || undefined };
 }
 export const soundView = (s, me) => ({ id: s.id, title: s.title, by: byName(s), user: s.owner ? card(user(s.owner)) : undefined, media: s.media, secs: s.secs, wave: s.wave ? s.wave.split(',').map(Number) : [], cat: s.cat || undefined, uses: s.uses, open: !!s.open, mine: s.owner === me || undefined, saved: !!one('SELECT 1 FROM sound_saves WHERE sound=? AND user=?', s.id, me) || undefined });
 // What somebody puts under their own blink or snap: their own sound, or one that is open to all.

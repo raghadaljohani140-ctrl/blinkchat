@@ -1,0 +1,23 @@
+# The app for friends: a TestFlight group with a public link (tools/friends.py). It never publishes to the App Store.
+name: For friends
+on:
+  workflow_dispatch:
+  workflow_run: { workflows: ['On the phone'], types: [completed] }   # every new build goes to them as well
+  push:
+    paths: ['tools/friends.py', '.github/workflows/friends.yml']
+permissions:
+  contents: read
+concurrency: { group: friends, cancel-in-progress: false }
+jobs:
+  friends:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 tools/friends.py
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          SEND: '1'

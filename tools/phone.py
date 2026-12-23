@@ -3,6 +3,7 @@
 an internal TestFlight group that gets every build by itself, with the owner of the Apple account in it and nobody else. No review by
 Apple, no public link. Then it waits until Apple has prepared the newest build and says so.
 The logs of a public repository are public, so the owner's name and address are masked in them."""
+import contextlib
 import os
 import sys
 import tempfile
@@ -71,15 +72,22 @@ def ready(app):
         time.sleep(STEP)
 
 
-if __name__ == "__main__":
+@contextlib.contextmanager
+def key():
+    """The key of App Store Connect, out of the repository's secrets and only for as long as it is needed."""
     for v in ("ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_KEY_P8"):
         if not os.environ.get(v, "").strip():
             raise SystemExit("::error::Missing secret: " + v)
         os.environ[v] = os.environ[v].strip()
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8") as key:
-        key.write(os.environ["ASC_KEY_P8"])
-        key.flush()
-        os.environ["ASC_KEY_FILE"] = key.name
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8") as f:
+        f.write(os.environ["ASC_KEY_P8"])
+        f.flush()
+        os.environ["ASC_KEY_FILE"] = f.name
+        yield
+
+
+if __name__ == "__main__":
+    with key():
         t = asc.token()
         a = the_app(t)
         owner_tests(t, a)

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PiUsersThree, PiCompass, PiCaretLeftBold, PiCaretDownBold, PiPlayFill, PiPlus, PiCamera, PiUserPlusBold, PiHash, PiHeart, PiPencilSimple, PiTrash, PiDotsThreeBold, PiCameraFill, PiBookmarkSimple, PiBookmarkSimpleFill } from 'react-icons/pi';
+import { PiUsersThreeBold, PiCompassBold, PiCaretLeftBold, PiCaretDownBold, PiPlayFill, PiPlusBold, PiCameraBold, PiUserPlusBold, PiHashBold, PiHeartBold, PiPencilSimpleBold, PiTrashBold, PiDotsThreeBold, PiCameraFill, PiBookmarkSimpleBold, PiBookmarkSimpleFill } from 'react-icons/pi';
 import { api, del, put } from '../shared/api.js';
 import { Btn, Empty, IconBtn, Seg, Spin, Wait, ask, pick, tryIt, useInfinite, useLoad } from '../shared/ui.jsx';
 import { ago, mmss, n, plural } from '../shared/util.js';
@@ -9,7 +9,7 @@ import { Bars, Cover } from './sounds.jsx';
 import { hear, silence } from './tune.js';
 import { Screen, TabHead, Tale, Thumb } from './bits.jsx';
 import { AdCard } from './adbits.jsx';
-import { Feed } from './feed.jsx';
+import { Feed, useMix } from './feed.jsx';
 
 const Head = ({ title, more, onMore, down }) => <div className="sechead"><h2>{title}</h2>{more && <button onClick={onMore}>{more}{down ? <PiCaretDownBold /> : <PiCaretLeftBold />}</button>}</div>;
 // whatever changes about a blink somewhere is true in this list too, and so is whom I follow
@@ -18,31 +18,31 @@ const useNews = (set) => useEffect(() => { const a = bus.on('blink', (r) => set(
 // a blink on a page: standing, as it was taken, with its words inside at the foot
 export const Card = ({ s, seen, onClick }) => <button className="scard" onClick={onClick}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} />{s.kind === 'video' && <span className="dur"><PiPlayFill />{mmss(s.secs)}</span>}<span className="sc"><b>{s.caption || s.user.name}</b><small>{[s.caption && s.user.name, seen && s.views > 0 ? `${n(s.views)} مشاهدة` : ago(s.at)].filter(Boolean).join(' · ')}</small></span></button>;
 const one = (s) => ({ user: s.user, stories: [s] }), face = (l) => l.find((s) => !s.seen) || l.at(-1); // the picture that stands for somebody's stories: the first new one, or the last
-const Bubble = ({ u, of, seen, label, onClick }) => <button className="bubble" onClick={onClick}>{of ? <Tale s={of} size={62} seen={seen} /> : <span className="add"><PiPlus /></span>}<b>{label || u.name}</b></button>;
+const Bubble = ({ u, of, seen, label, onClick }) => <button className="bubble" onClick={onClick}>{of ? <Tale s={of} size={62} seen={seen} /> : <span className="add"><PiPlusBold /></span>}<b>{label || u.name}</b></button>;
 const People = ({ list }) => list.map((g, i) => <Bubble key={g.user.id} u={g.user} of={face(g.stories)} seen={g.seen} onClick={() => go('story', { list: list.slice(i) })} />);
 
 export function Explore({ live }) {
-  const [tab, set] = useState('public'), seed = useRef(0), up = useRef(live); up.current = live; // one mix lasts until the next pull
-  const q = useInfinite(async (at) => { const r = await api(`/api/explore?tab=${tab}&off=${at}${at ? '&seed=' + seed.current : ''}`); seed.current = r.seed; return r; }, 'ex' + tab), on = useRef(q); on.current = q; useNews(q.set);
-  useEffect(() => bus.on('story', (e) => { if (!up.current && (tab === 'friends' || e?.user === me()?.id)) on.current.reload(); }), [tab]); // something new of mine or of my friends, while this page is out of sight
-  const pub = tab === 'public', empty = <Empty icon={<PiCompass />} title={q.e?.message || (pub ? 'ما فيه محتوى عام للحين' : 'أصدقاؤك ما نشروا شي')} text={pub ? 'كن أول من ينشر بلينكس للجميع.' : 'أضف أصدقاء وبتشوف بلينكساتهم هنا.'}><Btn cls="small gold" icon={pub ? <PiCamera /> : <PiUsersThree />} onClick={() => go(pub ? 'camera' : 'friends')}>{pub ? 'صوّر الحين' : 'إضافة أصدقاء'}</Btn></Empty>;
-  return <><TabHead glass title={<Seg cls="quiet" value={tab} onChange={set} items={[{ v: 'public', label: 'اكسبلور' }, { v: 'friends', label: 'أصدقائي' }]} />} news={() => on.current.reload()} /><Feed q={q} live={live} empty={empty} /></>;
+  const [tab, set] = useState('public'), q = useMix(tab), again = useRef(null), on = useRef(q), up = useRef(live); on.current = q; up.current = live; useNews(q.set);
+  useEffect(() => bus.on('story', (e) => { if (!up.current && (on.current.friends || e?.user === me()?.id)) on.current.begin().catch(() => {}); }), []); // something new of mine or of my friends, while this page is out of sight
+  useEffect(() => bus.on('again', () => again.current?.()), []); // the section was touched once more
+  const pub = tab === 'public', empty = <Empty icon={<PiCompassBold />} title={q.e?.message || (pub ? 'ما فيه محتوى عام للحين' : 'أصدقاؤك ما نشروا شي')} text={pub ? 'كن أول من ينشر بلينكس للجميع.' : 'أضف أصدقاء وبتشوف بلينكساتهم هنا.'}><Btn cls="small gold" icon={pub ? <PiCameraBold /> : <PiUsersThreeBold />} onClick={() => go(pub ? 'camera' : 'friends')}>{pub ? 'صوّر الحين' : 'إضافة أصدقاء'}</Btn></Empty>;
+  return <><TabHead glass title={<Seg cls="quiet" value={tab} onChange={set} items={[{ v: 'public', label: 'اكسبلور' }, { v: 'friends', label: 'أصدقائي' }]} />} news={() => again.current?.()} pull={{ least: 0, begin: () => on.current.ahead() }} /><Feed q={q} live={live} empty={empty} again={again} /></>;
 }
 // everything that carries one #word
 export function Tag({ word }) {
   const q = useInfinite((at) => api(`/api/explore?tag=${encodeURIComponent(word)}&off=${at}`), 'tag' + word); useNews(q.set);
-  return <Screen title={'#' + word}><div className="pad">{q.first ? <div className="center"><Spin big /></div> : q.list.length ? <div className="grid2">{q.list.map((s, i) => <Card key={s.id} s={s} seen onClick={() => go('story', { list: q.list.slice(i).map(one) })} />)}</div> : <Empty icon={<PiHash />} title="ما فيه بلينكسات بهذا الوسم" text={`اكتب #${word} في تعليق بلينكستك وتظهر هنا.`} />}{q.end}</div></Screen>;
+  return <Screen title={'#' + word}><div className="pad">{q.first ? <div className="center"><Spin big /></div> : q.list.length ? <div className="grid2">{q.list.map((s, i) => <Card key={s.id} s={s} seen onClick={() => go('story', { list: q.list.slice(i).map(one) })} />)}</div> : <Empty icon={<PiHashBold />} title="ما فيه بلينكسات بهذا الوسم" text={`اكتب #${word} في تعليق بلينكستك وتظهر هنا.`} />}{q.end}</div></Screen>;
 }
 export function SoundPage({ id }) { // one sound: hear it, take it, and see who uses it
   const q = useLoad('sound' + id, () => api('/api/sounds/' + id)), l = useInfinite((at) => api(`/api/explore?sound=${id}&off=${at}`), 'sndb' + id), [on, setOn] = useState(false), s = q.d?.sound; useNews(l.set); useEffect(() => () => silence(), []);
   const flip = () => { if (on) silence(); else hear({ ...s, at: 0 }, { end: () => setOn(false) }); setOn(!on); }, use = () => { silence(); app.set({ tune: { ...s, at: 0 } }); tab('camera'); };
-  const more = () => pick([{ icon: <PiPencilSimple />, label: 'تغيير الاسم', do: async () => { const v = await ask('اسم الصوت', '', { field: true, value: s.title, max: 60, ok: 'حفظ' }); if (v?.trim()) tryIt(async () => { await put('/api/sounds/' + id, { title: v }); q.reload(); }, 'تغيّر الاسم'); } }, { icon: <PiTrash />, label: 'حذف الصوت', danger: true, do: async () => { if (await ask('حذف الصوت؟', 'ينشال من كل البلينكسات اللي تستخدمه.', { ok: 'حذف', danger: true })) if (await tryIt(() => del('/api/sounds/' + id), 'انحذف')) back(); } }]);
+  const more = () => pick([{ icon: <PiPencilSimpleBold />, label: 'تغيير الاسم', do: async () => { const v = await ask('اسم الصوت', '', { field: true, value: s.title, max: 60, ok: 'حفظ' }); if (v?.trim()) tryIt(async () => { await put('/api/sounds/' + id, { title: v }); q.reload(); }, 'تغيّر الاسم'); } }, { icon: <PiTrashBold />, label: 'حذف الصوت', danger: true, do: async () => { if (await ask('حذف الصوت؟', 'ينشال من كل البلينكسات اللي تستخدمه.', { ok: 'حذف', danger: true })) if (await tryIt(() => del('/api/sounds/' + id), 'انحذف')) back(); } }]);
   return <Screen title="الصوت" end={s?.mine && <IconBtn label="خيارات" onClick={more}><PiDotsThreeBold /></IconBtn>}><div className="pad"><Wait q={q}>{() => <div className="sndpage"><button className="playb" aria-label={on ? 'إيقاف' : 'تشغيل'} onClick={flip}><Cover s={s} size={132} />{on ? <Bars /> : <PiPlayFill />}</button><div><h2>{s.title}</h2>{s.user ? <button className="link" onClick={() => go('user', { name: s.user.username })}>{s.by}</button> : <span className="sub">{s.by}</span>}<p className="sub">{mmss(s.secs)}{s.uses ? ` · ${plural(s.uses, 'بلينكس واحدة', 'بلينكستين', 'بلينكسات', 'بلينكس')}` : ''}</p></div>
-    <div className="two"><Btn cls="gold" icon={<PiCameraFill />} onClick={use}>استخدم هذا الصوت</Btn><Btn cls="soft" icon={s.saved ? <PiBookmarkSimpleFill /> : <PiBookmarkSimple />} onClick={() => tryIt(async () => { await api(`/api/sounds/${id}/save`, {}); q.reload(); }, s.saved ? 'انشال من المحفوظة' : 'انحفظ')}>{s.saved ? 'محفوظ' : 'حفظ'}</Btn></div></div>}</Wait>{q.d && !l.first && (l.list.length ? <div className="grid2">{l.list.map((x, i) => <Card key={x.id} s={x} seen onClick={() => { silence(); setOn(false); go('story', { list: l.list.slice(i).map(one) }); }} />)}</div> : <p className="note mid">كن أول من يستخدمه</p>)}{l.end}</div></Screen>;
+    <div className="two"><Btn cls="gold" icon={<PiCameraFill />} onClick={use}>استخدم هذا الصوت</Btn><Btn cls="soft" icon={s.saved ? <PiBookmarkSimpleFill /> : <PiBookmarkSimpleBold />} onClick={() => tryIt(async () => { await api(`/api/sounds/${id}/save`, {}); q.reload(); }, s.saved ? 'انشال من المحفوظة' : 'انحفظ')}>{s.saved ? 'محفوظ' : 'حفظ'}</Btn></div></div>}</Wait>{q.d && !l.first && (l.list.length ? <div className="grid2">{l.list.map((x, i) => <Card key={x.id} s={x} seen onClick={() => { silence(); setOn(false); go('story', { list: l.list.slice(i).map(one) }); }} />)}</div> : <p className="note mid">كن أول من يستخدمه</p>)}{l.end}</div></Screen>;
 }
 export function Liked() {
   const q = useLoad('liked', () => api('/api/stories/liked'));
-  return <Screen title="المفضلة"><div className="pad"><Wait q={q}>{({ list }) => (list.length ? <div className="grid2">{list.map((s, i) => <Card key={s.id} s={s} seen onClick={() => go('story', { list: list.slice(i).map(one) })} />)}</div> : <Empty icon={<PiHeart />} title="ما عندك مفضلة للحين" text="كل شي تعطيه قلب تلقاه هنا طول ما هو منشور." />)}</Wait></div></Screen>;
+  return <Screen title="المفضلة"><div className="pad"><Wait q={q}>{({ list }) => (list.length ? <div className="grid2">{list.map((s, i) => <Card key={s.id} s={s} seen onClick={() => go('story', { list: list.slice(i).map(one) })} />)}</div> : <Empty icon={<PiHeartBold />} title="ما عندك مفضلة للحين" text="كل شي تعطيه قلب تلقاه هنا طول ما هو منشور." />)}</Wait></div></Screen>;
 }
 const KINDS = { all: 'الكل', friends: 'أصدقائي', subs: 'اللي أتابعهم', image: 'صور', video: 'فيديو' };
 export function Blinks({ here }) {

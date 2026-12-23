@@ -5,7 +5,7 @@ import zlib from 'node:zlib';
 import { ROOT, VERSION, cfg } from './config.js';
 import { db, one, run } from './db.js';
 import { createServer, setHooks } from './lib/http.js';
-import { can, makeCode, readSession } from './lib/auth.js';
+import { can, hashPass, makeCode, readSession } from './lib/auth.js';
 import { load } from './lib/settings.js';
 import { closeAll } from './lib/live.js';
 import { makeBackup } from './lib/backup.js';
@@ -13,7 +13,7 @@ import { clearHalfUploads } from './lib/media.js';
 import { owner } from './lib/people.js';
 import { pushTest } from './lib/push.js';
 import { log } from './lib/util.js';
-import { setupCode } from './routes/auth.js';
+import { createUser, setupCode } from './routes/auth.js';
 import './routes/social.js';
 import './routes/chats.js';
 import './routes/stories.js';
@@ -71,7 +71,12 @@ if (cmd === 'push-test') { // to every phone of one person: the owner, if nobody
   if (!u) { console.log(n ? `There is no account called ${n}.` : 'There is no owner account yet.'); process.exit(1); }
   setInterval(() => {}, 1000); /* the line to Apple does not keep a process alive by itself */ const r = await pushTest(u.id); console.log(r.length ? r.map((x) => `${u.username}, ${x}`).join('\n') : `${u.username} has no phone with notifications on. Turn them on in the app: Settings, Notifications.`); process.exit(r.some((x) => x.endsWith(': sent')) ? 0 : 1);
 }
-if (cmd) { console.error('setup-code | owner-code | backup | push-test'); process.exit(2); }
+if (cmd === 'reviewer') { // an account for Apple's reviewer: made once, and each time this is asked for it gets a new password
+  if (!owner()) { console.log('There is no owner account yet.'); process.exit(1); } const abc = 'abcdefghjkmnpqrstuvwxyz23456789', pass = Array.from({ length: 11 }, (_, i) => (i === 5 ? '-' : abc[crypto.randomInt(abc.length)])).join(''), hash = await hashPass(pass), had = one("SELECT id FROM users WHERE ukey='apple.review'");
+  if (had) { run("UPDATE users SET pass=?, state='active' WHERE id=?", hash, had.id); run('DELETE FROM sessions WHERE user=?', had.id); } else createUser({ username: 'apple.review', name: 'Apple Review', email: null, pass: hash, birth: '1990-01-01', gender: '', city: 'الرياض' });
+  console.log(`user apple.review\npassword ${pass}`); process.exit(0);
+}
+if (cmd) { console.error('setup-code | owner-code | backup | push-test | reviewer'); process.exit(2); }
 
 clearHalfUploads();
 const server = createServer();

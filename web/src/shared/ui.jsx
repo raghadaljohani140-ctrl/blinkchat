@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { PiCaretRight, PiCaretLeft, PiCaretDown, PiCheckBold, PiSealCheckFill, PiStarFill, PiX, PiCheckCircleFill, PiWarningCircleFill } from 'react-icons/pi';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { PiCaretRightBold, PiCaretLeftBold, PiCaretDownBold, PiCheckBold, PiSealCheckFill, PiStarFill, PiXBold, PiCheckCircleFill, PiWarningCircleFill } from 'react-icons/pi';
 import { createStore } from './store.js';
 import { buzz, cx } from './util.js';
 import { media } from './api.js';
@@ -25,10 +25,16 @@ export const clearToasts = () => top.set({ toasts: [] });
 export function toast(text, kind = 'ok') { const t = { id: ++id, text: String(text), kind }; top.set((s) => ({ toasts: [...s.toasts.slice(-2), t] })); setTimeout(() => top.set((s) => ({ toasts: s.toasts.filter((x) => x.id !== t.id) })), Math.min(6000, 2200 + t.text.length * 45)); }
 export const oops = (e) => { if (e?.code === 'plus' && oops.plus) return oops.plus(e.message); return toast(e?.message || 'صار خطأ', 'bad'); };
 export const tryIt = async (fn, done) => { try { const r = await fn(); if (done) toast(done); return r ?? true; } catch (e) { oops(e); return undefined; } };
-export function sheet(render, opt = {}) { const k = ++id; let out; const p = new Promise((ok) => { out = ok; }); const close = (v) => { top.set((s) => ({ sheets: s.sheets.filter((x) => x.k !== k) })); out(v); }; top.set((s) => ({ sheets: [...s.sheets, { k, render, close, ...opt }] })); p.close = close; return p; }
-export const sheetsOpen = () => top.get().sheets.length;
+const BYE = 190; // a sheet that is closed goes down first; whoever waits for its answer goes on at once
+export function sheet(render, opt = {}) {
+  const k = ++id; let out, shut = false; const p = new Promise((ok) => { out = ok; });
+  const close = (v) => { if (shut) return; shut = true; top.set((s) => ({ sheets: s.sheets.map((x) => (x.k === k ? { ...x, bye: true } : x)) })); setTimeout(() => top.set((s) => ({ sheets: s.sheets.filter((x) => x.k !== k) })), BYE); out(v); };
+  top.set((s) => ({ sheets: [...s.sheets, { k, render, close, ...opt }] })); p.close = close; return p;
+}
+const open = () => top.get().sheets.filter((x) => !x.bye);
+export const sheetsOpen = () => open().length;
 export const closeSheets = () => top.set({ sheets: [] });
-export const closeTop = () => { const s = top.get().sheets.at(-1); if (s && !s.stuck) s.close(undefined); return !!s; };
+export const closeTop = () => { const s = open().at(-1); if (s && !s.stuck) s.close(undefined); return !!s; };
 export const pick = (options, title) => sheet((close) => <div className="menu">{title && <div className="menu-t">{title}</div>}{options.filter(Boolean).map((o, i) => <button key={i} className={cx('menu-i', o.danger && 'danger')} onClick={() => { close(o.value ?? i); o.do?.(); }}>{o.icon && <span className="menu-ic">{o.icon}</span>}<span>{o.label}{o.sub && <small>{o.sub}</small>}</span>{o.on && <PiCheckBold className="menu-ok" />}</button>)}<button className="btn soft wide" onClick={() => close()}>إلغاء</button></div>);
 export const ask = (title, text, { ok = 'تأكيد', no = 'إلغاء', danger, field, value = '', placeholder, type = 'text', area, max } = {}) => sheet((close) => <Ask {...{ title, text, ok, no, danger, field, value, placeholder, type, area, max, close }} />, { center: true });
 function Ask({ title, text, ok, no, danger, field, value, placeholder, type, area, max, close }) {
@@ -40,9 +46,24 @@ export function Layers() {
   return <>{s.sheets.map((x) => <SheetBox key={x.k} x={x} />)}<div className="toasts" role="status" aria-live="polite">{s.toasts.map((t) => <div key={t.id} className={cx('toast', t.kind)}>{t.kind === 'bad' ? <PiWarningCircleFill /> : <PiCheckCircleFill />}<span>{t.text}</span></div>)}</div></>;
 }
 function SheetBox({ x }) {
-  const box = useRef(), drag = useRef(null);
-  const down = (e) => { if (x.center || x.stuck || (box.current.scrollTop > 0 && !e.target.closest('.grab'))) return; drag.current = { y: e.clientY, d: 0 }; }, move = (e) => { const g = drag.current; if (!g) return; g.d = Math.max(0, e.clientY - g.y); if (g.d > 6) box.current.style.transform = `translateY(${g.d}px)`; }, up = () => { const g = drag.current; drag.current = null; if (!g) return; if (g.d > 110) x.close(undefined); else box.current.style.transform = ''; };
-  return <div className={cx('veil', x.center && 'mid', x.tall && 'tall')} onClick={(e) => e.target === e.currentTarget && !x.stuck && x.close(undefined)}><div ref={box} role="dialog" aria-modal="true" className={cx('sheet', x.cls)} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>{!x.center && <div className="grab" />}{x.render(x.close)}</div></div>;
+  const box = useRef(), put = useRef(x); put.current = x; useEffect(() => (x.center || x.stuck ? undefined : pullSheet(box.current, () => put.current.close(undefined))), []); useLayoutEffect(() => { if (x.bye) box.current.style.animation = box.current.style.transform = box.current.style.transition = ''; }, [x.bye]); // what the finger left behind gives way to the movement out
+  return <div className={cx('veil', x.center && 'mid', x.tall && 'tall', x.bye && 'bye')} inert={!!x.bye} onClick={(e) => e.target === e.currentTarget && !x.stuck && x.close(undefined)}><div ref={box} role="dialog" aria-modal="true" className={cx('sheet', x.cls)}>{!x.center && <div className="grab" />}{x.render(x.close)}</div></div>;
+}
+// A sheet follows the finger down from anywhere on it, as long as nothing under the finger can still be scrolled back; let go low or fast, it closes
+function pullSheet(el, gone) {
+  let p = null; const free = (n) => { for (; n && n !== el.parentElement; n = n.parentElement) if (n.scrollTop > 0 || n.matches?.('textarea, input[type=range], .nodrag, .map, .spark, .sndwave')) return false; return true; };
+  const start = (x, y, on) => { p = free(on) ? { x, y, d: 0, log: [] } : null; };
+  const move = (x, y, e) => {
+    if (!p) return; const dx = x - p.x, dy = y - p.y; if (!p.on) { if (Math.hypot(dx, dy) < 8) return; if (dy <= 0 || Math.abs(dx) > dy) { p = null; return; } p.on = true; p.y0 = dy; el.style.transition = el.style.animation = 'none'; if (el.contains(document.activeElement)) document.activeElement.blur(); }
+    if (e.cancelable) e.preventDefault(); p.d = Math.max(0, dy - p.y0); el.style.transform = `translate3d(0,${p.d}px,0)`; p.log.push([e.timeStamp, y]); if (p.log.length > 5) p.log.shift();
+  };
+  const end = () => {
+    const q = p; p = null; if (!q?.on) return; const [a, b] = [q.log[0], q.log.at(-1)], v = b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;
+    if ((v > 0.45 && q.d > 24) || q.d > el.clientHeight * 0.36) { el.style.setProperty('--from', `${q.d}px`); gone(); } else { el.style.transition = 'transform .24s cubic-bezier(.32, .72, 0, 1)'; el.style.transform = ''; }
+  };
+  const L = { touchstart: (e) => { const t = e.touches[0]; if (e.touches.length === 1) start(t.clientX, t.clientY, e.target); else p = null; }, touchmove: (e) => move(e.touches[0].clientX, e.touches[0].clientY, e), touchend: end, touchcancel: end }, hard = { passive: false };
+  const down = (e) => { if (e.pointerType !== 'mouse' || !e.target.closest?.('.grab')) return; start(e.clientX, e.clientY, e.target); const m = (x) => move(x.clientX, x.clientY, x), up = () => { removeEventListener('pointermove', m); removeEventListener('pointerup', up); end(); }; addEventListener('pointermove', m); addEventListener('pointerup', up); };
+  for (const [k, f] of Object.entries(L)) el.addEventListener(k, f, hard); el.addEventListener('pointerdown', down); return () => { for (const [k, f] of Object.entries(L)) el.removeEventListener(k, f, hard); el.removeEventListener('pointerdown', down); };
 }
 
 // ---- small pieces
@@ -55,12 +76,12 @@ export function Wait({ q, children, skeleton }) { if (q.d) return children(q.d);
 export const Seg = ({ value, onChange, items, cls }) => <div className={cx('seg', cls)} role="tablist">{items.map((i) => <button key={i.v} type="button" role="tab" aria-selected={value === i.v} className={cx(value === i.v && 'on')} onClick={() => onChange(i.v)}>{i.icon}<span>{i.label}</span>{i.n ? <b className="bub">{i.n}</b> : null}</button>)}</div>;
 export const Chips = ({ value, onChange, items, multi }) => <div className="chips">{items.filter(Boolean).map((i) => { const on = multi ? value.includes(i.v) : value === i.v; return <button key={i.v} type="button" aria-pressed={on} className={cx('chip', on && 'on')} onClick={() => onChange(multi ? (on ? value.filter((x) => x !== i.v) : [...value, i.v]) : i.v)}>{i.icon}{i.label}</button>; })}</div>;
 export const Switch = ({ on, onChange, label, disabled }) => <button type="button" role="switch" aria-checked={!!on} aria-label={label} disabled={disabled} className={cx('sw', on && 'on')} onClick={(e) => { e.stopPropagation(); onChange(!on); }}><i /></button>;
-export const Row = ({ icon, title, sub, onClick, end, danger, on, onChange, href, cls }) => { const T = onChange ? 'div' : href ? 'a' : 'button'; return <T type={T === 'button' ? 'button' : undefined} href={href} target={href ? '_blank' : undefined} rel={href ? 'noopener' : undefined} className={cx('row', danger && 'danger', cls)} onClick={onChange ? () => onChange(!on) : onClick}>{icon && <span className="row-i">{icon}</span>}<span className="row-t"><b>{title}</b>{sub && <small>{sub}</small>}</span>{onChange ? <Switch on={on} onChange={onChange} label={typeof title === 'string' ? title : undefined} /> : end !== undefined ? <span className="row-e">{end}</span> : (onClick || href) && <PiCaretLeft className="row-c" />}</T>; };
+export const Row = ({ icon, title, sub, onClick, end, danger, on, onChange, href, cls }) => { const T = onChange ? 'div' : href ? 'a' : 'button'; return <T type={T === 'button' ? 'button' : undefined} href={href} target={href ? '_blank' : undefined} rel={href ? 'noopener' : undefined} className={cx('row', danger && 'danger', cls)} onClick={onChange ? () => onChange(!on) : onClick}>{icon && <span className="row-i">{icon}</span>}<span className="row-t"><b>{title}</b>{sub && <small>{sub}</small>}</span>{onChange ? <Switch on={on} onChange={onChange} label={typeof title === 'string' ? title : undefined} /> : end !== undefined ? <span className="row-e">{end}</span> : (onClick || href) && <PiCaretLeftBold className="row-c" />}</T>; };
 export const Group = ({ title, children, note }) => <section className="group">{title && <h2>{title}</h2>}<div className="card list">{children}</div>{note && <p className="note">{note}</p>}</section>;
 export const Field = ({ label, hint, bad, children }) => <label className="field"><span>{label}</span>{children}{(bad || hint) && <small className={cx(bad && 'bad')}>{bad || hint}</small>}</label>;
 export const In = ({ onText, ...p }) => <input className="in" {...p} onChange={(e) => (onText ? onText(e.target.value) : p.onChange?.(e))} />;
 export const Area = ({ onText, ...p }) => <textarea className="in" rows={3} {...p} onChange={(e) => onText(e.target.value)} />;
-export const Pick = ({ value, onChange, items, empty, ...p }) => <span className="pick"><select className="in" value={value ?? ''} onChange={(e) => onChange(e.target.value)} {...p}>{empty !== undefined && <option value="">{empty}</option>}{items.map((i) => (Array.isArray(i) ? <option key={i[0]} value={i[0]}>{i[1]}</option> : <option key={i} value={i}>{i}</option>))}</select><PiCaretDown /></span>;
+export const Pick = ({ value, onChange, items, empty, ...p }) => <span className="pick"><select className="in" value={value ?? ''} onChange={(e) => onChange(e.target.value)} {...p}>{empty !== undefined && <option value="">{empty}</option>}{items.map((i) => (Array.isArray(i) ? <option key={i[0]} value={i[0]}>{i[1]}</option> : <option key={i} value={i}>{i}</option>))}</select><PiCaretDownBold /></span>;
 export const Stars = ({ value = 0, size, onChange }) => <span className={cx('stars', onChange && 'pickable')} style={size ? { fontSize: size } : undefined} role={onChange ? 'radiogroup' : 'img'} aria-label={onChange ? 'اختر التقييم' : `${value} من 5`}>{[1, 2, 3, 4, 5].map((i) => (onChange ? <button key={i} type="button" role="radio" aria-checked={value === i} aria-label={`${i} من 5`} onClick={() => onChange(i)}><PiStarFill className={cx(i <= value && 'on')} /></button> : <PiStarFill key={i} className={cx(i <= Math.round(value) && 'on')} />))}</span>;
 export const Meter = ({ v, max, kind }) => <span className={cx('meter', kind)}><i style={{ width: `${Math.min(100, Math.max(0, (v / (max || 1)) * 100))}%` }} /></span>;
 
@@ -88,4 +109,4 @@ export function useInfinite(path, key, map = (r) => r) { // pages of a list, loa
   const end = useRef(); useEffect(() => { const el = end.current; if (!el) return undefined; const o = new IntersectionObserver((x) => x[0].isIntersecting && stateRef.current.more && !stateRef.current.busy && !stateRef.current.first && load(), { rootMargin: '500px' }); o.observe(el); return () => o.disconnect(); });
   return { ...s, reload: () => load(true), grow: () => load(), set: (f) => set((x) => ({ ...x, list: f(x.list) })), end: <div ref={end} className="center">{s.busy && !s.first && <Spin />}</div> };
 }
-export { PiCaretRight as Back, PiX as X };
+export { PiCaretRightBold as Back, PiXBold as X };

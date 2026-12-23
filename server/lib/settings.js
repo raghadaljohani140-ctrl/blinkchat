@@ -16,6 +16,7 @@ export const DEFAULTS = {
   mail: { key: '', from: '', name: 'BLINKCHAT' },
   apple: { key: '', keyId: '', teamId: '' },
   keep: { snapHours: 24, snapDays: 30, backups: 7 },
+  filter: { on: true, words: '' },
 };
 // never sent to the app, and shown masked in the admin panel
 export const SECRET = new Set(['mail', 'apple']);

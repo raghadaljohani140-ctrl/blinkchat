@@ -67,10 +67,10 @@ GET('/api/places/mine', (c) => {
 function near(p, name, not = 0) { return all("SELECT * FROM places WHERE state<>'rejected' AND id<>? AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?", not, p.lat - 0.002, p.lat + 0.002, p.lng - 0.002, p.lng + 0.002).find((x) => fold(x.name) === fold(name)); }
 export function placeFields(b, cur = {}) {
   const f = {};
-  if ('name' in b || !cur.id) f.name = text(b.name, 70, { min: 2, name: 'اسم المكان' });
+  if ('name' in b || !cur.id) f.name = text(b.name, 70, { min: 2, name: 'اسم المكان', open: true });
   if ('category' in b || !cur.id) f.category = oneOf(b.category, CATS);
   if ('lat' in b || !cur.id) Object.assign(f, point(b.lat, b.lng));
-  if ('about' in b) f.about = text(b.about, 600, { name: 'الوصف', lines: true });
+  if ('about' in b) f.about = text(b.about, 600, { name: 'الوصف', lines: true, open: true });
   if ('city' in b) f.city = text(b.city, 40); if ('address' in b) f.address = text(b.address, 160); if ('hours' in b) f.hours = text(b.hours, 200, { lines: true });
   if ('phone' in b) { const raw = latinDigits(b.phone || '').replace(/[\s()-]/g, ''); f.phone = !raw ? '' : phone(raw) || (/^(\+?\d{6,15})$/.test(raw) ? raw : bad('رقم الهاتف غير صحيح')); }
   if ('website' in b) f.website = webUrl(b.website);
@@ -120,7 +120,7 @@ POST('/api/places/:id/checkin', { limit: [30, 3600] }, (c) => {
 DEL('/api/visits', (c) => { run('DELETE FROM checkins WHERE user=?', c.me); return { ok: true }; });
 POST('/api/places/:id/review', { flag: 'comments', limit: [20, 3600] }, (c) => {
   const p = findPlace(c); if (p.state !== 'live') bad('المكان بانتظار المراجعة'); if (p.owner === c.me) denied('ما تقدر تقيّم مكانك');
-  const stars = int(c.body.stars, 1, 5), body = text(c.body.body, 800, { lines: true }), files = (Array.isArray(c.body.media) ? c.body.media : []).slice(0, 4).map((id) => media.take(c, id, ['image', 'video']));
+  const stars = int(c.body.stars, 1, 5), body = text(c.body.body, 800, { name: 'التقييم', lines: true, open: true }), files = (Array.isArray(c.body.media) ? c.body.media : []).slice(0, 4).map((id) => media.take(c, id, ['image', 'video']));
   const had = one('SELECT * FROM reviews WHERE place=? AND user=?', p.id, c.me);
   const id = had ? had.id : Number(run('INSERT INTO reviews(place,user,stars,created_at) VALUES(?,?,?,?)', p.id, c.me, stars, now()).lastInsertRowid);
   run('UPDATE reviews SET stars=?, body=?, media=?, created_at=? WHERE id=?', stars, body, JSON.stringify(files.map((f) => f.id)), now(), id);

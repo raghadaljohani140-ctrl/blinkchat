@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { PiCompassBold, PiPlayBold, PiCameraBold, PiChatCircleDotsBold, PiMegaphoneBold, PiPlayFill, PiCompassFill, PiChatCircleDotsFill, PiMegaphoneFill, PiCameraFill, PiMagnifyingGlassBold, PiUserPlusBold, PiBellBold, PiSpeakerHigh, PiSpeakerSlash } from 'react-icons/pi';
-import { Avatar, Back, IconBtn, toast } from '../shared/ui.jsx';
+import { PiCompassBold, PiPlayBold, PiCameraBold, PiChatCircleDotsBold, PiMegaphoneBold, PiPlayFill, PiCompassFill, PiChatCircleDotsFill, PiMegaphoneFill, PiCameraFill, PiMagnifyingGlassBold, PiUserPlusBold, PiBellBold, PiSpeakerHighBold, PiSpeakerSlashBold } from 'react-icons/pi';
+import { Avatar, Back, IconBtn, closeSheets, toast } from '../shared/ui.jsx';
 import { cx } from '../shared/util.js';
 import { media } from '../shared/api.js';
-import { app, unreadChats, useMe } from './state.js';
+import { app, bus, unreadChats, useMe } from './state.js';
 import { back, go, nav, tab } from './nav.jsx';
 import { appCam } from './lens.js';
 import { pullDown } from './move.js';
@@ -13,20 +13,19 @@ import { useTune } from './tune.js';
 // a story in the ring of whoever posted it; mine takes the place of my own picture while it lasts
 export const Tale = ({ s, size, seen }) => <span className={cx('av tale', seen ? 'ring-dim' : 'ring-story')} style={{ width: size, height: size }}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} /></span>;
 export function Mine({ size }) { const me = useMe(), t = me.tale; return t && t.exp > Date.now() ? <Tale s={t} size={size} /> : <Avatar u={me} s={size} ring="gold" />; }
-export function TabHead({ title, news, glass }) { // glass: over a picture, where it stays
- 
+export function TabHead({ title, news, glass, pull }) { // glass: over a picture, where it stays; pull: how the page answers to being pulled down (move.js)
   const unread = app.use((s) => s.unread), reqs = app.use((s) => s.reqs), box = useRef(), mark = useRef(), get = useRef(news); get.current = news;
   useEffect(() => {
     const h = box.current, b = h.parentElement.querySelector('.body, .feed'); if (!b) return undefined; let last = b.scrollTop, up = 0;
     const on = () => { const y = b.scrollTop < 2 ? 0 : Math.min(b.scrollTop, b.scrollHeight - b.clientHeight); up = y ? Math.max(0, Math.min(h.offsetHeight, up + y - last)) : 0; last = y; h.style.transform = up ? `translateY(${-up}px)` : ''; h.classList.toggle('over', y > 4); };
-    if (!glass) b.addEventListener('scroll', on, { passive: true }); const off = get.current ? pullDown(b, mark.current, () => get.current()) : null; return () => { b.removeEventListener('scroll', on); off?.(); };
+    if (!glass) b.addEventListener('scroll', on, { passive: true }); const off = get.current ? pullDown(b, mark.current, () => get.current(), pull) : null; return () => { b.removeEventListener('scroll', on); off?.(); };
   }, []);
   return <><i className="clockbg" /><i className="pullmark" ref={mark}><u /></i><header className={cx('tabhead', glass && 'glass')} ref={box}><div className="ends"><IconBtn label="الأصدقاء" onClick={() => go('friends', { tab: reqs ? 'got' : 'add' })}><PiUserPlusBold />{reqs > 0 && <b className="bub">{reqs}</b>}</IconBtn><IconBtn label="الإشعارات" onClick={() => go('notes')}><PiBellBold />{unread > 0 && <b className="bub">{unread > 99 ? '99+' : unread}</b>}</IconBtn></div>{typeof title === 'string' ? <h1>{title}</h1> : title}<div className="ends"><IconBtn label="بحث" onClick={() => go('search')}><PiMagnifyingGlassBold /></IconBtn><button className="mebtn" aria-label="حسابي" onClick={() => go('me')}><Mine size={36} /></button></div></header></>;
 }
 const ITEMS = [['explore', 'اكسبلور', PiCompassBold, PiCompassFill], ['blinks', 'البلينكسات', PiPlayBold, PiPlayFill], ['camera', 'الكاميرا', PiCameraBold, PiCameraFill], ['chats', 'المحادثات', PiChatCircleDotsBold, PiChatCircleDotsFill], ['ads', 'الإعلانات', PiMegaphoneBold, PiMegaphoneFill]];
 export function TabBar() { // the same five places on every page; under the camera it is glass
   const { tab: cur, bare, eye } = nav.use(), dark = cur === 'explore', n = app.use((s) => unreadChats(s.chats)), cam = cur === 'camera'; if (cam && bare) return null;
-  return <nav className={cx('tabbar', (cam || dark) && 'dark', (eye || dark) && 'moving')} aria-label="الأقسام">{ITEMS.map(([k, l, I, F]) => <button key={k} className={cx(cur === k && 'on')} aria-label={l} aria-current={cur === k ? 'page' : undefined} onPointerDown={k === 'camera' && !cam && appCam ? () => appCam('warm') : undefined} onClick={() => (cur === k ? document.querySelector('.page.on .body, .page.on .feed')?.scrollTo({ top: 0, behavior: 'smooth' }) : tab(k))}>{cur === k ? <F /> : <I />}{k === 'chats' && n > 0 && <b className="pip" aria-label={`${n} غير مقروءة`}>{n > 99 ? '99+' : n}</b>}</button>)}</nav>;
+  return <nav className={cx('tabbar', (cam || dark) && 'dark', (eye || dark) && 'moving')} aria-label="الأقسام">{ITEMS.map(([k, l, I, F]) => <button key={k} className={cx(cur === k && 'on')} aria-label={l} aria-current={cur === k ? 'page' : undefined} onPointerDown={k === 'camera' && !cam && appCam ? () => appCam('warm') : undefined} onClick={() => (cur !== k ? tab(k) : k === 'explore' ? bus.emit('again') : document.querySelector('.page.on .body')?.scrollTo({ top: 0, behavior: 'smooth' }))}>{cur === k ? <F /> : <I />}{k === 'chats' && n > 0 && <b className="pip" aria-label={`${n} غير مقروءة`}>{n > 99 ? '99+' : n}</b>}</button>)}</nav>;
 }
 export const Screen = ({ title, children, end, plain, foot, cls, onBack, sub }) => <div className={cx('screen', plain && 'plain', cls)}><header className="bar"><IconBtn label="رجوع" onClick={onBack || back}><Back /></IconBtn><div className="bar-t"><h1>{title}</h1>{sub && <small>{sub}</small>}</div><div className="bar-e">{end}</div></header><div className="body">{children}</div>{foot && <div className="foot">{foot}</div>}</div>;
 
@@ -39,8 +38,10 @@ export function Shot({ m, fx, overlay, sound, k, ok, play = true, loop, muted, o
   useEffect(() => { const e = v.current; if (!e) return; if (play) e.play?.().catch(() => { e.muted = true; e.play().catch(() => {}); }); else e.pause?.(); }, [play, src]); useTune(sound, { on: play, muted, v: film ? v : undefined }); // a sound in place of the video's own (in: 0), beside it (2), or already inside it (1)
   return <div className={cx('shot', cover && 'cover')}>{m.kind === 'video' ? <video ref={v} src={src} playsInline loop={loop} muted={muted || (!!sound && !sound.in)} style={{ filter: fxCss(fx) }} onEnded={onEnd} onLoadedData={onReady} onTimeUpdate={(e) => onTime?.(Math.min(1, e.target.currentTime / (Number.isFinite(e.target.duration) && e.target.duration ? e.target.duration : m.secs || 1)))} onError={() => { ok?.(false); onReady?.(); }} /> : <img src={big ? src : media(m.id, true)} alt="" draggable="false" style={{ filter: fxCss(fx) }} onLoad={onReady} onError={() => { ok?.(false); onReady?.(); }} />}{over && <img className="over" src={over} alt="" draggable="false" />}</div>;
 }
+// what somebody wrote: a #word opens everything that carries it, an @name opens the person
+export const Words = ({ text }) => String(text || '').split(/(#[\p{L}\p{N}_]{2,30}|@[a-zA-Z0-9][a-zA-Z0-9._]{0,22}[a-zA-Z0-9]|@[a-zA-Z0-9])/u).map((x, i) => (i % 2 ? <button key={i} type="button" className="tagw" onClick={(e) => { e.stopPropagation(); closeSheets(); if (x[0] === '#') go('tag', { word: x.slice(1) }); else go('user', { name: x.slice(1).toLowerCase() }); }}>{x}</button> : x));
 export const Thumb = ({ m, fx, overlay, cls, alt = '' }) => (m ? <span className={cx('thumb', cls)}>{m.thumb || m.kind === 'image' ? <img src={media(m.id, m.thumb)} alt={alt} loading="lazy" draggable="false" style={{ filter: fxCss(fx) }} /> : <video src={media(m.id) + '#t=0.1'} preload="metadata" muted playsInline style={{ filter: fxCss(fx) }} />}{overlay && <img className="over" src={media(overlay)} alt="" loading="lazy" />}</span> : <span className={cx('thumb none', cls)} />);
-export const Sound = ({ on, set }) => <IconBtn label={on ? 'كتم الصوت' : 'تشغيل الصوت'} onClick={(e) => { e.stopPropagation(); set(!on); }}>{on ? <PiSpeakerHigh /> : <PiSpeakerSlash />}</IconBtn>;
+export const Sound = ({ on, set }) => <IconBtn label={on ? 'كتم الصوت' : 'تشغيل الصوت'} onClick={(e) => { e.stopPropagation(); set(!on); }}>{on ? <PiSpeakerHighBold /> : <PiSpeakerSlashBold />}</IconBtn>;
 export async function share(url, text) { const u = new URL(url, location.origin).href; if (navigator.share) { try { await navigator.share({ url: u, text }); return; } catch (e) { if (e.name === 'AbortError') return; } } const { copy } = await import('../shared/util.js'); toast((await copy(u)) ? 'انتسخ الرابط' : u); }
 export function useGeo(ask) { // the person's position, asked for only when a feature needs it
   const [g, set] = useState(() => app.get().geo || null), [e, bad] = useState(null);

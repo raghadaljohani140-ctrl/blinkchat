@@ -17,7 +17,7 @@ GET('/api/sounds', { flag: 'stories' }, (c) => {
 GET('/api/sounds/:id', { flag: 'stories' }, (c) => ({ sound: soundView(find(c.params.id, c.me, c.user), c.me) }));
 // one's own: a recording, a file of the phone, or the voice of a video that was just posted (story)
 POST('/api/sounds', { flag: 'stories', limit: [40, 3600] }, (c) => {
-  const b = c.body, f = media.take(c, b.media, ['audio']), secs = num(b.secs ?? f.secs, 0.3, 600, 0), title = text(b.title, 60, { name: 'اسم الصوت' }) || 'صوت أصلي'; if (!secs) fail(400, 'bad_input', 'التسجيل غير صالح');
+  const b = c.body, f = media.take(c, b.media, ['audio']), secs = num(b.secs ?? f.secs, 0.3, 600, 0), title = text(b.title, 60, { name: 'اسم الصوت', open: true }) || 'صوت أصلي'; if (!secs) fail(400, 'bad_input', 'التسجيل غير صالح');
   const st = b.story ? one('SELECT * FROM stories WHERE id=? AND user=?', int(b.story, 1, 1e12), c.me) : null; if (b.story && !st) notFound(); if (st && one('SELECT 1 FROM sounds WHERE from_story=?', st.id)) fail(409, 'exists', 'الصوت موجود');
   const id = Number(run('INSERT INTO sounds(media,owner,title,search,secs,wave,open,from_story,created_at) VALUES(?,?,?,?,?,?,?,?,?)', f.id, c.me, title, fold(title), secs, wave(b.wave), st && st.audience === 'public' && prefs(c.user).story.sound ? 1 : 0, st?.id ?? null, now()).lastInsertRowid);
   media.link(f.id, 'sound', id); if (st && !st.sound) run('UPDATE stories SET sound=?, sound_in=1 WHERE id=?', id, st.id); return { sound: soundView(one('SELECT * FROM sounds WHERE id=?', id), c.me) };
@@ -25,7 +25,7 @@ POST('/api/sounds', { flag: 'stories', limit: [40, 3600] }, (c) => {
 POST('/api/sounds/:id/save', { limit: [120, 600] }, (c) => {
   const s = find(c.params.id, c.me, c.user), had = one('SELECT 1 FROM sound_saves WHERE sound=? AND user=?', s.id, c.me); if (had) run('DELETE FROM sound_saves WHERE sound=? AND user=?', s.id, c.me); else run('INSERT INTO sound_saves(sound,user,at) VALUES(?,?,?)', s.id, c.me, now()); return { saved: !had };
 });
-PATCH('/api/sounds/:id', (c) => { const s = find(c.params.id, c.me, c.user); if (s.owner !== c.me) denied(); const t = text(c.body.title, 60, { min: 1, name: 'اسم الصوت' }); run('UPDATE sounds SET title=?, search=? WHERE id=?', t, fold(t), s.id); return { sound: soundView(one('SELECT * FROM sounds WHERE id=?', s.id), c.me) }; });
+PATCH('/api/sounds/:id', (c) => { const s = find(c.params.id, c.me, c.user); if (s.owner !== c.me) denied(); const t = text(c.body.title, 60, { min: 1, name: 'اسم الصوت', open: true }); run('UPDATE sounds SET title=?, search=? WHERE id=?', t, fold(t), s.id); return { sound: soundView(one('SELECT * FROM sounds WHERE id=?', s.id), c.me) }; });
 DEL('/api/sounds/:id', (c) => { const s = find(c.params.id, c.me, c.user); if (s.owner !== c.me) denied(); dropSound(s); return { ok: true }; });
 
 // ---- the panel: sounds the owner has the right to, and everybody's under one roof

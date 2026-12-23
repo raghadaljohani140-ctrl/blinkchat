@@ -1,19 +1,25 @@
 // What can be done with a blink, the same wherever it is shown; every place that shows it hears of the change («blink» on the bus)
-import { PiChatSlash, PiChatText, PiDownloadSimple, PiEye, PiEyeSlash, PiFlag, PiLinkSimple, PiPushPin, PiRocketLaunch, PiTrash, PiUser } from 'react-icons/pi';
+import { PiChatSlashBold, PiChatTextBold, PiDownloadSimpleBold, PiEyeBold, PiEyeSlashBold, PiFlagBold, PiLinkSimpleBold, PiPushPinBold, PiRocketLaunchBold, PiSpeakerSlashBold, PiTrashBold, PiUserBold } from 'react-icons/pi';
 import { api, del, put } from '../shared/api.js';
-import { ask, forgetAll, pick, tryIt } from '../shared/ui.jsx';
+import { ask, forgetAll, oops, pick, tryIt } from '../shared/ui.jsx';
 import { buzz } from '../shared/util.js';
 import { bus } from './state.js';
 import { go } from './nav.jsx';
 import { share } from './bits.jsx';
 import { reportSheet } from './report.jsx';
 
-const tell = (id, r) => bus.emit('blink', { id, ...r });
-export async function likeStory(s) { buzz(); const r = await tryIt(() => api(`/api/stories/${s.id}/like`, {})); if (r) tell(s.id, { liked: r.liked, likes: r.likes }); }
-export async function repost(s) { buzz('firm'); const r = await tryIt(() => api(`/api/stories/${s.id}/repost`, {}), s.passed ? 'ألغيت إعادة النشر' : 'انتشرت عند أصدقائك ومتابعينك'); if (r) tell(s.id, { passed: r.passed, reposts: r.reposts }); }
-// change(p): the blink is different now; drop(): it is gone from the list; less: offered where the app chose it, not the person
-export const blinkMenu = (s, { mine, change, drop, viewers, less }) => pick(mine ? [
-  viewers && { icon: <PiEye />, label: 'من شاهدها', do: viewers }, s.public && { icon: <PiPushPin />, label: s.keep ? 'إلغاء التثبيت في ملفي' : 'تثبيت دائم في ملفي العام', do: () => tryIt(async () => change((await put(`/api/stories/${s.id}`, { keep: !s.keep })).story), 'تم') }, s.public && { icon: <PiRocketLaunch />, label: 'تعزيز البلينكس', sub: 'PLUS: ظهور أعلى في اكسبلور ليوم كامل', do: () => tryIt(async () => change((await api(`/api/stories/${s.id}/boost`, {})).story), 'انطلق التعزيز') },
-  { icon: s.talk ? <PiChatSlash /> : <PiChatText />, label: s.talk ? 'إقفال التعليقات' : 'فتح التعليقات', do: () => tryIt(async () => change((await put(`/api/stories/${s.id}`, { talk: !s.talk })).story)) }, { icon: <PiDownloadSimple />, label: 'حفظ في الذكريات', do: () => tryIt(() => api('/api/memories', { media: s.media.id, overlay: s.overlay, fx: s.fx, caption: s.caption, sound: s.sound }), 'انحفظت في الذكريات') },
-  { icon: <PiTrash />, label: 'حذف', danger: true, do: async () => { if (await ask('حذف البلينكس؟', 'تختفي عند الجميع ولا ترجع.', { ok: 'حذف', danger: true })) if (await tryIt(() => del(`/api/stories/${s.id}`))) { forgetAll(); drop(); } } }]
-  : [less && s.public && { icon: <PiEyeSlash />, label: 'مو مهتم', sub: 'ما ترجع لك، ونقلل من مثلها', do: () => tryIt(async () => { await api(`/api/stories/${s.id}/less`, {}); drop(); }, 'تمام، بنقلل من هذا النوع') }, s.public && { icon: <PiLinkSimple />, label: 'نسخ أو مشاركة الرابط', do: () => share(`/s/${s.id}`, s.caption) }, { icon: <PiUser />, label: `ملف ${s.user.name}`, do: () => go('user', { name: s.user.username }) }, { icon: <PiFlag />, label: 'إبلاغ', danger: true, do: () => reportSheet('story', s.id) }]);
+const tell = (id, r) => bus.emit('blink', { id, ...r }), turns = new Map();
+// A touch is seen at once and the server is told meanwhile. It is told how things should be, so a second touch before its answer does no harm: the last
+// one counts. If the server says no, everything is as it was.
+async function press(s, what, on, now) {
+  const key = what + s.id, my = {}, was = Object.fromEntries(Object.keys(now).map((k) => [k, s[k]])); turns.set(key, my); tell(s.id, now);
+  try { const r = await api(`/api/stories/${s.id}/${what}`, { on }); if (turns.get(key) === my) tell(s.id, r); } catch (e) { if (turns.get(key) === my) tell(s.id, was); oops(e); }
+}
+export function likeStory(s) { const on = !s.liked; buzz(on ? 'firm' : ''); return press(s, 'like', on, { liked: on, likes: Math.max(0, (s.likes || 0) + (on ? 1 : -1)) }); }
+export function repost(s) { const on = !s.passed; buzz(on ? 'firm' : ''); return press(s, 'repost', on, { passed: on, reposts: Math.max(0, (s.reposts || 0) + (on ? 1 : -1)) }); }
+// change(p): the blink is different now; drop(): it is gone from the list; less: offered where the app chose it, not the person; hush: its sound off
+export const blinkMenu = (s, { mine, change, drop, viewers, less, hush }) => pick(mine ? [
+  viewers && { icon: <PiEyeBold />, label: 'من شاهدها', do: viewers }, hush && { icon: <PiSpeakerSlashBold />, label: 'كتم الصوت', do: hush }, s.public && { icon: <PiPushPinBold />, label: s.keep ? 'إلغاء التثبيت في ملفي' : 'تثبيت دائم في ملفي العام', do: () => tryIt(async () => change((await put(`/api/stories/${s.id}`, { keep: !s.keep })).story), 'تم') }, s.public && { icon: <PiRocketLaunchBold />, label: 'تعزيز البلينكس', sub: 'PLUS: ظهور أعلى في اكسبلور ليوم كامل', do: () => tryIt(async () => change((await api(`/api/stories/${s.id}/boost`, {})).story), 'انطلق التعزيز') },
+  { icon: s.talk ? <PiChatSlashBold /> : <PiChatTextBold />, label: s.talk ? 'إقفال التعليقات' : 'فتح التعليقات', do: () => tryIt(async () => change((await put(`/api/stories/${s.id}`, { talk: !s.talk })).story)) }, { icon: <PiDownloadSimpleBold />, label: 'حفظ في الذكريات', do: () => tryIt(() => api('/api/memories', { media: s.media.id, overlay: s.overlay, fx: s.fx, caption: s.caption, sound: s.sound }), 'انحفظت في الذكريات') },
+  { icon: <PiTrashBold />, label: 'حذف', danger: true, do: async () => { if (await ask('حذف البلينكس؟', 'تختفي عند الجميع ولا ترجع.', { ok: 'حذف', danger: true })) if (await tryIt(() => del(`/api/stories/${s.id}`))) { forgetAll(); drop(); } } }]
+  : [less && s.public && { icon: <PiEyeSlashBold />, label: 'مو مهتم', sub: 'ما ترجع لك، ونقلل من مثلها', do: () => tryIt(async () => { await api(`/api/stories/${s.id}/less`, {}); drop(); }, 'تمام، بنقلل من هذا النوع') }, hush && { icon: <PiSpeakerSlashBold />, label: 'كتم الصوت', do: hush }, s.public && { icon: <PiLinkSimpleBold />, label: 'نسخ أو مشاركة الرابط', do: () => share(`/s/${s.id}`, s.caption) }, { icon: <PiUserBold />, label: `ملف ${s.user.name}`, do: () => go('user', { name: s.user.username }) }, { icon: <PiFlagBold />, label: 'إبلاغ', danger: true, do: () => reportSheet('story', s.id) }]);

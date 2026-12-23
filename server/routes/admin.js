@@ -22,6 +22,7 @@ import { callCount } from './chats.js';
 import { importOsm } from '../lib/osm.js';
 import { checkKey, readKey } from '../lib/apns.js';
 import { demoState } from '../demo.js';
+import { dropComment } from '../lib/talk.js';
 
 export function audit(c, action, target = '', details = '') { run('INSERT INTO audit(admin,action,target,details,ip,created_at) VALUES(?,?,?,?,?,?)', c.me, action, String(target), String(details).slice(0, 500), c.ip, now()); }
 const page = (c, size = 40) => ({ size, off: int(c.query.off, 0, 1e6, 0) });
@@ -209,7 +210,7 @@ DEL('/api/admin/content/:id', { admin: 'content' }, (c) => { const s = one('SELE
 GET('/api/admin/reports', { admin: 'reports' }, (c) => { const p = page(c), f = oneOf(c.query.f || 'open', ['open', 'closed'], 'open'); return paged(all(`SELECT * FROM reports WHERE state${f === 'open' ? "='open'" : "<>'open'"} ORDER BY id DESC LIMIT ? OFFSET ?`, p.size + 1, p.off).map((r) => { const x = json(r.copy, {}); return { id: r.id, kind: r.kind, ref: r.ref, reason: r.reason, details: r.details, copy: { ...x, files: undefined }, files: (x.files || []).map(media.info).filter(Boolean), reporter: card(user(r.reporter)), about: r.about ? { ...card(user(r.about)), state: user(r.about)?.state, reports: val('SELECT COUNT(*) FROM reports WHERE about=?', r.about) } : null, state: r.state, action: r.action, at: r.created_at, doneAt: r.handled_at, by: r.handled_by ? user(r.handled_by)?.name : undefined }; }), p.size); });
 export function removeReported(kind, ref) {
   if (kind === 'story') { const s = one('SELECT * FROM stories WHERE id=?', ref); if (s) dropStory(s); }
-  if (kind === 'comment') { const x = one('SELECT * FROM story_comments WHERE id=?', ref); if (x) { run('DELETE FROM story_comments WHERE id=?', ref); run('UPDATE stories SET comments=MAX(0,comments-1) WHERE id=?', x.story); } }
+  if (kind === 'comment') dropComment(ref);
   if (kind === 'message') { const m = one('SELECT * FROM messages WHERE id=?', ref); if (m) { media.unlink('msg', m.id); run("UPDATE messages SET deleted=1, body='', media=NULL, meta='{}' WHERE id=?", ref); } }
   if (kind === 'review') { const r = one('SELECT * FROM reviews WHERE id=?', ref); if (r) { media.unlink('review', ref); run('DELETE FROM reviews WHERE id=?', ref); recount(r.place); } }
   if (kind === 'place') run("UPDATE places SET state='rejected' WHERE id=?", ref);
@@ -261,14 +262,14 @@ DEL('/api/admin/team/:id', { admin: 'admins' }, (c) => { if (c.user.admin_role !
 GET('/api/admin/audit', { admin: 'system' }, (c) => { const p = page(c, 60); return paged(all("SELECT a.*, u.name FROM audit a LEFT JOIN users u ON u.id=a.admin WHERE a.action NOT LIKE 'me.%' ORDER BY a.id DESC LIMIT ? OFFSET ?", p.size + 1, p.off).map((a) => ({ id: a.id, by: a.name, action: a.action, target: a.target, details: a.details, ip: a.ip, at: a.created_at })), p.size); });
 
 // ---- settings
-const GROUPS = { names: 'settings', signup: 'settings', review: 'settings', plus: 'finance', ads: 'finance', pay: 'finance', map: 'settings', support: 'settings', mail: 'settings', apple: 'settings', keep: 'system', flags: 'system', maintenance: 'system' };
+const GROUPS = { names: 'settings', signup: 'settings', review: 'settings', plus: 'finance', ads: 'finance', pay: 'finance', map: 'settings', support: 'settings', mail: 'settings', apple: 'settings', keep: 'system', filter: 'settings', flags: 'system', maintenance: 'system' };
 const shown = () => { const s = structuredClone(S()); s.mail.key = s.mail.key ? '••••' + s.mail.key.slice(-4) : ''; s.apple.key = s.apple.key ? '•••• محفوظ' : ''; return s; };
 // each supervisor gets the groups he may change; the map is needed by every page that draws one
 const forWho = (u) => { const s = shown(); return Object.fromEntries(Object.keys(s).filter((g) => g === 'map' || (GROUPS[g] && can(u, GROUPS[g]))).map((g) => [g, s[g]])); };
 GET('/api/admin/settings', { admin: 'any' }, (c) => ({ settings: forWho(c.user), mailOn: mailOn() }));
 POST('/api/admin/settings/:group', { admin: 'any' }, async (c) => {
   const g = c.params.group; if (!GROUPS[g]) notFound(); if (!can(c.user, GROUPS[g])) denied(); const cur = S()[g], out = { ...cur }, d = DEFAULTS[g];
-  for (const [k, v] of Object.entries(c.body)) { if (!(k in d)) continue; if (typeof d[k] === 'boolean') out[k] = !!v; else if (typeof d[k] === 'number') out[k] = num(v, k === 'lat' ? -85 : k === 'lng' ? -180 : 0, 1e6); else out[k] = text(v, 400); }
+  for (const [k, v] of Object.entries(c.body)) { if (!(k in d)) continue; if (typeof d[k] === 'boolean') out[k] = !!v; else if (typeof d[k] === 'number') out[k] = num(v, k === 'lat' ? -85 : k === 'lng' ? -180 : 0, 1e6); else out[k] = text(v, g === 'filter' ? 4000 : 400); }
   if (['mail', 'apple'].includes(g) && /^••••/.test(out.key)) out.key = cur.key;
   if (g === 'apple') { out.keyId = out.keyId.replace(/\s/g, '').toUpperCase(); out.teamId = out.teamId.replace(/\s/g, '').toUpperCase(); if (out.key && !readKey(out.key)) bad('المفتاح غير صحيح. انسخ كل محتوى ملف ‎.p8 مع سطري BEGIN وEND.'); for (const [v, n] of [[out.keyId, 'Key ID'], [out.teamId, 'Team ID']]) if (v && !/^[A-Z0-9]{10}$/.test(v)) bad(`${n} يكون 10 خانات`); }
   if (g === 'names') { out.min = Math.min(8, Math.max(2, out.min)); out.max = Math.min(32, Math.max(12, out.max)); } if (g === 'signup') out.minAge = Math.min(21, Math.max(13, out.minAge)); if (g === 'map' && !/^https:\/\/[^\s"'<>]+\{z\}[^\s"'<>]*$/.test(out.tiles)) bad('رابط الخريطة غير صحيح'); if (g === 'pay') out.iban = out.iban.replace(/\s/g, '').toUpperCase(); if (g === 'pay' && out.iban && !/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(out.iban)) bad('رقم الآيبان غير صحيح'); if (g === 'ads') { out.cpm = Math.max(0.1, out.cpm); out.cap = Math.max(1, out.cap); } if (g === 'keep') { out.snapHours = Math.max(1, out.snapHours); out.snapDays = Math.max(1, out.snapDays); out.backups = Math.min(60, Math.max(2, out.backups)); }

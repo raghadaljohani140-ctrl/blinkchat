@@ -33,6 +33,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/raghadaljohani140-ctrl/blink
 | `blinkchat code` | رمز إعداد جديد (قبل إنشاء حساب المالك) |
 | `blinkchat owner` | رمز دخول للمالك إذا نسي كلمة المرور أو ضاع جواله |
 | `blinkchat push-test` | إشعار تجريبي لجوال المالك، ومعه رد أبل كما هو (ولغيره: `blinkchat push-test اسم_المستخدم`) |
+| `blinkchat reviewer` | حساب جاهز لمراجع أبل بكلمة مرور جديدة كل مرة، تكتبه في App Store Connect ← TestFlight ← Test Information |
 | `blinkchat backup` | نسخة كاملة في ملف واحد: الحسابات والرسائل والصور |
 | `blinkchat restore FILE` | إرجاع نسخة |
 | `blinkchat calls on` / `off` | مرحّل للمكالمات بين شبكات ترفض الاتصال المباشر (يفتح المنافذ 3478 و49160-49259) |
