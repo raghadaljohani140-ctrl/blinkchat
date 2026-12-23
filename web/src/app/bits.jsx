@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PiCompassBold, PiPlayBold, PiCameraBold, PiChatCircleDotsBold, PiMapPinBold, PiPlayFill, PiCompassFill, PiChatCircleDotsFill, PiMapPinFill, PiCameraFill, PiMagnifyingGlassBold, PiUserPlusBold, PiBellBold, PiSpeakerHighBold, PiSpeakerSlashBold } from 'react-icons/pi';
 import { Avatar, Back, IconBtn, closeSheets, toast } from '../shared/ui.jsx';
-import { cx } from '../shared/util.js';
+import { cx, keep, native } from '../shared/util.js';
 import { media } from '../shared/api.js';
 import { app, bus, unreadChats, useMe } from './state.js';
 import { back, go, nav, tab } from './nav.jsx';
@@ -43,9 +43,14 @@ export const Words = ({ text }) => String(text || '').split(/(#[\p{L}\p{N}_]{2,3
 export const Thumb = ({ m, fx, overlay, cls, alt = '' }) => (m ? <span className={cx('thumb', cls)}>{m.thumb || m.kind === 'image' ? <img src={media(m.id, m.thumb)} alt={alt} loading="lazy" draggable="false" style={{ filter: fxCss(fx) }} /> : <video src={media(m.id) + '#t=0.1'} preload="metadata" muted playsInline style={{ filter: fxCss(fx) }} />}{overlay && <img className="over" src={media(overlay)} alt="" loading="lazy" />}</span> : <span className={cx('thumb none', cls)} />);
 export const Sound = ({ on, set }) => <IconBtn label={on ? 'كتم الصوت' : 'تشغيل الصوت'} onClick={(e) => { e.stopPropagation(); set(!on); }}>{on ? <PiSpeakerHighBold /> : <PiSpeakerSlashBold />}</IconBtn>;
 export async function share(url, text) { const u = new URL(url, location.origin).href; if (navigator.share) { try { await navigator.share({ url: u, text }); return; } catch (e) { if (e.name === 'AbortError') return; } } const { copy } = await import('../shared/util.js'); toast((await copy(u)) ? 'انتسخ الرابط' : u); }
-export function useGeo(ask) { // the person's position, asked for only when a feature needs it
-  const [g, set] = useState(() => app.get().geo || null), [e, bad] = useState(null);
-  const get = () => new Promise((ok, no) => { if (!navigator.geolocation) return no(new Error('جهازك ما يدعم تحديد الموقع')); return navigator.geolocation.getCurrentPosition((p) => { const x = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() }; app.set({ geo: x }); set(x); bad(null); ok(x); }, (x) => { const er = new Error(x.code === 1 ? 'اسمح للتطبيق بالوصول لموقعك من إعدادات المتصفح' : 'ما قدرنا نحدد موقعك. جرّب مرة ثانية.'); bad(er); no(er); }, { enableHighAccuracy: true, timeout: 12e3, maximumAge: 60e3 }); });
-  useEffect(() => { if (ask && !g) navigator.permissions?.query({ name: 'geolocation' }).then((p) => p.state === 'granted' && get().catch(() => {})).catch(() => {}); }, [ask]);
+// the person's position, asked for only when a feature needs it, and known to all of them once one has it. ask: look by itself where that disturbs nobody;
+// first: this page is about what is near, so it may put the question, one time. The iPhone app cannot be asked what was allowed: it remembers
+export function useGeo(ask, first) {
+  const g = app.use((s) => s.geo) || null, [e, bad] = useState(null);
+  const get = () => new Promise((ok, no) => { if (!navigator.geolocation) return no(new Error('جهازك ما يدعم تحديد الموقع')); return navigator.geolocation.getCurrentPosition((p) => { const x = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() }; app.set({ geo: x }); keep.set('geo', 1); bad(null); ok(x); }, (x) => { if (x.code === 1) keep.set('geo', 0); const er = new Error(x.code === 1 ? 'اسمح للتطبيق بالوصول لموقعك من إعدادات المتصفح' : 'ما قدرنا نحدد موقعك. جرّب مرة ثانية.'); bad(er); no(er); }, { enableHighAccuracy: true, timeout: 12e3, maximumAge: 60e3 }); });
+  useEffect(() => {
+    if (!ask || (g && Date.now() - g.at < 300e3)) return; const quiet = () => { get().catch(() => {}); }, was = keep.get('geo'), once = () => { if (first && was === undefined && !keep.get('geoasked')) { keep.set('geoasked', 1); quiet(); } };
+    if (native) { if (was === 1) quiet(); else once(); } else if (!navigator.permissions) once(); else navigator.permissions.query({ name: 'geolocation' }).then((p) => (p.state === 'granted' ? quiet() : p.state === 'prompt' && once())).catch(once);
+  }, [ask]);
   return { geo: g, get, error: e };
 }

@@ -25,7 +25,7 @@ export function addOffer(offer) { const m = me()?.merchant; if (m?.state === 'li
 
 // above the chats: the nearest offer that is on now. Only for whoever lets the app know where they are, and it can be put away for the day
 export function NearOffer({ here }) {
-  const seen = useRef(false), [off, hide] = useState(() => keep.get('nooffer') === ymd()); if (here) seen.current = true; const { geo } = useGeo(seen.current), at = geo && `lat=${geo.lat.toFixed(3)}&lng=${geo.lng.toFixed(3)}`, q = useLoad('nearoffer' + at, () => api(`/api/offers?${at}&km=15&take=1`), { skip: !at || off, every: 300e3 }), o = q.d?.list[0]; if (!o || off || !at) return null;
+  const [off, hide] = useState(() => keep.get('nooffer') === ymd()), { geo } = useGeo(here && !off), at = geo && `lat=${geo.lat.toFixed(3)}&lng=${geo.lng.toFixed(3)}`, q = useLoad('nearoffer' + at, () => api(`/api/offers?${at}&km=15&take=1`), { skip: !at || off, every: 300e3 }), o = q.d?.list[0]; if (!o || off || !at) return null;
   return <article className="noffer"><button className="hit" aria-label={`${o.title}، ${where(o)}`} onClick={() => openOffer(o)} /><b className={cx(o.pin.length > 4 && 'long')}>{o.pin}</b><span><b>{o.title}</b><small>{where(o)}{o.from !== null && `، إلى ${clock(o.to)}`}</small></span><IconBtn label="إخفاء اليوم" onClick={() => { keep.set('nooffer', ymd()); hide(true); }}><PiXBold /></IconBtn></article>;
 }
 
@@ -37,7 +37,7 @@ export function Around({ here, live }) {
 }
 const NONE = [], TOP = 178, KM = 111;
 function OffersMap({ on, live, head }) { // on: the page has been looked at; before that it asks for nothing
-  const cfg = useConfig(), wd = weekday(today()), [day, setDay] = useState(wd), [kind, setKind] = useState(''), { geo, get } = useGeo(on), [sel, setSel] = useState(0), [more, setMore] = useState(NONE), map = useRef(), row = useRef(), view = useRef(null), hand = useRef(false), first = useRef(true);
+  const cfg = useConfig(), wd = weekday(today()), [day, setDay] = useState(wd), [kind, setKind] = useState(''), { geo, get } = useGeo(on && live, true), [sel, setSel] = useState(0), [more, setMore] = useState(NONE), map = useRef(), row = useRef(), view = useRef(null), hand = useRef(false), first = useRef(true);
   const url = `/api/offers?take=200${geo ? `&lat=${geo.lat.toFixed(4)}&lng=${geo.lng.toFixed(4)}` : ''}${day === wd ? '' : '&day=' + day}${kind ? '&kind=' + kind : ''}`, q = useLoad('around' + url, () => api(url), { skip: !on, every: live && 120e3 }), full = q.d?.full;
   const list = useMemo(() => { const l = q.d?.list || NONE, has = new Set(l.map((o) => o.id)); return more.length ? [...l, ...more.filter((o) => !has.has(o.id))] : l; }, [q.d, more]), cur = list.find((o) => o.id === sel) || list[0], again = useRef(q); again.current = q;
   const want = useRef(0); useEffect(() => bus.on('offers', () => again.current.reload()), []); useEffect(() => bus.on('newoffer', (o) => { want.current = o.id; setKind(''); setSel(o.id); setDay(o.on ? weekday(today()) : weekday(nextDay(o) ?? today())); }), []); // the one that was just written: its day is chosen, and the map goes there useEffect(() => { setMore(NONE); }, [day, kind]);
