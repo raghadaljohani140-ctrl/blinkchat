@@ -74,12 +74,12 @@ final class Fingers: XCTestCase {
     // writing: the send button beside the keyboard, in a chat and under a blink
     private func letters() { if whereIs("KEYS", 70) == nil { step("NO KEYBOARD") }; sleep(2); for x in [0.15, 0.45, 0.65, 0.35] { at(x, 0.71).tap(); usleep(400_000) }; sleep(2) }
     @discardableResult private func press(_ l: String) -> Bool { if let p = whereIs(l) { step("«\(l)» at \(p.0) \(p.1)"); at(p.0, p.1).tap(); return true }; return false }
-    private func hit(_ n: String, _ x: Double, _ y: Double) { step("\(n) at \(x) \(y)"); at(x, y).tap() }
-    func testE() throws { // the places beside the keyboard are taken from the pictures
-        start(); step("Explore"); tap("اكسبلور"); sleep(6); press("التعليقات"); sleep(4); press("اكتب تعليق"); letters(); pic("e1-words"); hit("send", 0.08, 0.58); sleep(4); pic("e2-sent")
-        letters(); hit("send", 0.08, 0.58); sleep(4); pic("e3-again")
-        step("away"); hit("above", 0.5, 0.05); sleep(4); pic("e4-away")
-        step("a chat"); tap("المحادثات"); sleep(3); at(0.6, 0.27).tap(); sleep(3); press("أرسل دردشة..."); letters(); pic("e5-chat"); hit("send", 0.095, 0.572); sleep(3); pic("e6-sent"); letters(); hit("send", 0.095, 0.572); sleep(3); pic("e7-again")
+    func testE() throws {
+        start(); step("Explore"); tap("اكسبلور"); sleep(6); press("التعليقات"); sleep(4); press("اكتب تعليق"); letters(); pic("e1-words"); press("إرسال"); sleep(4); pic("e2-sent")
+        letters(); press("إرسال"); sleep(4); pic("e3-again"); step("an answer"); if press("رد") { letters(); pic("e4-answering"); press("إرسال"); sleep(4); pic("e5-answer") }
+        step("away"); drag((0.5, 0.12), (0.5, 0.5), 1200); sleep(3); pic("e6-away")
+        if whereIs("اكتب تعليق", 2) != nil { drag((0.5, 0.4), (0.5, 0.85), 1200); sleep(3); pic("e7-explore") }
+        step("a chat"); tap("المحادثات"); sleep(3); at(0.6, 0.27).tap(); sleep(3); press("أرسل دردشة..."); letters(); pic("e8-chat"); press("إرسال"); sleep(3); pic("e9-sent"); letters(); press("إرسال"); sleep(3); pic("e10-again")
         step("done"); sleep(1)
     }
 }
