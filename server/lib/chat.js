@@ -91,7 +91,7 @@ export function post(conv, sender, { kind = 'text', body = '', mediaId = null, m
     const mem = member(conv, id);
     if (id !== sender && online(id)) run('UPDATE members SET got_id=? WHERE conv=? AND user=?', m.id, conv, id);
     emit(id, 'msg', { conv, msg: view(m, id, u), who: card(s) });
-    if (id !== sender && !silent && !online(id) && mem.muted_until < now() && !u.demo) {
+    if (id !== sender && !silent && mem.muted_until < now() && !u.demo) {
       const p = prefs(u).notify;
       if (kind === 'snap' ? p.snaps : p.messages) {
         const line = kind === 'snap' ? 'لقطة جديدة' : kind === 'text' && !p.preview ? 'رسالة جديدة' : preview(m).slice(0, 140);

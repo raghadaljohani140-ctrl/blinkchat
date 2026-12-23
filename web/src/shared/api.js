@@ -30,6 +30,7 @@ function open() { if (es || !wanted) return; es = new EventSource('/api/events')
 function close() { es?.close(); es = null; }
 export function live(fn, keep) { handler = fn; hold = keep || hold; wanted = true; open(); }
 export function stopLive() { wanted = false; close(); }
-// in the background the channel closes after a moment, so new messages come as phone notifications instead
-document.addEventListener('visibilitychange', () => { clearTimeout(timer); if (document.hidden) timer = setTimeout(() => { if (!hold()) close(); }, 15e3); else if (!es) open(); else handler({ t: 'open' }); });
+// In the background the channel closes after a moment, so new messages come as phone notifications instead. The iPhone app is put to sleep within
+// seconds, so there it closes at once.
+document.addEventListener('visibilitychange', () => { clearTimeout(timer); if (document.hidden) timer = setTimeout(() => { if (!hold()) close(); }, window.BLINK_APP ? 400 : 15e3); else if (!es) open(); else handler({ t: 'open' }); });
 window.addEventListener('online', () => { close(); open(); });

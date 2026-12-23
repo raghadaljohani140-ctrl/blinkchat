@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cfg } from '../config.js';
 import { all, run } from '../db.js';
+import { online } from './live.js';
 import { lastApns, sendApns } from './apns.js';
 import { bad, log, now } from './util.js';
 
@@ -55,8 +56,10 @@ async function deliver(sub, msg) {
     return r.ok;
   } catch (e) { log('push failed', String(e?.cause?.code || e?.message || e).slice(0, 120)); return false; }
 }
-export async function push(user, msg) {
-  const subs = all('SELECT * FROM push_subs WHERE user=?', user);
+// A browser gets one only while nobody has the app open. The iPhone app always does: iOS puts it to sleep so fast that it still looks open for minutes,
+// and while it really is open it keeps the notification to itself (Push.swift).
+export async function push(user, msg, { every = false } = {}) {
+  const here = !every && online(user), subs = all('SELECT * FROM push_subs WHERE user=?', user).filter((s) => !here || s.endpoint.startsWith('apns:'));
   const r = await Promise.all(subs.map((s) => deliver(s, msg)));
   return r.filter(Boolean).length;
 }

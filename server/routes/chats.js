@@ -4,7 +4,7 @@ import { bad, dayOf, denied, fail, int, json, notFound, now, oneOf, rid, text } 
 import { DEL, GET, PATCH, POST } from '../lib/http.js';
 import { cfg } from '../config.js';
 import { areFriends, blocked, card, cardOf, isPlus, points, prefs, user } from '../lib/people.js';
-import { emit, online } from '../lib/live.js';
+import { emit } from '../lib/live.js';
 import { push } from '../lib/push.js';
 import * as media from '../lib/media.js';
 import { convView, delivered, dm, dropMedia, extraPlays, listConvs, markRead, mayMessage, member, memberIds, openConv, otherOf, post, view } from '../lib/chat.js';
@@ -189,7 +189,7 @@ const endCall = (k, why, by) => {
   emit([x.from, x.to], 'call', { call: k, what: 'end', why });
   const secs = x.live ? Math.round((now() - x.live) / 1000) : 0;
   post(x.conv, x.from, { kind: 'call', meta: { video: x.video, secs, missed: !x.live, why }, silent: true });
-  if (!x.live && by !== x.to && !online(x.to)) push(x.to, { title: user(x.from).name, body: 'مكالمة فائتة', link: `/c/${x.conv}`, tag: 'call' + x.from });
+  if (!x.live && by !== x.to) push(x.to, { title: user(x.from).name, body: 'مكالمة فائتة', link: `/c/${x.conv}`, tag: 'call' + x.from });
 };
 export function ice(me) {
   const out = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
@@ -202,7 +202,7 @@ POST('/api/calls', { flag: 'calls', limit: [20, 300] }, (c) => {
   const k = rid(12), video = !!c.body.video, conv = dm(c.me, to);
   calls.set(k, { from: c.me, to, video, conv, live: 0, timer: setTimeout(() => endCall(k, 'timeout'), 45e3) });
   emit(to, 'call', { call: k, what: 'ring', from: card(c.user), video, conv, ice: ice(to) });
-  if (!online(to)) push(to, { title: c.user.name, body: video ? 'مكالمة فيديو واردة' : 'مكالمة صوتية واردة', link: `/c/${conv}`, tag: 'call' + c.me, urgent: true, ttl: 40 });
+  push(to, { title: c.user.name, body: video ? 'مكالمة فيديو واردة' : 'مكالمة صوتية واردة', link: `/c/${conv}`, tag: 'call' + c.me, urgent: true, ttl: 40 });
   count('call', 1, dayOf());
   return { call: k, conv, ice: ice(c.me), ring: prefs(c.user).sound.ring };
 });
