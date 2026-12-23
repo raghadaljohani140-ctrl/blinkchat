@@ -47,7 +47,7 @@ function OffersMap({ on, live, head }) { // on: the page has been looked at; bef
   // the first look: where the person is, or as far away as the nearest offers are
   useEffect(() => { if (geo) { first.current = true; map.current?.go(geo.lat, geo.lng, 14); } }, [!!geo]);
   useEffect(() => {
-    if (!q.d || !map.current) return; const m = map.current, mine = list.find((o) => o.id === want.current); if (mine) { want.current = 0; first.current = false; show(mine, true); return; } const o = list.find((x) => x.id === sel) || list[0]; setSel(o?.id || 0); if (!o) return;
+    if (!q.d || !map.current || (geo && list[0]?.place.km === undefined && list.length)) return; /* a list from before it was known where I am */ const m = map.current, mine = list.find((o) => o.id === want.current); if (mine) { want.current = 0; first.current = false; show(mine, true); return; } const o = list.find((x) => x.id === sel) || list[0]; if (!o) return; // until a pin is touched the nearest one is the chosen one
     const v = view.current, in_ = ({ place: p }) => v && p.lat < v.n - (v.n - v.s) * 0.28 && p.lat > v.s + (v.n - v.s) * 0.08 && p.lng < v.e && p.lng > v.w, near = list.slice(0, 4).map((x) => x.place); if (!first.current && in_(o)) return; const begin = first.current; first.current = false;
     if (geo && begin && list[0].place.km < 2) m.go(geo.lat, geo.lng, 14); else m.fit(geo && o.place.km < 60 ? [geo, o.place, ...(begin ? near : [])] : begin ? near.filter((p) => Math.hypot(p.lat - near[0].lat, p.lng - near[0].lng) * KM < 40) : [o.place]);
   }, [q.d]);
