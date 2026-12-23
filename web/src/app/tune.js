@@ -4,14 +4,16 @@ import { api, media, upload } from '../shared/api.js';
 import { native } from '../shared/util.js';
 import { canCut, voiceOf } from './cut.jsx';
 
-let a = null, boss = null; const player = () => { if (!a) { a = new Audio(); a.preload = 'auto'; } return a; };
+let a = null, boss = null, held = false; const player = () => { if (!a) { a = new Audio(); a.preload = 'auto'; } return a; };
+document.addEventListener('visibilitychange', () => { if (!a) return; if (document.hidden) { held = !a.paused; a.pause(); } else if (held && boss) a.play().catch(() => {}); }); // nothing goes on sounding from a page that is out of sight
 export const soundUrl = (s) => media(s.media) + (s.k ? `?k=${s.k}` : '');
 // s: { media, at, secs, k? }. It goes round between «at» and its end until stop(); end: called instead of going round
 export function hear(s, { muted = false, end } = {}) {
   const p = player(), my = (boss = {}), from = Math.max(0, s.at || 0), url = new URL(soundUrl(s), location.href).href, mine = () => boss === my, go = () => { if (mine()) p.play().catch(() => {}); }, seek = (t) => { if (mine()) try { p.currentTime = t; } catch { /* not known yet: the address says where to begin */ } };
-  p.muted = muted; p.onended = () => { if (!mine()) return; if (end) end(); else { seek(from); go(); } }; p.onloadedmetadata = () => { if (mine() && Math.abs(p.currentTime - from) > 0.25) seek(from); };
+  let stopped = false; p.muted = muted; p.onended = () => { if (!mine()) return; if (end) end(); else { seek(from); go(); } }; p.onloadedmetadata = () => { if (mine() && Math.abs(p.currentTime - from) > 0.25) seek(from); };
   if (p.dataset.url !== url) { p.dataset.url = url; p.src = `${url}#t=${from.toFixed(2)}`; } else seek(from); go();
-  return { stop: () => { if (mine()) { p.pause(); boss = null; } }, pause: () => { if (mine() && !p.paused) p.pause(); }, go: () => { if (mine() && p.paused) go(); }, seek, mute: (v) => { if (mine()) p.muted = v; }, get t() { return mine() ? p.currentTime : 0; }, get still() { return !mine() || p.paused; }, from };
+  // mute: a browser that would not let it begin does so once somebody touches the speaker
+  return { stop: () => { if (mine()) { p.pause(); boss = null; } }, pause: () => { stopped = true; if (mine() && !p.paused) p.pause(); }, go: () => { stopped = false; if (mine() && p.paused) go(); }, seek, mute: (v) => { if (!mine()) return; p.muted = v; if (!v && p.paused && !stopped) go(); }, get t() { return mine() ? p.currentTime : 0; }, get still() { return !mine() || p.paused; }, from };
 }
 export const silence = () => { boss = null; a?.pause(); };
 // A sound with the picture it lies under. on: the picture is being looked at. v: the video it keeps step with, and clock: how far that is, if not simply its time
@@ -32,7 +34,7 @@ function wav(d, secs) { const n = Math.min(d.length, Math.round(secs * d.sampleR
 const BAD = 'ما قدرنا نقرأ صوت من هذا الملف';
 export async function fromPhone(f) { // music, a recording, or the voice of a video
   const film = /^video\//.test(f.type) || /\.(mp4|mov|m4v)$/i.test(f.name || ''); if (film && f.size > 80 * 1048576) throw new Error('الفيديو كبير (الحد 80 ميجا)'); if (!film && f.size > 10 * 1048576) throw new Error('الملف كبير (الحد 10 ميجا)');
-  let blob = f; if (film && canCut) blob = (await voiceOf(f)).blob; const d = await read(blob, 16000).catch(() => null); if (!d || d.duration < 0.4) throw new Error(film ? 'هذا الفيديو بدون صوت' : BAD); if (d.duration > 600) throw new Error('الصوت طويل (الحد 10 دقائق)');
+  let blob = f; if (film && canCut) blob = (await voiceOf(f)).blob; const d = await read(blob, 16000).catch(() => null); if (!d) throw new Error(film && native && !canCut ? 'أخذ الصوت من فيديو يحتاج آخر نسخة من التطبيق' : BAD); if (d.duration < 0.4) throw new Error('الصوت قصير'); if (d.duration > 600) throw new Error('الصوت طويل (الحد 10 دقائق)');
   if (film && !canCut) blob = wav(await read(f, 32000), 60); return { blob, secs: film && !canCut ? Math.min(60, d.duration) : d.duration, wave: waveOf(d), title: film ? 'صوت من فيديو' : (f.name || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[_]+/g, ' ').trim().slice(0, 60) };
 }
 export async function keepSound({ blob, secs, wave, title, story }, onProgress) { const m = await upload(blob, 'audio', { secs, onProgress }); return (await api('/api/sounds', { media: m.id, secs, wave, title, story })).sound; }
