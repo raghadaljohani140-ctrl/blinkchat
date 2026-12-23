@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { PiWifiSlashBold, PiWrenchBold, PiDeviceMobileBold, PiBellBold, PiXBold, PiExportBold, PiPlusSquareBold, PiArrowClockwiseBold } from 'react-icons/pi';
 import { Btn, Empty, Face, IconBtn, Layers, Logo, oops, sheet, toast } from '../shared/ui.jsx';
@@ -57,7 +57,8 @@ function Sending() { const s = app.use((x) => x.sending); if (!s) return null; r
 const paper = /^\/(privacy|terms)\/?$/.exec(location.pathname)?.[1]; // these two are open to everybody, signed in or not
 function Root() {
   const { me, config, newBuild, chats, unread } = app.use(), left = me ? unreadChats(chats) + (unread || 0) : 0; useEffect(() => native?.badge?.(left), [left]); // the number on the app's icon
-  const { stack } = nav.use(), [err, bad] = useState(null), [net, setNet] = useState(navigator.onLine), first = useRef(location.pathname); const start = () => { bad(null); boot().catch(bad); }; useEffect(() => { start(); const a = () => setNet(true), b = () => setNet(false); addEventListener('online', a); addEventListener('offline', b); return () => { removeEventListener('online', a); removeEventListener('offline', b); }; }, []);
+  const { stack } = nav.use(), [err, bad] = useState(null), up = me !== undefined || !!err || !!paper; useLayoutEffect(() => { if (up) document.documentElement.classList.remove('start'); }, [up]); // orange until there is something to see
+  const [net, setNet] = useState(navigator.onLine), first = useRef(location.pathname); const start = () => { bad(null); boot().catch(bad); }; useEffect(() => { start(); const a = () => setNet(true), b = () => setNet(false); addEventListener('online', a); addEventListener('offline', b); return () => { removeEventListener('online', a); removeEventListener('offline', b); }; }, []);
   useEffect(() => { if (!me || paper) return; const p = first.current; first.current = '/'; nav.set({ stack: [] }); history.replaceState({ d: 0 }, '', '/'); if (p === '/' || /^\/(setup|forgot|admin)/.test(p) || !openLink(p)) tab(home()); if (native) pushState(); if (appCam) { appCam('start', { on: home() === 'camera' }); const s = nav.get(); if (s.tab !== 'camera' || s.stack.length) { seeThrough(false); appCam('close'); } } }, [me?.id]);
   const shut = !!err || me === null || !!(me && config?.maintenance.on && !me.admin); useEffect(() => { if (shut && appCam) { seeThrough(false); appCam('start', { on: false }); appCam('close'); } }, [shut]); useEffect(() => { native?.ready?.(); }, []);
   useEffect(() => { if (!native?.bar) return undefined; const a = [30, 420].map((t) => setTimeout(clock, t)); return () => a.forEach(clearTimeout); });

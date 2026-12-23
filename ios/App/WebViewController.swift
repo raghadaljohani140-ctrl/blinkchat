@@ -16,6 +16,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var errorView: UIView?
     private var downloads: [ObjectIdentifier: URL] = [:]
     private var ready = false, light = true
+    private let hello = Face()                    // goes on where the launch screen ends, until the page has something to show
     private let place = Place()
     private let camera = Camera()
     private let video = Video()
@@ -68,7 +69,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         web.backgroundColor = .clear
         web.scrollView.backgroundColor = .clear
         let root = UIView()
-        root.backgroundColor = Face.night
+        root.backgroundColor = early ? Face.night : Face.orange
+        if !early {
+            hello.translatesAutoresizingMaskIntoConstraints = false
+            root.addSubview(hello)
+            NSLayoutConstraint.activate([hello.widthAnchor.constraint(equalToConstant: 148), hello.heightAnchor.constraint(equalToConstant: 148),
+                                         hello.centerXAnchor.constraint(equalTo: root.centerXAnchor), hello.centerYAnchor.constraint(equalTo: root.centerYAnchor)])
+        }
         root.addSubview(camera.view)
         web.frame = root.bounds
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -113,7 +120,10 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         case "tap": switch m["k"] as? String ?? "" { case "firm": firm.impactOccurred(); case "notch": notch.selectionChanged(); default: soft.impactOccurred() }
         case "badge": Push.shared.badge(m["n"] as? Int ?? 0)
         case "bar": light = m["light"] as? Bool ?? true; setNeedsStatusBarAppearanceUpdate()
-        case "ready": ready = true
+        case "ready":
+            ready = true
+            hello.removeFromSuperview()
+            view.backgroundColor = Face.night
         case "settings": if let u = URL(string: m["app"] as? Bool == true ? UIApplication.openSettingsURLString : UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(u) }
         default: break
         }
