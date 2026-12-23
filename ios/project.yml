@@ -21,7 +21,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: org.duckdns.blinkchat
         PRODUCT_NAME: BLINKCHAT
         TARGETED_DEVICE_FAMILY: "1"
-    scheme: {}
+    scheme: { testTargets: [Fingers] }
     entitlements:
       path: Made/BLINKCHAT.entitlements
       properties: { aps-environment: production }
@@ -42,3 +42,9 @@ targets:
         NSMicrophoneUsageDescription: "لصوت الفيديو والرسائل الصوتية والمكالمات."
         NSPhotoLibraryAddUsageDescription: "لحفظ صورك وفيديوهاتك في ألبوم الصور."
         NSLocationWhenInUseUsageDescription: "لإظهار الأماكن القريبة منك، ومشاركة موقعك مع أصدقائك إذا اخترت."
+  Fingers:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [{ path: Fingers, includes: ["*.swift"] }]
+    dependencies: [{ target: BLINKCHAT }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: org.duckdns.blinkchat.fingers, GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: BLINKCHAT } }

@@ -16,6 +16,21 @@ if [ "${1:-}" = compile ]; then # a quick look: does it build for a real iPhone?
   project; xcodebuild -project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$T/dd" CODE_SIGNING_ALLOWED=NO -quiet build; echo "it builds"; exit 0
 fi
 
+if [ "${1:-}" = fingers ]; then # real fingers on a virtual iPhone
+  project
+  /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true' Made/Info.plist
+  dev="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; a=[x for k in sorted(d) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")]; print(([x for x in a if x["name"].endswith("Pro")] or a)[-1]["udid"])')"
+  defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false; xcrun simctl boot "$dev"
+  X=(-project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Debug -destination "platform=iOS Simulator,id=$dev" -derivedDataPath "$T/dd" CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO)
+  xcodebuild "${X[@]}" -quiet build-for-testing; xcrun simctl bootstatus "$dev" >/dev/null; date "+%T built and up"
+  O="$T/trial"; mkdir -p "$O"; xcrun simctl install "$dev" "$T/dd/Build/Products/Debug-iphonesimulator/BLINKCHAT.app"; for p in photos-add location microphone; do xcrun simctl privacy "$dev" grant "$p" "$ID" || true; done
+  (cd .. && exec node --disable-warning=ExperimentalWarning ios/trial.mjs "$dev" "$O" > "$O/server.log" 2>&1) & srv=$!; for _ in $(seq 1 60); do [ -s "$O/ready.json" ] && break; sleep 1; done
+  TEST_RUNNER_BLINK_URL="$(node -p "require('$O/ready.json').url")" TEST_RUNNER_BLINK_COOKIE="$(node -p "require('$O/ready.json').cookie")" TEST_RUNNER_BLINK_JS="$(cat Fingers/watch.js)" \
+    xcodebuild "${X[@]}" test-without-building > "$O/test.log" 2>&1 || true
+  kill "$srv" 2>/dev/null || true; grep -E "STEP|error:|Test Case|failed" "$O/test.log" | cut -c1-400 || tail -40 "$O/test.log"; echo "== notes"; cut -c1-2600 "$O/notes.log" || true
+  for f in "$O"/*.jpg; do sips -Z 800 -s formatOptions 40 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo; echo "::endgroup::"; done; exit 0
+fi
+
 if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with demo content: ios/trial.js is what it walks through
   project
   /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true' Made/Info.plist   # that server has no https

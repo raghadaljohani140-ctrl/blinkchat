@@ -7,6 +7,7 @@ const [, , device, out] = process.argv, PORT = 8123, url = `http://127.0.0.1:${P
 const s = await startServer({ SITE_URL: url, SIGNUPS_PER_HOUR: '1000', JOBS_START_MS: '' }), code = (await s.run(['setup-code'])).match(/\d{6}/)[0], owner = new Client(s.base); owner.headers = { origin: url };
 const r = await owner.post('/api/setup', { code, name: 'أحمد', username: 'ahmed', contact: '0500000001', pass: 'owner-pass-123', demo: true }); if (r.status !== 200) throw new Error(JSON.stringify(r));
 http.createServer((q, a) => {
+  if (q.url === '/__note') { let b = ''; q.on('data', (d) => (b += d)).on('end', () => { fs.appendFileSync(path.join(out, 'notes.log'), b + '\n'); a.end('ok'); }); return; }
   const m = /^\/__shot\/([\w-]+)$/.exec(q.url); if (m) { try { execFileSync('xcrun', ['simctl', 'io', device, 'screenshot', '--type=jpeg', path.join(out, m[1] + '.jpg')], { timeout: 60e3, stdio: 'ignore' }); a.end('ok'); } catch (e) { a.statusCode = 500; a.end(String(e)); } return; }
   const p = http.request({ host: '127.0.0.1', port: s.port, path: q.url, method: q.method, headers: q.headers }, (x) => { a.writeHead(x.statusCode, x.headers); x.pipe(a); }); p.on('error', () => a.destroy()); q.pipe(p); a.on('close', () => p.destroy());
 }).listen(PORT, '127.0.0.1', () => { fs.writeFileSync(path.join(out, 'ready.json'), JSON.stringify({ url: url + '/', cookie: owner.cookie })); console.log('ready', url); });

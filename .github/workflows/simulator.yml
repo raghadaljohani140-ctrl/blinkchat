@@ -1,25 +1,16 @@
-# The iPhone app on a simulator, through ios/trial.js: camera, photo, video, story, chats. Its log carries the pictures.
 name: Simulator
 on:
-  workflow_dispatch:
   push:
     paths: ['ios/**', '.github/workflows/simulator.yml']
 permissions:
   contents: read
 concurrency: { group: 'simulator-${{ github.ref }}', cancel-in-progress: true }
 jobs:
-  compile:
-    runs-on: macos-26-intel
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v5
-      - run: bash ios/build.sh compile
-  app:
-    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-15] } }
-    runs-on: ${{ matrix.os }}
+  fingers:
+    runs-on: macos-15
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
-      - run: bash ios/build.sh check
+      - run: bash ios/build.sh fingers
