@@ -3,6 +3,7 @@ name: Simulator
 on:
   workflow_dispatch:
   push:
+    branches-ignore: [main]   # what comes to main has been through this on its own branch
     paths: ['ios/**', '.github/workflows/simulator.yml']
 permissions:
   contents: read
