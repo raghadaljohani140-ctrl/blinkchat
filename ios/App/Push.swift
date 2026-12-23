@@ -76,12 +76,3 @@ final class Push: NSObject, UNUserNotificationCenterDelegate {
         web.evaluateJavaScript("!!(window.blinkOpen && window.blinkOpen(\(s)[0]))") { r, _ in if r as? Bool == true { self.tapped = nil } }
     }
 }
-
-final class AppDelegate: NSObject, UIApplicationDelegate {
-    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        Push.shared.setUp()
-        return true
-    }
-    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) { Push.shared.got(deviceToken) }
-    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) { Push.shared.failed(error) }
-}

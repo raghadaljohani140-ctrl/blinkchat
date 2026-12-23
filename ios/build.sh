@@ -11,13 +11,27 @@ project() { # the ready-made tool: Homebrew compiles it on Intel Macs, which tak
   xcodebuild -version; xcodegen generate
 }
 
-if [ "${1:-}" = check ]; then # on a simulator: does it start and stay open?
+if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with demo content: ios/trial.js is what it walks through
   project
-  xcodebuild -project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$T/dd" CODE_SIGNING_ALLOWED=NO -quiet build
-  dev="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for k in sorted(d) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")][-1])')"
-  xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" >/dev/null; xcrun simctl install "$dev" "$T/dd/Build/Products/Debug-iphonesimulator/BLINKCHAT.app"
-  xcrun simctl launch "$dev" "$ID"; sleep 25; xcrun simctl spawn "$dev" launchctl list | grep "$ID" || { echo "::error::the app closed by itself"; exit 1; }
-  xcrun simctl io "$dev" screenshot "$T/screen.png" >/dev/null 2>&1; echo "it opened and stayed open"; exit 0
+  /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true' Made/Info.plist   # that server has no https
+  dev="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; a=[x for k in sorted(d) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")]; print(([x for x in a if x["name"].endswith("Pro")] or a)[-1]["udid"])')"
+  xcrun simctl boot "$dev"   # starts while the app is built
+  xcodebuild -project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$T/dd" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" -quiet build
+  xcrun simctl bootstatus "$dev" >/dev/null; O="$T/trial"; mkdir -p "$O"; date "+%T the simulator is up"
+  xcrun simctl install "$dev" "$T/dd/Build/Products/Debug-iphonesimulator/BLINKCHAT.app"; for p in photos-add location microphone; do xcrun simctl privacy "$dev" grant "$p" "$ID" || true; done
+  ( xcrun simctl io "$dev" recordVideo --codec=h264 --force "$O/sample.mov" & r=$!; sleep 4; kill -INT "$r"; wait "$r" ) >/dev/null 2>&1 || true
+  cp "$O/sample.mov" "$(xcrun simctl get_app_container "$dev" "$ID" data)/tmp/" || true
+  (cd .. && node --disable-warning=ExperimentalWarning ios/trial.mjs "$dev" "$O") & srv=$!; trap 'kill "$srv" 2>/dev/null || true' EXIT
+  for _ in $(seq 1 60); do [ -s "$O/ready.json" ] && break; sleep 1; done
+  walk() { # NAME JS SECONDS: opens the app, runs the steps in its page, waits for their answer
+    SIMCTL_CHILD_BLINK_URL="$(node -p "require('$O/ready.json').url")" SIMCTL_CHILD_BLINK_COOKIE="$(node -p "require('$O/ready.json').cookie")" SIMCTL_CHILD_BLINK_JS="$2" SIMCTL_CHILD_BLINK_WAIT=6 \
+      xcrun simctl launch --terminate-running-process --console-pty "$dev" "$ID" > "$O/$1.log" 2>&1 & local l=$!
+    for _ in $(seq 1 "$3"); do grep -q '^TRIAL' "$O/$1.log" 2>/dev/null && break; kill -0 "$l" 2>/dev/null || break; sleep 1; done; date "+%T $1"; grep -E '^(TRIAL|BLINK)|rror' "$O/$1.log" | cut -c1-1500 || true; kill "$l" 2>/dev/null || true
+  }
+  walk steps "$(cat trial.js)" 240
+  walk again "await fetch('/__shot/a-second-start'); return JSON.stringify({ lens: document.documentElement.className, path: location.pathname, ms: Math.round(performance.now()) });" 60
+  for f in "$O"/*.jpg; do sips -Z 900 -s formatOptions 45 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" -b 4000; echo "::endgroup::"; done   # only demo content: this log is public
+  grep -q '"done":true' "$O/steps.log" || { echo "::error::the app did not get through its steps"; exit 1; }; echo "it went through every step"; exit 0
 fi
 
 if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing (repository Settings, Secrets and variables, Actions)"; exit 1; fi

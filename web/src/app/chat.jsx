@@ -6,7 +6,7 @@ import { CAT1, ago, clock, copy, cx, date, mmss, uid, ymd } from '../shared/util
 import { choose, send as sendFile, sendImage, sendVideo } from '../shared/picture.js';
 import { audio, bus, loadChats, setOpenConv, useMe } from './state.js';
 import { back, go } from './nav.jsx';
-import { Shot, Thumb } from './bits.jsx';
+import { Shot, Thumb, wide } from './bits.jsx';
 import { State } from './chats.jsx';
 import { reportSheet } from './report.jsx';
 import { startCall } from './call.jsx';
@@ -75,7 +75,7 @@ export function SnapView({ list, active }) {
   const [i, set] = useState(0), [s, setS] = useState(null), [t, setT] = useState(0), [rdy, setR] = useState(false), next = () => (i + 1 < list.length ? (setS(null), setR(false), setT(0), set(i + 1)) : back()); useEsc(back); const nx = useRef(next); nx.current = next;
   useEffect(() => { let on = true; api(`/api/snaps/${list[i]}/open`, {}).then((r) => on && setS(r.snap)).catch((e) => { if (on) { oops(e); back(); } }); return () => { on = false; }; }, [i]);
   useEffect(() => { if (!s?.secs || !rdy || s.media.kind === 'video' || !active) return undefined; const t0 = Date.now(), k = setInterval(() => { const x = (Date.now() - t0) / 1000 / s.secs; setT(x); if (x >= 1) { clearInterval(k); nx.current(); } }, 60); return () => clearInterval(k); }, [s, rdy, active]);
-  return <div className="stage-w snapv" onClick={next} onContextMenu={(e) => e.preventDefault()}>{!s ? <Spin big /> : <div className="stage"><Shot m={s.media} k={s.k} fx={s.fx} overlay={s.overlay} play={active} onReady={() => setR(true)} onTime={setT} onEnd={next} />{!rdy && <div className="center abs"><Spin big /></div>}<div className="s-top"><div className="s-head"><span className="s-who"><Avatar u={s.from} s={36} ring="gold" /><span><b>{s.from.name}</b><small>{ago(s.at)}</small></span></span><span className="ringt" style={{ '--t': s.secs || s.media.kind === 'video' ? 1 - t : 1 }}>{s.secs ? Math.max(1, Math.ceil(s.secs * (1 - t))) : s.media.kind === 'video' ? '' : '∞'}</span></div></div>{list.length > 1 && <span className="snapn">{i + 1} / {list.length}</span>}</div>}</div>;
+  return <div className="stage-w snapv" onClick={next} onContextMenu={(e) => e.preventDefault()}>{!s ? <Spin big /> : <div className="stage"><Shot m={s.media} k={s.k} fx={s.fx} overlay={s.overlay} cover={!wide(s.media)} play={active} onReady={() => setR(true)} onTime={setT} onEnd={next} />{!rdy && <div className="center abs"><Spin big /></div>}<div className="s-top"><div className="s-head"><span className="s-who"><Avatar u={s.from} s={36} ring="gold" /><span><b>{s.from.name}</b><small>{ago(s.at)}</small></span></span><span className="ringt" style={{ '--t': s.secs || s.media.kind === 'video' ? 1 - t : 1 }}>{s.secs ? Math.max(1, Math.ceil(s.secs * (1 - t))) : s.media.kind === 'video' ? '' : '∞'}</span></div></div>{list.length > 1 && <span className="snapn">{i + 1} / {list.length}</span>}</div>}</div>;
 }
 export const Photo = ({ m, active }) => { useEsc(back); return <div className="lightbox" onClick={(e) => e.target.tagName !== 'VIDEO' && back()}><IconBtn label="إغلاق" onClick={back}><PiX /></IconBtn>{m.kind === 'video' ? <video src={media(m.id)} controls autoPlay={active} playsInline /> : <img src={media(m.id)} alt="" />}</div>; };
 

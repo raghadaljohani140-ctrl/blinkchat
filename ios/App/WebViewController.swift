@@ -1,20 +1,36 @@
+import Photos
 import UIKit
 import WebKit
 
 final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate {
-    static let start = URL(string: "https://blinkchat.duckdns.org/")!
+    static let start: URL = {
+        #if DEBUG
+        if let s = Trial.env["BLINK_URL"], let u = URL(string: s) { return u }
+        #endif
+        return URL(string: "https://blinkchat.duckdns.org/")!
+    }()
     private var web: WKWebView!
     private var errorView: UIView?
     private var downloads: [ObjectIdentifier: URL] = [:]
+    private var ready = false, light = true
     private let place = Place()
+    private let camera = Camera()
+    private let toCamera: Bool
+
+    init(toCamera: Bool) {
+        self.toCamera = toCamera
+        super.init(nibName: nil, bundle: nil)
+    }
+    required init?(coder: NSCoder) { nil }
 
     // the page sees window.BLINK_APP, and asks the phone's position through the app, so iOS asks once and not at every start
     private static let bridge = """
     (function () {
       var post = function (m) { window.webkit.messageHandlers.blink.postMessage(m); }, cbs = {}, n = 0;
-      var ask = function (t) { return new Promise(function (ok) { var id = ++n; cbs[id] = ok; post({ t: t, id: id }); }); };
+      var ask = function (t, o) { return new Promise(function (ok) { var id = ++n; cbs[id] = ok; post(Object.assign({ t: t, id: id }, o)); }); };
       window.__blink = function (id, v) { var c = cbs[id]; if (c) { delete cbs[id]; c(v); } };
-      window.BLINK_APP = { push: function (what) { return ask(what); }, settings: function () { post({ t: 'settings', id: 0 }); } };
+      window.BLINK_APP = { v: 2, push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
+        cam: function (a, o) { return ask('cam', Object.assign({ a: a }, o)); }, bar: function (on) { post({ t: 'bar', id: 0, light: !!on }); }, ready: function () { post({ t: 'ready', id: 0 }); } };
       var once = function (s, e) { ask('place').then(function (v) {
         if (v.lat !== undefined) s({ coords: { latitude: v.lat, longitude: v.lng, accuracy: v.acc, altitude: null, altitudeAccuracy: null, heading: null, speed: null }, timestamp: Date.now() });
         else if (e) e({ code: v.code, message: '', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }); }); };
@@ -25,7 +41,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     })();
     """
 
-    override var preferredStatusBarStyle: UIStatusBarStyle { .default }
+    override var preferredStatusBarStyle: UIStatusBarStyle { light ? .lightContent : .darkContent }
 
     override func loadView() {
         let conf = WKWebViewConfiguration()
@@ -35,30 +51,52 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         conf.applicationNameForUserAgent = "BlinkApp/1 Mobile Safari/604.1"
         conf.userContentController.addUserScript(WKUserScript(source: Self.bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         conf.userContentController.add(WeakHandler(self), name: "blink")
+        let early = toCamera && camera.first()                      // the camera shows before the page is there, and the page starts as glass
+        if early { conf.userContentController.addUserScript(WKUserScript(source: "document.documentElement.classList.add('lens')", injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         web = WKWebView(frame: .zero, configuration: conf)
         web.navigationDelegate = self
         web.uiDelegate = self
         web.scrollView.contentInsetAdjustmentBehavior = .never      // the page places itself around the notch
         web.scrollView.bounces = false
         web.isOpaque = false
-        web.backgroundColor = UIColor(named: "Launch")
+        web.backgroundColor = .clear
+        web.scrollView.backgroundColor = .clear
         for side in [UIRectEdge.left, UIRectEdge.right] {
             let g = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(edge(_:)))
             g.edges = side
             web.addGestureRecognizer(g)
         }
         let root = UIView()
-        root.backgroundColor = UIColor(named: "Launch")
+        root.backgroundColor = .black
+        root.addSubview(camera.view)
         web.frame = root.bounds
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         root.addSubview(web)
         view = root
         Push.shared.web = web
+        camera.tell = { [weak self] v in
+            guard let d = try? JSONSerialization.data(withJSONObject: v), let s = String(data: d, encoding: .utf8) else { return }
+            self?.web.evaluateJavaScript("window.blinkCam && window.blinkCam(\(s))", completionHandler: nil)
+        }
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        web.load(URLRequest(url: Self.start))
+        #if DEBUG
+        Trial.begin(web) { self.begin() }
+        #else
+        begin()
+        #endif
+    }
+    private func begin() {
+        ready = false
+        let kept = Shell.open(web, Self.start)
+        Shell.refresh(Self.start) { [weak self] in self?.web.evaluateJavaScript("window.blinkNew && window.blinkNew()", completionHandler: nil) }
+        if kept { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in    // the kept page did not come to life: fetch it
+            guard let s = self, !s.ready, s.errorView == nil else { return }
+            Shell.forget()
+            s.web.load(URLRequest(url: Self.start))
+        } }
     }
 
     // a swipe in from the right edge goes back, as pages come from the left in Arabic
@@ -75,7 +113,10 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         case "on": Push.shared.turnOn { self.reply(id, $0) }
         case "off": Push.shared.turnOff { self.reply(id, $0) }
         case "place": place.ask { self.reply(id, $0) }
-        case "settings": if let u = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(u) }
+        case "cam": camera.ask(m) { self.reply(id, $0) }
+        case "bar": light = m["light"] as? Bool ?? true; setNeedsStatusBarAppearanceUpdate()
+        case "ready": ready = true
+        case "settings": if let u = URL(string: m["app"] as? Bool == true ? UIApplication.openSettingsURLString : UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(u) }
         default: break
         }
     }
@@ -88,7 +129,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     // camera and microphone: iOS has asked already, so the page does not ask a second time. Only for our own pages.
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
                  type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-        decisionHandler(origin.host == Self.start.host && origin.protocol == "https" ? .grant : .deny)
+        decisionHandler(origin.host == Self.start.host && origin.protocol == Self.start.scheme ? .grant : .deny)
     }
 
     // our pages stay here; calls, WhatsApp, maps and other sites open outside
@@ -96,7 +137,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         if action.shouldPerformDownload { decisionHandler(.download); return }
         guard let url = action.request.url else { decisionHandler(.cancel); return }
         if ["blob", "data", "about"].contains(url.scheme ?? "") { decisionHandler(.allow); return }
-        if url.scheme == "https", url.host == Self.start.host {
+        if url.scheme == Self.start.scheme, url.host == Self.start.host {
             if action.targetFrame == nil { webView.load(action.request); decisionHandler(.cancel) } else { decisionHandler(.allow) }
             return
         }
@@ -109,7 +150,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         return nil
     }
 
-    // files the page hands over (a photo to save, my data): the share sheet, which can also save to Photos
+    // files the page hands over: photos and videos go to the phone's Photos, anything else (my data) to the share sheet
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
         let cd = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
         decisionHandler(cd.lowercased().hasPrefix("attachment") || !response.canShowMIMEType ? .download : .allow)
@@ -125,8 +166,20 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
     func downloadDidFinish(_ download: WKDownload) {
         guard let url = downloads.removeValue(forKey: ObjectIdentifier(download)) else { return }
-        present(UIActivityViewController(activityItems: [url], applicationActivities: nil), animated: true)
+        let video = ["mp4", "mov"].contains(url.pathExtension.lowercased())
+        guard video || ["jpg", "jpeg", "png"].contains(url.pathExtension.lowercased()) else { share(url); return }
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { s in
+            guard s == .authorized || s == .limited else { DispatchQueue.main.async { self.share(url) }; return }
+            PHPhotoLibrary.shared().performChanges({
+                if video { PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url) } else { PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: url) }
+            }, completionHandler: { ok, _ in
+                DispatchQueue.main.async {
+                    if ok { self.web.evaluateJavaScript("window.blinkSaved && window.blinkSaved()", completionHandler: nil) } else { self.share(url) }
+                }
+            })
+        }
     }
+    private func share(_ url: URL) { present(UIActivityViewController(activityItems: [url], applicationActivities: nil), animated: true) }
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) { downloads.removeValue(forKey: ObjectIdentifier(download)) }
 
     // no connection: a plain page with a retry button instead of an empty screen
@@ -173,6 +226,25 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         web.load(URLRequest(url: Self.start))
     }
 }
+
+#if DEBUG
+/// For trying the app on a simulator (ios/build.sh check): another address, a signed-in session, and steps to walk through. Never in the real app.
+@MainActor enum Trial {
+    static let env = ProcessInfo.processInfo.environment
+    static func begin(_ web: WKWebView, _ go: @escaping () -> Void) {
+        guard let c = env["BLINK_COOKIE"]?.split(separator: "=", maxSplits: 1).map(String.init), c.count == 2, let host = WebViewController.start.host,
+              let k = HTTPCookie(properties: [.name: c[0], .value: c[1], .domain: host, .path: "/", .expires: Date().addingTimeInterval(86400)]) else { go(); return }
+        web.configuration.websiteDataStore.httpCookieStore.setCookie(k, completionHandler: go)
+        guard let js = env["BLINK_JS"] else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (Double(env["BLINK_WAIT"] ?? "") ?? 8)) {
+            web.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { r in
+                switch r { case .success(let v): print("TRIAL ok:", v); case .failure(let e): print("TRIAL failed:", e) }
+                fflush(stdout)
+            }
+        }
+    }
+}
+#endif
 
 // the page holds the app only weakly (a script handler is kept by the web view)
 final class WeakHandler: NSObject, WKScriptMessageHandler {

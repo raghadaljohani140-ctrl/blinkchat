@@ -16,9 +16,10 @@ export function paint() {
   requestAnimationFrame(() => document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(r).getPropertyValue('--bg').trim()));
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
-export function setMe(user, config) { app.set((s) => ({ me: user, config: config || s.config })); paint(); }
-export async function boot() {
-  const r = await api('/api/me'); app.set({ config: r.config, unread: r.unread || 0 }); setMe(r.user, r.config);
+export function setMe(user, config) { app.set((s) => ({ me: user, config: config || s.config })); keep.set('me', user && { user, config: app.get().config }); paint(); }
+export async function boot() { // opens at once with what this phone knew last time, and puts the fresh answer in its place
+  const old = keep.get('me', null); if (old?.user && old.config && me() === undefined) setMe(old.user, old.config);
+  let r; try { r = await api('/api/me'); } catch (e) { if (!me()) throw e; setTimeout(() => boot().catch(() => {}), 4000); return null; } app.set({ config: r.config, unread: r.unread || 0 }); setMe(r.user, r.config);
   if (r.user) start(); return r;
 }
 export async function refreshMe() { const r = await api('/api/me'); app.set({ unread: r.unread || 0 }); setMe(r.user, r.config); return r.user; }
@@ -45,7 +46,7 @@ export function start() {
 export async function signOut(local) {
   stopLive(); try { const r = await navigator.serviceWorker?.getRegistration(), s = await r?.pushManager?.getSubscription(); if (s) { if (!local) await api('/api/push', { endpoint: s.endpoint }, 'DELETE').catch(() => {}); await s.unsubscribe(); } } catch { /* no notifications on this device */ }
   if (!local) await api('/api/auth/logout', {}).catch(() => {});
-  forgetAll(); closeSheets(); keep.set('chats', null); app.set({ me: null, chats: null, unread: 0, reqs: 0, call: null, online: new Set() }); history.replaceState(null, '', '/');
+  forgetAll(); closeSheets(); keep.set('chats', null); keep.set('me', null); app.set({ me: null, chats: null, unread: 0, reqs: 0, call: null, online: new Set() }); history.replaceState(null, '', '/');
 }
 onSignedOut(() => { if (me()) { signOut(true); toast('انتهت جلستك على هذا الجهاز. سجّل الدخول مرة ثانية.', 'bad'); } });
 
