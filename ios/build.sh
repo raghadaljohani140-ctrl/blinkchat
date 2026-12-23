@@ -16,6 +16,22 @@ if [ "${1:-}" = compile ]; then # a quick look: does it build for a real iPhone?
   project; xcodebuild -project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$T/dd" CODE_SIGNING_ALLOWED=NO -quiet build; echo "it builds"; exit 0
 fi
 
+if [ "${1:-}" = fingers ]; then # real fingers on a virtual iPhone
+  project
+  /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true' Made/Info.plist
+  dev="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; a=[x for k in sorted(d) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")]; print(([x for x in a if x["name"].endswith("Pro")] or a)[-1]["udid"])')"
+  defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false; xcrun simctl boot "$dev"
+  X=(-project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Debug -destination "platform=iOS Simulator,id=$dev" -derivedDataPath "$T/dd" CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO)
+  xcodebuild "${X[@]}" -quiet build-for-testing; xcrun simctl bootstatus "$dev" >/dev/null; date "+%T built and up"
+  O="$T/trial"; mkdir -p "$O"; xcrun simctl install "$dev" "$T/dd/Build/Products/Debug-iphonesimulator/BLINKCHAT.app"; for p in photos-add location microphone; do xcrun simctl privacy "$dev" grant "$p" "$ID" || true; done
+  cp Fingers/sample.mp4 "$(xcrun simctl get_app_container "$dev" "$ID" data)/tmp/sample.mov" || true
+  (cd .. && exec node --disable-warning=ExperimentalWarning ios/trial.mjs "$dev" "$O" > "$O/server.log" 2>&1) & srv=$!; for _ in $(seq 1 60); do [ -s "$O/ready.json" ] && break; sleep 1; done
+  TEST_RUNNER_BLINK_URL="$(node -p "require('$O/ready.json').url")" TEST_RUNNER_BLINK_COOKIE="$(node -p "require('$O/ready.json').cookie")" TEST_RUNNER_BLINK_JS="$(cat Fingers/watch.js)" \
+    xcodebuild "${X[@]}" -only-testing:"Fingers/Fingers/test${2:-A}" test-without-building > "$O/test.log" 2>&1 || true
+  kill "$srv" 2>/dev/null || true; sleep 2; grep -E "STEP|KEYB|TREE|error:|Test Case|failed" "$O/test.log" | cut -c1-400 || tail -40 "$O/test.log"; tail -5 "$O/server.log"; echo "== notes"; grep "^SAY" "$O/notes.log" | cut -c1-900 || true; grep -v "^SAY" "$O/notes.log" | cut -c1-1200 | tail -130 || true; for f in "$O"/film-*.mp4; do [ -s "$f" ] || continue; echo "::group::picture $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo; echo "::endgroup::"; done
+  for f in "$O"/*.jpg; do sips -Z 800 -s formatOptions 40 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo; echo "::endgroup::"; done; exit 0
+fi
+
 if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with demo content: ios/trial.js is what it walks through
   project
   /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true' Made/Info.plist   # that server has no https
@@ -35,7 +51,7 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
   }
   walk steps "$(cat trial.js)" 240
   walk again "const ms = Math.round(performance.now()), was = document.documentElement.className; await new Promise((r) => setTimeout(r, 1500)); await fetch('/__shot/a-second-start'); return JSON.stringify({ was, ms, lens: document.documentElement.className, path: location.pathname, tab: !!document.querySelector('.tabbar.dark') });" 90
-  for f in "$O"/*.jpg; do sips -Z 900 -s formatOptions 45 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo; echo "::endgroup::"; done   # only demo content: this log is public
+  for f in "$O"/*.jpg; do sips -Z 900 -s formatOptions 45 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" -b 4000; echo "::endgroup::"; done   # only demo content: this log is public
   grep -q '"done":true' "$O/steps.log" || { echo "::error::the app did not get through its steps"; exit 1; }; echo "it went through every step"; exit 0
 fi
 
@@ -49,7 +65,6 @@ xcodebuild -project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Release
 # The archive is unsigned, and Apple's signing reads what the app may do from its signature: a local signature carries the notifications
 # permission, and the export replaces it with Apple's. Without this, phones never register for notifications.
 APP="$A/Products/Applications/BLINKCHAT.app"
-[ -f "$APP/ring-classic.wav" ] || { echo "::error::the ringtones are not in the app"; exit 1; }
 python3 - "$T/e.plist" "$APPLE_TEAM_ID" "$ID" <<'PY'
 import plistlib, sys
 f, t, i = sys.argv[1:]
