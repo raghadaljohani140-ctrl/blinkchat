@@ -17,6 +17,8 @@ from phone import asc  # noqa: E402
 GROUP, SITE, LANG = "الأصدقاء", "https://blinkchat.duckdns.org", "ar-SA"
 ABOUT = ("بلينك شات: صوّر وأرسل لأصدقائك لقطات تختفي، وكلمهم صوت وفيديو، وشوف بلينكسات الناس في اكسبلور. "
          "هذه نسخة تجريبية: جرّب كل شي، وأي خطأ يطلع لك صوّر الشاشة وأرسلها من TestFlight.")
+ABOUT_EN = ("BLINKCHAT: take photos and videos that disappear, chat and call your friends, and watch what people post in Explore. The app is in Arabic. "
+            "This is a test version: if something goes wrong, take a screenshot and send it from TestFlight.")
 NEWS = "جرّب التصوير والكتابة على الصورة والأصوات، والمحادثات والمكالمات، واكسبلور. أي شي ما يضبط أو شكله غلط: لقطة شاشة، ثم «إرسال ملاحظات»."
 NOTES = ("BLINKCHAT is an Arabic (right-to-left) social app: photos and videos that disappear, chat, voice and video calls, public posts in Explore. "
          "The screens are in Arabic. Please sign in with the account given here. Reporting and blocking: hold a post, a comment or a message, or open a "
@@ -44,19 +46,24 @@ def seal(text):
     return base64.b64encode(out).decode()
 
 
-def words(tok, app):
-    """What testers read before they install, and what Apple's reviewer needs. Returns what only the owner can fill in."""
-    me = asc.call(tok, "users?filter[roles]=ACCOUNT_HOLDER&limit=1")["data"][0]["attributes"]
-    for v in (me["username"], me.get("firstName"), me.get("lastName")):
+def hide(*values):
+    """The log is public: whatever belongs to the owner or the reviewer's account is starred out in it."""
+    for v in values:
         if len((v or "").strip()) > 2:
             print("::add-mask::" + v.strip(), flush=True)
+
+
+def words(tok, app):
+    """What testers read before they install, and what Apple's reviewer needs. It fills in what is empty and never changes what the owner wrote.
+    Returns what only the owner can fill in."""
+    me = asc.call(tok, "users?filter[roles]=ACCOUNT_HOLDER&limit=1")["data"][0]["attributes"]
+    hide(me["username"], me.get("firstName"), me.get("lastName"))
     d = asc.call(tok, "apps/%s/betaAppReviewDetail" % app)["data"]
     a, new = d["attributes"], {}
-    for k, v in (("contactFirstName", me.get("firstName")), ("contactLastName", me.get("lastName")), ("contactEmail", me["username"])):
+    hide(*[a.get(k) for k in ("contactPhone", "contactFirstName", "contactLastName", "contactEmail", "demoAccountName", "demoAccountPassword")])
+    for k, v in (("contactFirstName", me.get("firstName")), ("contactLastName", me.get("lastName")), ("contactEmail", me["username"]), ("notes", NOTES)):
         if not (a.get(k) or "").strip() and v:
             new[k] = v
-    if (a.get("notes") or "") != NOTES:
-        new["notes"] = NOTES
     if not a.get("demoAccountRequired"):
         new["demoAccountRequired"] = True
     if new:
@@ -64,19 +71,25 @@ def words(tok, app):
         print("for the reviewer: %s %s" % (", ".join(new), "written" if r is not None else "NOT accepted yet"))
     have = {k for k, v in {**a, **new}.items() if (v.strip() if isinstance(v, str) else v)}
     loc = {x["attributes"]["locale"]: x for x in asc.call(tok, "apps/%s/betaAppLocalizations?limit=50" % app).get("data", [])}
-    one = loc.get(LANG)
-    text = {"description": ABOUT, "privacyPolicyUrl": SITE + "/privacy", "marketingUrl": SITE}
-    if one is None:
-        one = asc.call(tok, "betaAppLocalizations", {"data": {"type": "betaAppLocalizations", "attributes": {"locale": LANG, **text},
-                       "relationships": {"app": {"data": {"type": "apps", "id": app}}}}})["data"]
-        print("the words for testers: written")
-    elif any(one["attributes"].get(k) != v for k, v in text.items()):
-        asc.call(tok, "betaAppLocalizations/" + one["id"], {"data": {"type": "betaAppLocalizations", "id": one["id"], "attributes": text}}, method="PATCH")
-        print("the words for testers: brought up to date")
-    print("languages with words:", ", ".join(sorted(set(loc) | {LANG})))
+    first = asc.call(tok, "apps/" + app)["data"]["attributes"].get("primaryLocale") or LANG
+    mail = next((x["attributes"]["feedbackEmail"].strip() for x in loc.values() if (x["attributes"].get("feedbackEmail") or "").strip()), "")
+    hide(mail)
+    for lang in dict.fromkeys((first, LANG, *loc)):  # the page may open in the app's main language: whichever he writes his e-mail in, it counts for all
+        text = {"description": ABOUT if lang.startswith("ar") else ABOUT_EN, "privacyPolicyUrl": SITE + "/privacy", "marketingUrl": SITE, **({"feedbackEmail": mail} if mail else {})}
+        one = loc.get(lang)
+        if one is None:
+            asc.call(tok, "betaAppLocalizations", {"data": {"type": "betaAppLocalizations", "attributes": {"locale": lang, **text},
+                     "relationships": {"app": {"data": {"type": "apps", "id": app}}}}})
+            print("the words for testers in %s: written" % lang)
+            continue
+        gaps = {k: v for k, v in text.items() if not (one["attributes"].get(k) or "").strip()}
+        if gaps:
+            asc.call(tok, "betaAppLocalizations/" + one["id"], {"data": {"type": "betaAppLocalizations", "id": one["id"], "attributes": gaps}}, method="PATCH")
+            print("the words for testers in %s: filled in %s" % (lang, ", ".join(gaps)))
+    print("main language: %s; languages with words: %s" % (first, ", ".join(sorted({*loc, first, LANG}))))
     miss = [n for k, n in (("contactPhone", "phone number"), ("contactFirstName", "first name"), ("contactLastName", "last name"), ("contactEmail", "e-mail"),
                            ("demoAccountName", "reviewer's user name"), ("demoAccountPassword", "reviewer's password")) if k not in have]
-    if not (one["attributes"].get("feedbackEmail") or "").strip():
+    if not mail:
         miss.append("feedback e-mail")
     return miss
 
