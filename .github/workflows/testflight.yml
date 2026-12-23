@@ -1,0 +1,32 @@
+# The iPhone app: checked on a simulator, then sent to TestFlight. It never publishes to the App Store.
+name: TestFlight
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/testflight.yml']
+permissions:
+  contents: read
+concurrency: { group: testflight, cancel-in-progress: false }
+jobs:
+  check:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash ios/build.sh check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screen, path: '${{ runner.temp }}/screen.png', if-no-files-found: ignore }
+  send:
+    needs: check
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash ios/build.sh
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}

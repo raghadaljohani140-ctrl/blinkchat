@@ -5,6 +5,7 @@ import { alive, areFriends, blocked, card, counts, friendIds, friendRow, isPlus,
 import { attach, emit, online, onPresence } from '../lib/live.js';
 import { list as noteList, note, unread } from '../lib/notify.js';
 import { checkEndpoint, push } from '../lib/push.js';
+import { lastApns } from '../lib/apns.js';
 import { delivered, dm, post } from '../lib/chat.js';
 import * as media from '../lib/media.js';
 import { canSee } from './stories.js';
@@ -155,6 +156,10 @@ GET('/api/notes', (c) => ({ list: noteList(c.me, int(c.query.before, 1, 1e15, 1e
 POST('/api/notes/read', (c) => { run('UPDATE notes SET read_at=? WHERE user=? AND read_at IS NULL', now(), c.me); return { unread: 0 }; });
 DEL('/api/notes', (c) => { run('DELETE FROM notes WHERE user=?', c.me); return { ok: true }; });
 POST('/api/push', (c) => {
+  if (c.body.apns !== undefined) { // the iPhone app: Apple's token instead of a browser subscription
+    const t = String(c.body.apns).toLowerCase(); if (!/^[0-9a-f]{64,200}$/.test(t)) bad('جهازك ما يدعم التنبيهات');
+    run("INSERT INTO push_subs(endpoint,user,session,p256dh,auth,created_at) VALUES(?,?,?,'','',?) ON CONFLICT(endpoint) DO UPDATE SET user=excluded.user, session=excluded.session", 'apns:' + t, c.me, c.session.id, now()); return { ok: true };
+  }
   const s = c.body.sub || {}, endpoint = checkEndpoint(s.endpoint), k = s.keys || {};
   if (Buffer.from(String(k.p256dh || ''), 'base64url').length !== 65 || Buffer.from(String(k.auth || ''), 'base64url').length !== 16) bad('جهازك ما يدعم التنبيهات');
   run('INSERT INTO push_subs(endpoint,user,session,p256dh,auth,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET user=excluded.user, session=excluded.session, p256dh=excluded.p256dh, auth=excluded.auth', endpoint, c.me, c.session.id, k.p256dh, k.auth, now());
@@ -163,6 +168,7 @@ POST('/api/push', (c) => {
 DEL('/api/push', (c) => { run('DELETE FROM push_subs WHERE user=? AND (endpoint=? OR session=?)', c.me, String(c.body.endpoint || ''), c.session.id); return { ok: true }; });
 POST('/api/push/test', { limit: [6, 600] }, async (c) => {
   const n = await push(c.me, { title: 'BLINKCHAT', body: 'التنبيهات شغالة على جهازك', link: '/', tag: 'test' });
+  if (!n && lastApns && one("SELECT 1 FROM push_subs WHERE user=? AND endpoint LIKE 'apns:%'", c.me)) fail(400, 'push', lastApns === 'NoKey' ? 'إشعارات الآيفون تحتاج مفتاح أبل من لوحة الإدارة ← إعدادات التطبيق.' : `أبل رفضت التنبيه: ${lastApns}`);
   if (!n) fail(400, 'push', 'ما وصل التنبيه. فعّل التنبيهات من جديد.');
   return { ok: true };
 });

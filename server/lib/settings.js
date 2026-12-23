@@ -14,10 +14,11 @@ export const DEFAULTS = {
   map: { tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', credit: '© OpenStreetMap', lat: 24.4709, lng: 39.6111, zoom: 12 },
   support: { email: '', whatsapp: '' },
   mail: { key: '', from: '', name: 'BLINKCHAT' },
+  apple: { key: '', keyId: '', teamId: '' },
   keep: { snapHours: 24, snapDays: 30, backups: 7 },
 };
 // never sent to the app, and shown masked in the admin panel
-export const SECRET = new Set(['mail']);
+export const SECRET = new Set(['mail', 'apple']);
 
 let cur;
 export function load() {

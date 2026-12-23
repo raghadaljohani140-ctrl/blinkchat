@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PiCreditCard, PiCheckBold, PiCoins, PiHardDrives, PiPower, PiWrench, PiFlask, PiArrowClockwise, PiCloudArrowUp, PiDownloadSimple, PiListMagnifyingGlass, PiTag, PiAt, PiMegaphone, PiBank, PiMapTrifold, PiHeadset, PiEnvelope, PiShieldCheck, PiClockCounterClockwise, PiUsersThree, PiPlayCircle, PiCheckCircleFill, PiXCircleFill } from 'react-icons/pi';
+import { PiBell, PiCreditCard, PiCheckBold, PiCoins, PiHardDrives, PiPower, PiWrench, PiFlask, PiArrowClockwise, PiCloudArrowUp, PiDownloadSimple, PiListMagnifyingGlass, PiTag, PiAt, PiMegaphone, PiBank, PiMapTrifold, PiHeadset, PiEnvelope, PiShieldCheck, PiClockCounterClockwise, PiUsersThree, PiPlayCircle, PiCheckCircleFill, PiXCircleFill } from 'react-icons/pi';
 import { Area, Field, In, Seg, Switch, Wait, useLoad } from '../shared/ui.jsx';
 import { CAT1, PLANS, ago, bytes, cx, date, dateTime, full, n, sar } from '../shared/util.js';
 import { Spark } from '../shared/charts.jsx';
@@ -42,6 +42,7 @@ const F = {
   signup: ['التسجيل', <PiUsersThree key="6" />, 'settings', null, { minAge: ['أقل عمر للتسجيل', 'num'] }],
   support: ['بيانات الدعم', <PiHeadset key="7" />, 'settings', 'تظهر للمستخدمين في «الدعم والمساعدة» وفي «نسيت كلمة المرور».', { whatsapp: ['واتساب الدعم', 'ltr'], email: ['إيميل الدعم', 'ltr'] }],
   mail: ['إرسال الإيميل (Brevo)', <PiEnvelope key="8" />, 'settings', 'لرموز استعادة كلمة المرور وتأكيد الإيميل. سجّل في brevo.com مجانًا، وأنشئ API key، وثبّت إيميل المرسل عندهم.', { key: ['API Key', 'ltr'], from: ['إيميل المرسل', 'ltr'], name: ['اسم المرسل'] }],
+  apple: ['إشعارات الآيفون (أبل)', <PiBell key="11" />, 'settings', 'لتطبيق TestFlight وApp Store. افتح ملف ‎.p8 المحفوظ عندك والصق كل محتواه. نفس مفتاح الإشعارات يخدم كل تطبيقاتك.', { key: ['محتوى ملف ‎.p8', 'ltr'], keyId: ['Key ID', 'ltr'], teamId: ['Team ID', 'ltr'] }],
   map: ['الخريطة', <PiMapTrifold key="9" />, 'settings', 'النقطة اللي تفتح عليها الخريطة قبل تحديد الموقع.', { lat: ['خط العرض', 'num'], lng: ['خط الطول', 'num'], zoom: ['التقريب', 'num'], tiles: ['رابط مربعات الخريطة', 'ltr'], credit: ['حقوق الخريطة', 'ltr'] }],
   keep: ['مدة الحفظ', <PiTag key="10" />, 'system', null, { snapHours: ['حذف ملف اللقطة بعد فتحها (ساعة)', 'num'], snapDays: ['حذف اللقطة غير المفتوحة (يوم)', 'num'], backups: ['عدد النسخ الاحتياطية', 'num'] }],
 };

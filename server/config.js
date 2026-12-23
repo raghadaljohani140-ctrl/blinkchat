@@ -24,6 +24,8 @@ export const cfg = {
   logLevel: env.LOG_LEVEL || 'info',
   overpass: env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter',
   brevo: env.BREVO_URL || 'https://api.brevo.com/v3/smtp/email',
+  apns: env.APNS_URL || 'https://api.push.apple.com',
+  apnsTopic: env.APNS_TOPIC || 'org.duckdns.blinkchat',
   // tests push to a local receiver instead of Apple, Google and Mozilla
   pushAnyHost: env.PUSH_ANY_HOST === '1',
 };

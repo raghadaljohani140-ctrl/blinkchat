@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cfg } from '../config.js';
 import { all, run } from '../db.js';
+import { sendApns } from './apns.js';
 import { bad, log, now } from './util.js';
 
 const file = path.join(cfg.dataDir, 'vapid.json');
@@ -44,6 +45,7 @@ export function vapid(endpoint) {
   return `vapid t=${body}.${sig}, k=${publicKey}`;
 }
 async function deliver(sub, msg) {
+  if (sub.endpoint.startsWith('apns:')) return sendApns(sub.endpoint.slice(5), msg);
   try {
     const r = await fetch(sub.endpoint, { method: 'POST', signal: AbortSignal.timeout(15e3), redirect: 'error',
       headers: { TTL: String(msg.ttl ?? 86400), Urgency: msg.urgent ? 'high' : 'normal', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: vapid(sub.endpoint) },

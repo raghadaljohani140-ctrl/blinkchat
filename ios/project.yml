@@ -1,0 +1,44 @@
+# XcodeGen turns this into BLINKCHAT.xcodeproj on the Mac at GitHub (see build.sh)
+name: BLINKCHAT
+options:
+  deploymentTarget: { iOS: "16.0" }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    ENABLE_PREVIEWS: NO
+targets:
+  BLINKCHAT:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.duckdns.blinkchat
+        PRODUCT_NAME: BLINKCHAT
+        TARGETED_DEVICE_FAMILY: "1"
+    scheme: {}
+    entitlements:
+      path: Made/BLINKCHAT.entitlements
+      properties: { aps-environment: production }
+    info:
+      path: Made/Info.plist
+      properties:
+        CFBundleDisplayName: BLINKCHAT
+        CFBundleDevelopmentRegion: ar
+        CFBundleLocalizations: [ar]
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: { UIColorName: Launch }
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSCameraUsageDescription: "لتصوير اللقطات والبلينكسات ومكالمات الفيديو."
+        NSMicrophoneUsageDescription: "لصوت الفيديو والرسائل الصوتية والمكالمات."
+        NSPhotoLibraryAddUsageDescription: "لحفظ صورك وفيديوهاتك في ألبوم الصور."
+        NSLocationWhenInUseUsageDescription: "لإظهار الأماكن القريبة منك، ومشاركة موقعك مع أصدقائك إذا اخترت."
