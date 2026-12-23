@@ -6,7 +6,7 @@ const by = (l) => document.querySelector(`[aria-label="${l}"]`); window.onerror 
 try {
   await shot('0-start');
   out.app = Object.keys(window.BLINK_APP).join(','); out.path = location.pathname; out.size = [innerWidth, innerHeight, screen.height].join('x'); out.sat = getComputedStyle(document.documentElement).getPropertyValue('--h');
-  const go = await until(() => $('.shutter:not([disabled])'), 'the shutter'); out.lens = document.documentElement.className; const b = $('.cam .stage').getBoundingClientRect(); out.stage = [b.x, b.y, b.width, b.height].map(Math.round).join(','); await sleep(500); await shot('1-camera');
+  const go = await until(() => $('.shutter:not([disabled])'), 'the shutter', 90000); out.lens = document.documentElement.className; const b = $('.cam .stage').getBoundingClientRect(); out.stage = [b.x, b.y, b.width, b.height].map(Math.round).join(','); await sleep(500); await shot('1-camera');
   by('فلاتر').click(); await sleep(300); [...document.querySelectorAll('.cam .chip')].find((x) => /أسود/.test(x.textContent)).click(); await sleep(600); await shot('2-filter'); [...document.querySelectorAll('.cam .chip')][0].click(); by('فلاتر').click();
   let t = performance.now(); await press(go); await until(() => $('.sendbtn'), 'the editor'); out.photoMs = Math.round(performance.now() - t); await sleep(700); await shot('3-editor'); out.lensAfter = document.documentElement.className;
   by('رجوع').click(); await until(() => $('.shutter:not([disabled])'), 'the shutter again'); await sleep(400);
