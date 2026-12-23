@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PiCheckCircleFill, PiWarningCircleFill, PiEyeBold, PiEyeSlashBold, PiShieldCheckBold, PiLifebuoyBold, PiClockBold } from 'react-icons/pi';
 import { api } from '../shared/api.js';
-import { Back, Btn, Field, IconBtn, In, Logo, Seg, clearToasts, oops, tryIt, sheet } from '../shared/ui.jsx';
+import { Back, Btn, Field, IconBtn, In, Logo, Seg, clearToasts, oops, tryIt, sheet, Face } from '../shared/ui.jsx';
 import { cx, digits, ymd } from '../shared/util.js';
 import { setMe, start, useConfig } from './state.js';
 import { Legal } from './legal.jsx';
@@ -21,7 +21,7 @@ export function Auth() {
   useEffect(() => { if (at === 'setup' && config?.ready) go('hello'); }, [config]);
   const props = { back: () => go('hello'), go };
   if (at === 'join') return <Join {...props} />; if (at === 'login') return <Login {...props} />; if (at === 'forgot' || at === 'code') return <Forgot direct={at === 'code'} back={() => go('login')} />; if (at === 'setup') return <Setup />;
-  return <div className="hello"><div className="hello-t"><img src="/brand/icon.svg" alt="" width="108" height="108" /><span className="logo-w"><img src="/brand/wordmark-dark.svg" alt="BLINKCHAT" /></span><p>تواصل <i>•</i> اكتشف <i>•</i> قيّم <i>•</i> قريب منك</p></div><div className="hello-b">{config && !config.ready ? <><p>التطبيق جاهز وينتظر حساب المالك.</p><Btn cls="gold wide" onClick={() => go('setup')}>إعداد حساب المالك</Btn></> : <><Btn cls="gold wide" onClick={() => go('join')}>إنشاء حساب</Btn><Btn cls="line wide" onClick={() => go('login')}>تسجيل الدخول</Btn></>}<div className="tiny"><button onClick={() => sheet(() => <Legal page="terms" />, { tall: true })}>شروط الاستخدام</button><button onClick={() => sheet(() => <Legal page="privacy" />, { tall: true })}>سياسة الخصوصية</button></div></div></div>;
+  return <div className="hello"><div className="hello-t"><Face cls="alive" /><span className="logo-w"><img src="/brand/wordmark.svg" alt="BLINKCHAT" /></span><p>تواصل <i>•</i> اكتشف <i>•</i> قيّم <i>•</i> قريب منك</p></div><div className="hello-b">{config && !config.ready ? <><p>التطبيق جاهز وينتظر حساب المالك.</p><Btn cls="deep wide" onClick={() => go('setup')}>إعداد حساب المالك</Btn></> : <><Btn cls="deep wide" onClick={() => go('join')}>إنشاء حساب</Btn><Btn cls="white wide" onClick={() => go('login')}>تسجيل الدخول</Btn></>}<div className="tiny"><button onClick={() => sheet(() => <Legal page="terms" />, { tall: true })}>شروط الاستخدام</button><button onClick={() => sheet(() => <Legal page="privacy" />, { tall: true })}>سياسة الخصوصية</button></div></div></div>;
 }
 function Join({ back }) {
   const config = useConfig(), [step, set] = useState(0), [f, put] = useState({ name: '', birth: '', gender: '', username: '', contact: '', pass: '', terms: false }), [nm, setNm] = useState(null), up = (k) => (v) => put((x) => ({ ...x, [k]: v })), min = config?.minAge || 13;

@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { PiWifiSlashBold, PiWrenchBold, PiDeviceMobileBold, PiBellBold, PiXBold, PiExportBold, PiPlusSquareBold, PiArrowClockwiseBold } from 'react-icons/pi';
-import { Btn, Empty, IconBtn, Layers, Logo, oops, sheet, toast } from '../shared/ui.jsx';
+import { Btn, Empty, Face, IconBtn, Layers, Logo, oops, sheet, toast } from '../shared/ui.jsx';
 import { cx, isIOS, keep, native, standalone } from '../shared/util.js';
 import { app, boot, paint, unreadChats } from './state.js';
 import { Pager, Stack, go, home, nav, openLink, tab } from './nav.jsx';
@@ -60,7 +60,7 @@ function Root() {
   const shut = !!err || me === null || !!(me && config?.maintenance.on && !me.admin); useEffect(() => { if (shut && appCam) { seeThrough(false); appCam('start', { on: false }); appCam('close'); } }, [shut]); useEffect(() => { native?.ready?.(); }, []);
   useEffect(() => { if (!native?.bar) return undefined; const a = [30, 420].map((t) => setTimeout(clock, t)); return () => a.forEach(clearTimeout); });
   if (paper) return <main className="home"><div className="screen"><header className="bar"><span /><div className="bar-t"><h1>{legalTitle(paper)}</h1></div><span /></header><div className="body pad"><Legal page={paper} /></div></div></main>;
-  if (err) return <div className="boot"><Logo h={34} /><Empty icon={<PiWifiSlashBold />} title={err.message}><Btn onClick={start}>إعادة المحاولة</Btn></Empty></div>; if (me === undefined) return <div className="boot"><img src="/brand/icon.svg" alt="BLINKCHAT" className="pulse" /></div>;
+  if (err) return <div className="boot"><Logo h={34} /><Empty icon={<PiWifiSlashBold />} title={err.message}><Btn onClick={start}>إعادة المحاولة</Btn></Empty></div>; if (me === undefined) return <div className="boot splash" role="img" aria-label="BLINKCHAT"><Face cls="alive" /></div>;
   if (config?.maintenance.on && !me?.admin) return <div className="boot"><Logo h={34} /><Empty icon={<PiWrenchBold />} title="التطبيق تحت الصيانة" text={config.maintenance.message}><Btn cls="soft" onClick={start}>تحديث</Btn></Empty></div>; if (!me) return <><Auth /><Layers /></>;
   return <><main className={cx('home', stack.length > 0 && 'covered')}><Pager pages={PAGES} /><TabBar /></main><Stack screens={SCREENS} /><Sending />{!net && <div className="offline"><PiWifiSlashBold />ما فيه إنترنت</div>}{newBuild && <button className="offline new" onClick={() => location.reload()}><PiArrowClockwiseBold />تحديث جديد، اضغط للتحديث</button>}<Tips /><CallView /><Layers /></>;
 }

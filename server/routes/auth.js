@@ -176,7 +176,7 @@ PATCH('/api/me', (c) => {
   return { user: meView(user(c.me)) };
 });
 export const INTERESTS = ['coffee', 'food', 'travel', 'cars', 'sports', 'fitness', 'tech', 'games', 'fashion', 'beauty', 'photo', 'camping', 'books', 'music', 'business', 'family'];
-const LOOK = { skin: 6, head: 7, hair: 7, tint: 6, beard: 5, glasses: 4, wear: 6, color: 8, back: 8, mouth: 4 };
+const LOOK = { skin: 6, head: 7, hair: 7, tint: 6, beard: 5, glasses: 4, wear: 6, color: 11, back: 11, mouth: 4 };
 export function lookRule(v) { const o = {}; for (const [k, n] of Object.entries(LOOK)) o[k] = Math.min(n - 1, Math.max(0, Math.trunc(Number(v?.[k]) || 0))); return o; }
 
 PATCH('/api/me/prefs', (c) => {

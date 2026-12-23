@@ -11,7 +11,7 @@ import { PeoplePick } from './share.jsx';
 
 export const CATI = { cafe: PiCoffeeFill, restaurant: PiForkKnifeFill, fastfood: PiHamburgerFill, sweets: PiCakeFill, shop: PiStorefrontFill, mall: PiShoppingBagFill, hotel: PiBedFill, fuel: PiGasPumpFill, gym: PiBarbellFill, health: PiFirstAidKitFill, beauty: PiSparkleFill, park: PiTreeFill, landmark: PiBankFill, mosque: PiMosqueFill, service: PiWrenchFill, other: PiMapPinFill };
 export const CatIcon = ({ c }) => { const I = CATI[c] || PiMapPinFill; return <I />; };
-export const Drop = ({ c, hot, on, onClick, label }) => <button className={cx('drop', hot && 'hot', on && 'on')} aria-label={label} onClick={onClick}><svg viewBox="0 0 44 54" aria-hidden="true"><path d="M22 52C22 52 41 33 41 21A19 19 0 1 0 3 21C3 33 22 52 22 52Z" /></svg><CatIcon c={c} /></button>;
+export const Drop = ({ c, hot, on, onClick, label }) => <button className={cx('drop', hot && 'hot', on && 'on')} aria-label={label} onClick={onClick}><CatIcon c={c} /></button>;
 export const MAPI = { car: ['سيارة', PiCarFill], cat: ['قطة', PiCatFill], falcon: ['صقر', PiBirdFill], camel: ['ناقة', null, '🐪'], coffee: ['قهوة', PiCoffeeFill], home: ['بيت', PiHouseFill], plane: ['طيارة', PiAirplaneFill], star: ['نجمة', PiStarFill], rocket: ['صاروخ', PiRocketFill], palm: ['نخلة', null, '🌴'] };
 export const MapMark = ({ k }) => { const m = MAPI[k]; if (!m) return null; const I = m[1]; return <i className="mapmark">{I ? <I /> : m[2]}</i>; };
 export const LOC = { ghost: 'محد يشوف موقعي (وضع الشبح)', friends: 'كل أصدقائي', best: 'أعز الأصدقاء فقط', custom: 'أشخاص أختارهم' };

@@ -12,8 +12,8 @@ export const TYPE = {
   bar: { l: 'كلاسيك', f: 'Plex', w: 400, px: 54, lh: 1.5 }, big: { l: 'عريض', f: 'Plex', w: 700, px: 90, lh: 1.34 }, head: { l: 'عنوان', f: 'TypeHead', w: 400, px: 112, lh: 1.22 }, ruqaa: { l: 'رقعة', f: 'TypeRuqaa', w: 700, px: 106, lh: 1.5 },
   hand: { l: 'خط يد', f: 'TypeHand', w: 600, px: 86, lh: 1.5 }, neon: { l: 'نيون', f: 'TypeNeon', w: 500, px: 78, lh: 1.62 }, kufi: { l: 'كوفي', f: 'TypeKufi', w: 700, px: 104, lh: 1.5 }, fun: { l: 'مرح', f: 'TypeFun', w: 700, px: 86, lh: 1.42 }, naskh: { l: 'نسخ', f: 'TypeNaskh', w: 700, px: 92, lh: 1.6 }, deco: { l: 'مزخرف', f: 'TypeDeco', w: 400, px: 108, lh: 1.34 },
 };
-export const COLORS = ['#ffffff', '#120a0c', '#7a0114', '#e2a93f', '#e0364c', '#ff8a3c', '#2f9e62', '#2f7de0', '#8a4fd0', '#ff9ec2'];
-const ink = (c) => (['#ffffff', '#e2a93f', '#ff9ec2'].includes(c) ? '#1a0d10' : '#ffffff'), paper = (i) => (i.t === 'info' ? ['rgba(20,8,10,.62)', '#ffdf9e'] : [i.c, ink(i.c)]); // the box behind words, and what can be read on it
+export const COLORS = ['#ffffff', '#120a0c', '#2a0f3a', '#ff6a13', '#e0364c', '#ffc233', '#2f9e62', '#2f7de0', '#8a4fd0', '#ff9ec2'];
+const ink = (c) => (['#ffffff', '#ffc233', '#ff6a13', '#ff9ec2'].includes(c) ? '#2a0f3a' : '#ffffff'), paper = (i) => (i.t === 'info' ? ['rgba(42,15,58,.68)', '#ffffff'] : [i.c, ink(i.c)]); // the box behind words, and what can be read on it
 const face = (t) => `"${t.f}", Plex, system-ui, sans-serif`, font = (t, px) => `${t.w} ${px}px ${face(t)}`, of = (i) => TYPE[i.f] || TYPE.big;
 export const ready = (list) => Promise.all([...new Set(list.map(of))].map((t) => document.fonts?.load(font(t, 40), 'سلام ab'))).catch(() => {}); // a picture is only painted with letters that have arrived
 let mc; const wide_ = (s, f) => { mc ||= canvas(1, 1).getContext('2d'); mc.font = f; mc.fontKerning = 'normal'; return mc.measureText(s).width; }; // kerning as on the page: some letters lean over the space between words

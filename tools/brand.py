@@ -1,114 +1,70 @@
-"""Builds the BLINKCHAT brand files (fonts as WOFF, wordmark, icons) into web/static. Run once; the results are committed."""
-import math, os, sys
-from fontTools.ttLib import TTFont
-from fontTools.varLib import instancer
+"""Builds the files of the «ghamza» look into web/static: the font of the app and the logo in all its forms. Run once; the results are committed.
+   python3 tools/brand.py BalooBhaijaan2[wght].ttf   (from https://github.com/google/fonts, ofl/baloobhaijaan2, SIL Open Font License 1.1)
+   After it: node tools/art/icons.mjs   (the PNG icons)"""
+import os
+import sys
+from fontTools import subset
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
-from fontTools.pens.boundsPen import BoundsPen
+from fontTools.ttLib import TTFont
+from fontTools.varLib import instancer
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'web', 'static')
-os.makedirs(os.path.join(OUT, 'fonts'), exist_ok=True)
-os.makedirs(os.path.join(OUT, 'brand'), exist_ok=True)
-PLEX = sys.argv[1]
-DM = sys.argv[2]
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'web', 'static')
+FONT = sys.argv[1]
+ORANGE, PLUM, LILAC = '#FF6A13', '#2A0F3A', '#D9C2F7'
 
-for w in ('Regular', 'Bold'):
-    f = TTFont(f'{PLEX}/IBMPlexSansArabic-{w}.ttf')
-    f.flavor = 'woff'
-    f.save(f'{OUT}/fonts/plex-arabic-{w.lower()}.woff')
+# ---- the font: every weight in one file, with the letters that people write (needs the brotli module for WOFF2)
+f = TTFont(FONT)
+o = subset.Options()
+o.layout_features, o.flavor, o.name_IDs, o.notdef_outline, o.glyph_names, o.hinting = ['*'], 'woff2', ['*'], True, False, False
+s = subset.Subsetter(o)
+s.populate(unicodes=[c for a, b in ((0x20, 0x7e), (0xa0, 0x17f), (0x2c6, 0x2dd), (0x300, 0x304), (0x600, 0x6ff), (0x750, 0x77f), (0x200b, 0x200f), (0x2010, 0x2027), (0x202a, 0x202e),
+                                    (0x2030, 0x203a), (0x2044, 0x2044), (0x2066, 0x2069), (0x20ac, 0x20ac), (0x2122, 0x2122), (0x2190, 0x2193), (0x2212, 0x2215), (0x25cc, 0x25cc),
+                                    (0xfb50, 0xfdff), (0xfe70, 0xfeff)) for c in range(a, b + 1)])
+s.subset(f)
+f.flavor = 'woff2'
+f.save(f'{OUT}/fonts/baloo-bhaijaan.woff2')
 
-def glyph_run(text, wght, x0, size, track):
-    f = TTFont(DM)
-    axes = {a.axisTag: a for a in f['fvar'].axes}
-    loc = {'wght': wght}
-    if 'opsz' in axes: loc['opsz'] = axes['opsz'].maxValue
-    f = instancer.instantiateVariableFont(f, loc)
-    gs, cmap, upm = f.getGlyphSet(), f.getBestCmap(), f['head'].unitsPerEm
-    s = size / upm
-    d, x = [], x0
+# ---- the logo: a chat bubble with one eye open and one that winks
+BUBBLE = 'M50 8C77 8 94 26 94 48S76 87 50 87c-7 0-13-1-18-3L12 92l5-19C10 66 6 58 6 48 6 26 23 8 50 8Z'
+WINK = 'M56 50q10-14 20 0'
+
+
+def face(body, eyes):
+    return f'<path fill="{body}" d="{BUBBLE}"/><circle cx="34" cy="47" r="9.5" fill="{eyes}"/><path d="{WINK}" fill="none" stroke="{eyes}" stroke-width="8" stroke-linecap="round"/>'
+
+
+def save(name, box, body):
+    with open(f'{OUT}/brand/{name}.svg', 'w') as h:
+        h.write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}">{body}</svg>')
+
+
+save('icon', '0 0 512 512', f'<rect width="512" height="512" rx="120" fill="{ORANGE}"/><g transform="translate(88 88) scale(3.36)">{face(PLUM, ORANGE)}</g>')
+save('icon-square', '0 0 512 512', f'<rect width="512" height="512" fill="{ORANGE}"/><g transform="translate(88 88) scale(3.36)">{face(PLUM, ORANGE)}</g>')
+save('b-mark', '4 6 92 88', face(ORANGE, PLUM))        # beside the names of PLUS members, and wherever the logo stands alone
+save('b-mark-plum', '4 6 92 88', face(PLUM, ORANGE))   # the same on orange
+
+# ---- the name, drawn as outlines so it looks the same everywhere
+w = instancer.instantiateVariableFont(TTFont(FONT), {'wght': 800})
+gs, cmap, upm = w.getGlyphSet(), w.getBestCmap(), w['head'].unitsPerEm
+
+
+def word(text, size, track=0):
+    k, x, d, box = size / upm, 0, [], [1e9, 1e9, -1e9, -1e9]
     for ch in text:
         g = gs[cmap[ord(ch)]]
-        pen = SVGPathPen(gs, ntos=lambda v: ('%.1f' % v).rstrip('0').rstrip('.'))
-        g.draw(TransformPen(pen, (s, 0, 0, -s, x, 0)))
-        d.append(pen.getCommands())
-        x += g.width * s + track
-    return ''.join(d), x
+        p, b = SVGPathPen(gs, ntos=lambda v: ('%.1f' % v).rstrip('0').rstrip('.')), BoundsPen(gs)
+        g.draw(TransformPen(p, (k, 0, 0, -k, x, 0)))
+        g.draw(TransformPen(b, (k, 0, 0, -k, x, 0)))
+        d.append(p.getCommands())
+        if b.bounds:
+            box = [min(box[0], b.bounds[0]), min(box[1], b.bounds[1]), max(box[2], b.bounds[2]), max(box[3], b.bounds[3])]
+        x += g.width * k + track
+    return ''.join(d), box
 
-b, x = glyph_run('BLINK', 800, 0, 100, 1.0)
-c, x2 = glyph_run('CHAT', 500, x + 1, 100, 1.0)
-W = x2
-def swoosh(w):
-    # a calligraphic line that thickens in the middle, like the one under the name in the designs
-    y = 13
-    return (f'M{w*0.02:.1f} {y+9:.1f}C{w*0.16:.1f} {y-9:.1f} {w*0.30:.1f} {y-6:.1f} {w*0.45:.1f} {y+5:.1f}'
-            f'C{w*0.62:.1f} {y+18:.1f} {w*0.76:.1f} {y+4:.1f} {w*0.98:.1f} {y+3:.1f}'
-            f'C{w*0.80:.1f} {y+1:.1f} {w*0.64:.1f} {y+10:.1f} {w*0.45:.1f} {y-1:.1f}'
-            f'C{w*0.30:.1f} {y-10:.1f} {w*0.14:.1f} {y-9:.1f} {w*0.02:.1f} {y+9:.1f}Z')
-def wordmark(cb1, cb2, cc1, cc2, name, sw=True):
-    h = 106 if sw else 74
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -74 {W:.0f} {h}" role="img" aria-label="BLINKCHAT">'
-           f'<defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{cb1}"/><stop offset="1" stop-color="{cb2}"/></linearGradient>'
-           f'<linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{cc1}"/><stop offset="1" stop-color="{cc2}"/></linearGradient>'
-           f'<linearGradient id="s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{cc2}" stop-opacity=".25"/><stop offset=".25" stop-color="{cc2}"/><stop offset=".7" stop-color="{cc1}"/><stop offset="1" stop-color="{cc1}" stop-opacity=".25"/></linearGradient></defs>'
-           f'<path fill="url(#b)" d="{b}"/><path fill="url(#c)" d="{c}"/>' + (f'<path fill="url(#s)" d="{swoosh(W)}"/>' if sw else '') + '</svg>')
-    open(f'{OUT}/brand/{name}.svg', 'w').write(svg)
-wordmark('#940a22', '#5c0010', '#f2b54a', '#d8922a', 'wordmark')
-wordmark('#ffffff', '#f3e6d8', '#f7cf86', '#dc9c3b', 'wordmark-dark')
 
-# ---- the calligraphic B: a broad nib (a slanted line) swept along three pen strokes
-def bez(p, n=26):
-    out = []
-    for i in range(0, len(p) - 1, 3):
-        a, b_, c_, d_ = p[i:i+4]
-        for k in range(n + 1):
-            t = k / n
-            if i and k == 0: continue
-            m = 1 - t
-            out.append(tuple(m**3*a[j] + 3*m*m*t*b_[j] + 3*m*t*t*c_[j] + t**3*d_[j] for j in (0, 1)))
-    return out
-def nib(points, w, ang, taper=(1, 1)):
-    n = len(points); d = ''
-    dx, dy = math.cos(math.radians(ang)), -math.sin(math.radians(ang))
-    left, right = [], []
-    for i, (x, y) in enumerate(points):
-        t = i / (n - 1)
-        k = 1.0
-        if t < .18: k = taper[0] + (1 - taper[0]) * (t / .18)
-        if t > .82: k = min(k, taper[1] + (1 - taper[1]) * ((1 - t) / .18))
-        left.append((x + dx * w * k, y + dy * w * k)); right.append((x - dx * w * k, y - dy * w * k))
-    quads = []
-    for i in range(n - 1):
-        q = [left[i], left[i+1], right[i+1], right[i]]
-        area = sum(q[j][0]*q[(j+1) % 4][1] - q[(j+1) % 4][0]*q[j][1] for j in range(4))
-        if area < 0: q.reverse()
-        quads.append('M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in q) + 'Z')
-    return ''.join(quads)
-stem = bez([(236, 150), (222, 214), (200, 306), (176, 362), (168, 382), (156, 394), (138, 392)])
-top = bez([(142, 186), (170, 142), (236, 128), (292, 130), (356, 132), (384, 168), (366, 206), (350, 240), (300, 254), (252, 256)])
-low = bez([(252, 252), (322, 248), (378, 270), (372, 320), (366, 368), (300, 392), (232, 388), (206, 386), (190, 380), (178, 368)])
-B = nib(stem, 25, 24, (.8, .35)) + nib(top, 17, 48, (.25, .55)) + nib(low, 18, 48, (.5, .3))
-
-GOLD = ('<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="150" y1="110" x2="350" y2="410"><stop offset="0" stop-color="#ffe9b0"/><stop offset=".3" stop-color="#e9b252"/>'
-        '<stop offset=".55" stop-color="#b97b22"/><stop offset=".78" stop-color="#f4cf7e"/><stop offset="1" stop-color="#c78a2e"/></linearGradient>'
-        '<linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d58d"/><stop offset=".5" stop-color="#a96b18"/><stop offset="1" stop-color="#f3cd80"/></linearGradient>'
-        '<radialGradient id="k" cx=".35" cy=".25" r=".9"><stop offset="0" stop-color="#33302d"/><stop offset=".55" stop-color="#121110"/><stop offset="1" stop-color="#050505"/></radialGradient>')
-def icon(name, pad=0, radius=112, border=True):
-    inner = (f'<rect x="{12}" y="{12}" width="488" height="488" rx="{radius-8}" fill="none" stroke="url(#r)" stroke-width="15"/>' if border else '')
-    body = f'<rect width="512" height="512" rx="{radius}" fill="url(#k)"/>{inner}'
-    glyph = f'<path d="{B}" fill="url(#g)" stroke="url(#g)" stroke-width="5" stroke-linejoin="round"/>'
-    k = 1 - pad
-    g = f'<g transform="translate({256-256*k:.1f} {256-258*k:.1f}) scale({k})">{glyph}</g>'
-    open(f'{OUT}/brand/{name}.svg', 'w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs>{GOLD}</defs>{body}{g}</svg>')
-icon('icon')
-icon('icon-square', pad=.12, radius=0, border=False)   # iOS and Android cut their own corners
-open(f'{OUT}/brand/b-mark.svg', 'w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="112 104 296 312"><defs>{GOLD}</defs><path d="{B}" fill="url(#g)" stroke="url(#g)" stroke-width="5" stroke-linejoin="round"/></svg>')
-
-# ---- the lightning B used on the PLUS poster (drawn in the poster's own coordinates)
-bolt = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="430 340 290 290"><defs>'
-        '<linearGradient id="w" gradientUnits="userSpaceOnUse" x1="500" y1="360" x2="680" y2="590"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#ffe3e0"/><stop offset="1" stop-color="#f6c49a"/></linearGradient>'
-        '<linearGradient id="y" gradientUnits="userSpaceOnUse" x1="560" y1="440" x2="470" y2="610"><stop offset="0" stop-color="#ffe08a"/><stop offset=".5" stop-color="#f3b63f"/><stop offset="1" stop-color="#d98d1e"/></linearGradient></defs>'
-        '<path fill="url(#w)" d="M496 370H648C676 370 693 387 690 414C688 438 672 456 646 467C676 470 692 486 689 514C686 543 668 562 638 569L452 612L506 566L630 543C649 539 660 530 662 513C664 496 654 487 634 487H588L604 462L628 458C650 453 661 440 663 420C665 403 656 395 640 395H522Z"/>'
-        '<path fill="url(#y)" d="M536 446L608 440L566 480H592L452 612Z"/></svg>')
-open(f'{OUT}/brand/plus-mark.svg', 'w').write(bolt)
-print('wordmark width', round(W))
+d, (x0, y0, x1, y1) = word('blinkchat', 100, -0.9)
+for name, ink in (('wordmark', PLUM), ('wordmark-dark', '#fff')):
+    save(name, f'{x0:.1f} {y0:.1f} {x1 - x0:.1f} {y1 - y0:.1f}', f'<path fill="{ink}" d="{d}"/>')
+print('font', os.path.getsize(f'{OUT}/fonts/baloo-bhaijaan.woff2') // 1024, 'KB; the name is', round((x1 - x0) / (y1 - y0), 2), 'times as wide as high')

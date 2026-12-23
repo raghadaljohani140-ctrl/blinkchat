@@ -195,24 +195,31 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     private func showError() {
         guard errorView == nil else { return }
-        let title = UILabel(), note = UILabel(), retry = UIButton(type: .system)
+        let title = UILabel(), note = UILabel(), retry = UIButton(type: .system), face = Face()
         title.text = "ما قدرنا نتصل"
-        title.font = .systemFont(ofSize: 22, weight: .bold)
+        title.font = .systemFont(ofSize: 26, weight: .heavy)
         note.text = "تأكد من الإنترنت وجرّب مرة ثانية."
+        note.font = .systemFont(ofSize: 17, weight: .medium)
         note.numberOfLines = 0
-        retry.setTitle("إعادة المحاولة", for: .normal)
-        retry.titleLabel?.font = .systemFont(ofSize: 18, weight: .semibold)
+        var look = UIButton.Configuration.filled()
+        look.attributedTitle = AttributedString("إعادة المحاولة", attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 19, weight: .bold)]))
+        look.baseBackgroundColor = Face.plum
+        look.baseForegroundColor = .white
+        look.cornerStyle = .capsule
+        retry.configuration = look
         retry.addTarget(self, action: #selector(retryTapped), for: .touchUpInside)
-        [title, note].forEach { $0.textAlignment = .center }
-        let stack = UIStackView(arrangedSubviews: [title, note, retry])
+        [title, note].forEach { $0.textAlignment = .center; $0.textColor = Face.plum }
+        let stack = UIStackView(arrangedSubviews: [face, title, note, retry])
         stack.axis = .vertical
         stack.spacing = 14
+        stack.setCustomSpacing(26, after: note)
         stack.translatesAutoresizingMaskIntoConstraints = false
         let box = UIView(frame: view.bounds)
         box.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        box.backgroundColor = .systemBackground
+        box.backgroundColor = Face.orange
         box.addSubview(stack)
-        NSLayoutConstraint.activate([stack.centerYAnchor.constraint(equalTo: box.centerYAnchor),
+        NSLayoutConstraint.activate([face.heightAnchor.constraint(equalToConstant: 120), retry.heightAnchor.constraint(equalToConstant: 58),
+                                     stack.centerYAnchor.constraint(equalTo: box.centerYAnchor),
                                      stack.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 32),
                                      stack.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -32)])
         view.addSubview(box)
@@ -246,6 +253,38 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 }
 #endif
+
+/// The logo, drawn here: without a connection the page that holds it cannot be shown.
+final class Face: UIView {
+    static let plum = UIColor(red: 0.165, green: 0.059, blue: 0.227, alpha: 1), orange = UIColor(red: 1, green: 0.416, blue: 0.075, alpha: 1)
+    override init(frame: CGRect) { super.init(frame: frame); isOpaque = false; contentMode = .redraw }
+    required init?(coder: NSCoder) { fatalError("made in code only") }
+    override func draw(_ rect: CGRect) {
+        let k = min(bounds.width, bounds.height) / 100, p = { (x: CGFloat, y: CGFloat) in CGPoint(x: x, y: y) }
+        guard let c = UIGraphicsGetCurrentContext() else { return }
+        c.translateBy(x: (bounds.width - 100 * k) / 2, y: 0)
+        c.scaleBy(x: k, y: k)
+        let bubble = UIBezierPath(), wink = UIBezierPath()
+        bubble.move(to: p(50, 8))
+        bubble.addCurve(to: p(94, 48), controlPoint1: p(77, 8), controlPoint2: p(94, 26))
+        bubble.addCurve(to: p(50, 87), controlPoint1: p(94, 70), controlPoint2: p(76, 87))
+        bubble.addCurve(to: p(32, 84), controlPoint1: p(43, 87), controlPoint2: p(37, 86))
+        bubble.addLine(to: p(12, 92))
+        bubble.addLine(to: p(17, 73))
+        bubble.addCurve(to: p(6, 48), controlPoint1: p(10, 66), controlPoint2: p(6, 58))
+        bubble.addCurve(to: p(50, 8), controlPoint1: p(6, 26), controlPoint2: p(23, 8))
+        Self.plum.setFill()
+        bubble.fill()
+        Self.orange.setFill()
+        UIBezierPath(ovalIn: CGRect(x: 24.5, y: 37.5, width: 19, height: 19)).fill()
+        wink.move(to: p(56, 50))
+        wink.addQuadCurve(to: p(76, 50), controlPoint: p(66, 36))
+        wink.lineWidth = 8
+        wink.lineCapStyle = .round
+        Self.orange.setStroke()
+        wink.stroke()
+    }
+}
 
 // the page holds the app only weakly (a script handler is kept by the web view)
 final class WeakHandler: NSObject, WKScriptMessageHandler {
