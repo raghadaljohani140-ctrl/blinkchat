@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createStore } from '../shared/store.js';
+import { bus, createStore } from '../shared/store.js';
 import { closeTop, sheetsOpen } from '../shared/ui.jsx';
 import { cx, keep } from '../shared/util.js';
 import { appCam } from './lens.js';
@@ -28,6 +28,7 @@ addEventListener('popstate', (e) => {
 export function openLink(path) {
   let m; const p = path.split('?')[0].replace(/\/+$/, '') || '/';
   const t = Object.entries(PATHS).find(([, v]) => v === p); if (t) { tab(t[0]); return true; }
+  if ((m = /^\/call\/([\w-]+?)(\/answer)?$/.exec(p))) { bus.emit('ringing', { id: m[1], yes: !!m[2] }); return true; } // a call that rang while the app was closed
   if ((m = /^\/c\/(\d+)$/.exec(p))) { nav.set((x) => ({ tab: 'chats', seen: { ...x.seen, chats: true } })); go('chat', { id: +m[1] }); } else if ((m = /^\/u\/([\w.]+)$/.exec(p))) go('user', { name: m[1] }); else if ((m = /^\/p\/(\d+)$/.exec(p))) go('place', { id: +m[1] }); else if ((m = /^\/s\/(\d+)$/.exec(p))) go('story', { id: +m[1] }); else if ((m = /^\/ad\/(\d+)$/.exec(p))) go('ad', { id: +m[1] }); else if ((m = /^\/ads\/mine\/(\d+)$/.exec(p))) go('myad', { id: +m[1] }); else if ((m = /^\/settings\/?(\w*)$/.exec(p))) go('settings', { page: m[1] || undefined });
   else { const k = { '/me': 'me', '/map': 'map', '/places': 'places', '/plus': 'plus', '/merchant': 'merchant', '/notes': 'notes', '/friends': 'friends', '/ads/mine': 'myads', '/ads/topup': 'topup' }[p]; if (!k) return false; go(k); }
   return true;

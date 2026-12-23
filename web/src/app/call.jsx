@@ -4,6 +4,7 @@ import { api } from '../shared/api.js';
 import { Avatar, oops, toast } from '../shared/ui.jsx';
 import { cx, mmss } from '../shared/util.js';
 import { app, bus, me, ring } from './state.js';
+import { tab } from './nav.jsx';
 
 // One call at a time. Sound and picture travel directly between the two phones (WebRTC); the server only passes the introductions.
 let pc, local, queueIce = [], stopRing = () => {}, facing = 'user';
@@ -34,6 +35,13 @@ bus.on('call', async (e) => {
     if (e.what === 'answer') { await pc.setRemoteDescription(e.data); await flush(); } if (e.what === 'ice') { if (pc.remoteDescription) await pc.addIceCandidate(e.data).catch(() => {}); else queueIce.push(e.data); }
     if (e.what === 'state') set({ far: e.data });
   } catch (x) { console.warn(x); finish('تعذر الاتصال'); }
+});
+// opened by the notification of a call: it is shown at once, and answered if that was said there already
+bus.on('ringing', async ({ id, yes }) => {
+  try {
+    if (document.hidden) await new Promise((ok) => document.addEventListener('visibilitychange', ok, { once: true })); // iOS gives the microphone only to an app that is seen
+    if (cur()?.id !== id) { const r = await api('/api/calls/waiting'); if (r.call && !cur()) incoming(r.call); } if (cur()?.id !== id) { toast('انتهت المكالمة'); tab('chats'); return; } if (yes && cur().st === 'ring') answer();
+  } catch (e) { oops(e); }
 });
 bus.on('open', () => { if (!cur()) api('/api/calls/waiting').then((r) => r.call && incoming(r.call)).catch(() => {}); });
 const Vid = ({ s, cls, muted }) => { const r = useRef(); useEffect(() => { if (r.current && r.current.srcObject !== s) { r.current.srcObject = s; r.current.play?.().catch(() => {}); } }); return <video ref={r} className={cls} playsInline autoPlay muted={muted} />; };

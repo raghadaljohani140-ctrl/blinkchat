@@ -158,7 +158,7 @@ DEL('/api/notes', (c) => { run('DELETE FROM notes WHERE user=?', c.me); return {
 POST('/api/push', (c) => {
   if (c.body.apns !== undefined) { // the iPhone app: Apple's token instead of a browser subscription
     const t = String(c.body.apns).toLowerCase(); if (!/^[0-9a-f]{64,200}$/.test(t)) bad('جهازك ما يدعم التنبيهات');
-    run("INSERT INTO push_subs(endpoint,user,session,p256dh,auth,created_at) VALUES(?,?,?,'','',?) ON CONFLICT(endpoint) DO UPDATE SET user=excluded.user, session=excluded.session", 'apns:' + t, c.me, c.session.id, now()); return { ok: true };
+    run("INSERT INTO push_subs(endpoint,user,session,p256dh,auth,created_at) VALUES(?,?,?,'',?,?) ON CONFLICT(endpoint) DO UPDATE SET user=excluded.user, session=excluded.session, auth=excluded.auth", 'apns:' + t, c.me, c.session.id, 'v' + int(c.body.v, 0, 999, 2), now()); return { ok: true }; // with the version of the app: from 3 on it rings for calls and shows how much is waiting
   }
   const s = c.body.sub || {}, endpoint = checkEndpoint(s.endpoint), k = s.keys || {};
   if (Buffer.from(String(k.p256dh || ''), 'base64url').length !== 65 || Buffer.from(String(k.auth || ''), 'base64url').length !== 16) bad('جهازك ما يدعم التنبيهات');

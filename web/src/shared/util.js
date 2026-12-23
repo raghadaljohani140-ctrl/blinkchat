@@ -36,6 +36,7 @@ export const ageOf = (b) => { if (!b) return null; const x = new Date(b), t = ne
 export function device(ua = '') { const os = /iPhone/.test(ua) ? 'آيفون' : /iPad/.test(ua) ? 'آيباد' : /Android/.test(ua) ? 'أندرويد' : /Mac OS/.test(ua) ? 'ماك' : /Windows/.test(ua) ? 'ويندوز' : /Linux/.test(ua) ? 'لينكس' : 'جهاز'; const b = /EdgA?\//.test(ua) ? 'إيدج' : /CriOS|Chrome\//.test(ua) ? 'كروم' : /FxiOS|Firefox\//.test(ua) ? 'فايرفوكس' : /Safari\//.test(ua) ? 'سفاري' : ''; return b ? `${os} · ${b}` : os; }
 export const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 export const native = window.BLINK_APP; // inside the iPhone app
+export const buzz = (k = '') => { if (native?.tap) native.tap(k); else navigator.vibrate?.(k === 'firm' ? 12 : 8); }; // a small knock that the finger feels: firm, notch, or a light one
 export const standalone = () => !!native || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 export async function copy(s) { try { await navigator.clipboard.writeText(s); return true; } catch { const t = document.createElement('textarea'); t.value = s; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok; } }
 export const keep = { get(k, d) { try { const v = localStorage.getItem('bc.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('bc.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };

@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { PiWifiSlash, PiWrench, PiDeviceMobile, PiBell, PiX, PiExport, PiPlusSquare, PiArrowClockwise } from 'react-icons/pi';
 import { Btn, Empty, IconBtn, Layers, Logo, oops, sheet, toast } from '../shared/ui.jsx';
 import { cx, isIOS, keep, native, standalone } from '../shared/util.js';
-import { app, boot, paint } from './state.js';
+import { app, boot, paint, unreadChats } from './state.js';
 import { Pager, Stack, go, home, nav, openLink, tab } from './nav.jsx';
 import { appCam, seeThrough } from './lens.js';
 import { TabBar } from './bits.jsx';
@@ -51,7 +51,8 @@ function Tips() { // two gentle suggestions after sign-in: put the app on the ho
 }
 function Sending() { const s = app.use((x) => x.sending); if (!s) return null; return <div className={cx('sendingbar', s.bad && 'bad')}>{s.bad ? <><span>ما انرسلت: {s.bad}</span><button onClick={s.again}>إعادة المحاولة</button><button aria-label="إلغاء" onClick={() => app.set({ sending: null })}><PiX /></button></> : <><span>جاري الإرسال {Math.round(s.p * 100)}%</span><i><u style={{ width: `${s.p * 100}%` }} /></i></>}</div>; }
 function Root() {
-  const { me, config, newBuild } = app.use(), { stack } = nav.use(), [err, bad] = useState(null), [net, setNet] = useState(navigator.onLine), first = useRef(location.pathname); const start = () => { bad(null); boot().catch(bad); }; useEffect(() => { start(); const a = () => setNet(true), b = () => setNet(false); addEventListener('online', a); addEventListener('offline', b); return () => { removeEventListener('online', a); removeEventListener('offline', b); }; }, []);
+  const { me, config, newBuild, chats, unread } = app.use(), left = me ? unreadChats(chats) + (unread || 0) : 0; useEffect(() => native?.badge?.(left), [left]); // the number on the app's icon
+  const { stack } = nav.use(), [err, bad] = useState(null), [net, setNet] = useState(navigator.onLine), first = useRef(location.pathname); const start = () => { bad(null); boot().catch(bad); }; useEffect(() => { start(); const a = () => setNet(true), b = () => setNet(false); addEventListener('online', a); addEventListener('offline', b); return () => { removeEventListener('online', a); removeEventListener('offline', b); }; }, []);
   useEffect(() => { if (!me) return; const p = first.current; first.current = '/'; nav.set({ stack: [] }); history.replaceState({ d: 0 }, '', '/'); if (p === '/' || /^\/(setup|forgot|admin)/.test(p) || !openLink(p)) tab(home()); if (native) pushState(); if (appCam) { appCam('start', { on: home() === 'camera' }); const s = nav.get(); if (s.tab !== 'camera' || s.stack.length) { seeThrough(false); appCam('close'); } } }, [me?.id]);
   const shut = !!err || me === null || !!(me && config?.maintenance.on && !me.admin); useEffect(() => { if (shut && appCam) { seeThrough(false); appCam('start', { on: false }); appCam('close'); } }, [shut]); useEffect(() => { native?.ready?.(); }, []);
   useEffect(() => { if (!native?.bar) return undefined; const a = [30, 420].map((t) => setTimeout(clock, t)); return () => a.forEach(clearTimeout); });

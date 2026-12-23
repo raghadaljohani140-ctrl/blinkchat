@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PiCaretRight, PiCaretLeft, PiCaretDown, PiCheckBold, PiSealCheckFill, PiStarFill, PiX, PiCheckCircleFill, PiWarningCircleFill } from 'react-icons/pi';
 import { createStore } from './store.js';
-import { cx } from './util.js';
+import { buzz, cx } from './util.js';
 import { media } from './api.js';
 import { Character } from './character.jsx';
 import { qr, qrPath } from './qr.js';
@@ -78,7 +78,7 @@ export const Qr = ({ text, s = 220 }) => { const m = qr(text), k = m.length; ret
 // a button beside a text field that leaves the keyboard open: an iPhone takes the focus away with the mouse events it makes up after a touch
 export const keyed = (fn) => ({ onTouchEnd: (e) => { const t = e.changedTouches[0], r = e.currentTarget.getBoundingClientRect(); if (e.cancelable) e.preventDefault(); if (t.clientX > r.left - 8 && t.clientX < r.right + 8 && t.clientY > r.top - 8 && t.clientY < r.bottom + 8) fn(e); }, onMouseDown: (e) => e.preventDefault(), onClick: fn });
 // press and hold (the browser's own menu is kept out of the way)
-export function useHold(fn, tap) { const t = useRef(), fired = useRef(false), p = useRef(null); const stop = () => clearTimeout(t.current); useEffect(() => stop, []); return { onPointerDown: (e) => { if (e.button) return; fired.current = false; p.current = [e.clientX, e.clientY]; stop(); t.current = setTimeout(() => { fired.current = true; navigator.vibrate?.(12); fn(); }, 420); }, onPointerMove: (e) => { if (p.current && Math.hypot(e.clientX - p.current[0], e.clientY - p.current[1]) > 9) stop(); }, onPointerUp: stop, onPointerCancel: stop, onPointerLeave: stop, onContextMenu: (e) => { e.preventDefault(); if (!fired.current) { stop(); fired.current = true; fn(); } }, onClick: (e) => { if (fired.current) { e.preventDefault(); e.stopPropagation(); fired.current = false; } else tap?.(e); } }; }
+export function useHold(fn, tap) { const t = useRef(), fired = useRef(false), p = useRef(null); const stop = () => clearTimeout(t.current); useEffect(() => stop, []); return { onPointerDown: (e) => { if (e.button) return; fired.current = false; p.current = [e.clientX, e.clientY]; stop(); t.current = setTimeout(() => { fired.current = true; buzz('firm'); fn(); }, 420); }, onPointerMove: (e) => { if (p.current && Math.hypot(e.clientX - p.current[0], e.clientY - p.current[1]) > 9) stop(); }, onPointerUp: stop, onPointerCancel: stop, onPointerLeave: stop, onContextMenu: (e) => { e.preventDefault(); if (!fired.current) { stop(); fired.current = true; fn(); } }, onClick: (e) => { if (fired.current) { e.preventDefault(); e.stopPropagation(); fired.current = false; } else tap?.(e); } }; }
 export function useEsc(fn) { useEffect(() => { const k = (e) => e.key === 'Escape' && fn(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [fn]); }
 export function useTick(ms) { const [, set] = useState(0); useEffect(() => { const t = setInterval(() => set((x) => x + 1), ms); return () => clearInterval(t); }, [ms]); }
 export function useInfinite(path, key, map = (r) => r) { // pages of a list, loaded as the person scrolls

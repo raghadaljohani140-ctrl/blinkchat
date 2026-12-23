@@ -1,6 +1,6 @@
 // Pages that move with the finger: the row of the five sections, a page that is drawn away to go back, and a page pulled down for news.
 // The phone moves whatever it can by itself (scrolling that stops at each page), which stays smooth even while something is loading.
-import { isIOS } from '../shared/util.js';
+import { buzz, isIOS } from '../shared/util.js';
 
 const root = document.documentElement, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 export const EASE = 'cubic-bezier(.32, .72, 0, 1)'; // the way pages of an iPhone come to rest
@@ -41,7 +41,7 @@ export function pullDown(b, mark, news) {
   const start = (e) => { const t = e.touches[0]; p = !busy && e.touches.length === 1 && b.scrollTop <= 1 ? { x: t.clientX, y: t.clientY, d: 0 } : null; };
   const move = (e) => {
     if (!p) return; const t = e.touches[0], x = t.clientX - p.x, y = t.clientY - p.y; if (!p.on) { if (Math.hypot(x, y) < 9) return; if (y <= 0 || Math.abs(x) > y) { p = null; return; } p.on = true; mark.style.transition = 'none'; }
-    p.d = Math.max(0, rubber(y, b.clientHeight)); if (!isIOS) room(p.d); show(p.d);
+    p.d = Math.max(0, rubber(y, b.clientHeight)); if (!isIOS) room(p.d); show(p.d); if (p.d >= GO !== !!p.far) { p.far = !p.far; if (p.far) buzz(); }
   };
   const end = async () => {
     const q = p; p = null; if (!q?.on) return; mark.style.transition = ''; if (q.d < GO) { room(0, true); show(0); return; }
