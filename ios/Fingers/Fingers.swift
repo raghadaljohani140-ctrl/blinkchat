@@ -46,7 +46,7 @@ final class Fingers: XCTestCase {
     }
     private func tree(_ a: XCUIApplication, _ n: String) { print("TREE \(n)"); for l in a.debugDescription.split(separator: "\n") where l.contains("label:") || l.contains("identifier:") { print("TREE " + l.trimmingCharacters(in: .whitespaces).prefix(170)) } }
     func testC() throws {
-        continueAfterFailure = true; let web = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari"); web.launch(); sleep(5); web.open(URL(string: e["BLINK_URL"] ?? "")!); step("Safari"); sleep(12); pic("c0-safari")
+        continueAfterFailure = true; let web = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari"); web.launch(); sleep(5); if #available(iOS 16.4, *) { web.open(URL(string: e["BLINK_URL"] ?? "")!) }; step("Safari"); sleep(12); pic("c0-safari")
         for n in ["Continue", "Close", "Not Now"] { if let x = any(web, [n], 1) { x.tap(); sleep(1) } }
         if let s = any(web, ["ShareButton"], 3) { s.tap() } else if let m = any(web, ["MoreMenuButton", "More", "PageFormatMenuButton"], 6) { m.tap(); sleep(2); if let s = any(web, ["ShareButton", "Share", "Share…"], 6) { s.tap() } else { tree(web, "menu") } } else { tree(web, "safari") }
         sleep(4); pic("c1-share"); var add = any(web, ["Add to Home Screen"], 3)
