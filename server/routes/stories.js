@@ -73,6 +73,9 @@ GET('/api/stories', { flag: 'stories' }, (c) => {
   const top = all(`SELECT * FROM stories WHERE audience='public' AND ${LIVE} AND created_at>? ORDER BY views DESC, likes DESC LIMIT 20`, t, t - 7 * DAY).filter((s) => canSee(me, s)).slice(0, 12).map((s) => storyView(s, me));
   return { mine, friends, subs, latest, top, ads: pickAds(c.user, ['story', 'infeed'], 3) };
 });
+GET('/api/stories/liked', { flag: 'stories' }, (c) => { // what I put a heart on, while it lasts
+  return { list: all(`SELECT s.* FROM story_likes l JOIN stories s ON s.id=l.story WHERE l.user=? AND s.user<>? AND s.state='live' AND (s.expires_at IS NULL OR s.expires_at>?) ORDER BY l.at DESC LIMIT 200`, c.me, c.me, now()).filter((s) => canSee(c.me, s)).map((s) => storyView(s, c.me)) };
+});
 GET('/api/stories/of/:user', { flag: 'stories' }, (c) => {
   const id = int(c.params.user, 1, 1e12), rows = all(`SELECT * FROM stories WHERE user=? AND ${LIVE} ORDER BY id DESC LIMIT 100`, id, now()).filter((s) => canSee(c.me, s));
   const passed = all(`SELECT s.* FROM reposts r JOIN stories s ON s.id=r.story WHERE r.user=? AND s.audience='public' AND s.state='live' AND (s.expires_at IS NULL OR s.expires_at>?) ORDER BY r.at DESC LIMIT 60`, id, now()).filter((s) => canSee(c.me, s));
