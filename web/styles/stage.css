@@ -34,7 +34,7 @@ html.lens, html.lens body, html.lens #root, html.lens .home, html.lens .pages, h
 .cam:has(.facelight) .c-top .ib, .cam:has(.facelight) .c-side .ib, .cam:has(.facelight) .c-side .ib.on, .cam:has(.facelight) .modes button:not(.on) { color: #7a0114; filter: none; text-shadow: none; }
 
 /* explore: one blink fills the screen, and the phone itself carries the finger to the next */
-.p-explore { background: #000; } .feed { flex: none; height: calc(var(--hh, 100dvh) - var(--tabs)); overflow: hidden auto; scroll-snap-type: y mandatory; overscroll-behavior-y: contain; scrollbar-width: none; background: #000; color: #fff; } .feed::-webkit-scrollbar { display: none; }
+.page.p-explore { background: #000; } .feed { flex: none; height: calc(var(--hh, 100dvh) - var(--tabs)); overflow: hidden auto; scroll-snap-type: y mandatory; overscroll-behavior-y: contain; scrollbar-width: none; background: #000; color: #fff; } .feed::-webkit-scrollbar { display: none; }
 .fslide { position: relative; height: 100%; overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always; } .fslide.mid { display: grid; place-content: center; justify-items: center; padding: var(--sat) 24px 0; } .fslide .empty h3 { color: #fff; } .fslide .empty p { color: rgba(255, 255, 255, .75); } .fslide .empty-i { background: rgba(255, 255, 255, .12); color: #f1bd5e; } .fslide .spin { color: #f1bd5e; }
 .under-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } 
 .f-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(0, 0, 0, .46), transparent 19%, transparent 58%, rgba(0, 0, 0, .6)); } .fz { position: absolute; inset: 0; z-index: 1; touch-action: pan-x pan-y; -webkit-touch-callout: none; }

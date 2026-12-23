@@ -41,10 +41,10 @@ function fit() { // --h: what can be seen now, above the keyboard; --hh: the sam
   st.setProperty('--h', `${h}px`); st.setProperty('--hh', `${typing ? tallest : h}px`); st.setProperty('--top', `${Math.round(vv.offsetTop)}px`); document.documentElement.classList.toggle('typing-on', typing);
 }
 vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit); fit(); addEventListener('resize', fit); if (!native) for (const t of [60, 400, 1500]) setTimeout(fit, t); document.addEventListener('focusout', () => setTimeout(() => window.scrollTo(0, 0), 60));
-// the clock and battery of the iPhone app: white on dark headers and pictures, dark on light pages
+// the clock and battery of the iPhone app: white on dark headers and on pictures, dark on light pages. What counts is the topmost thing that covers
 function clock() {
-  let e = document.elementFromPoint(window.innerWidth * 0.3, 6), c = null; for (; e && !c; e = e.parentElement) { const s = getComputedStyle(e), m = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)/.exec(s.backgroundImage.includes('gradient') ? s.backgroundImage : s.backgroundColor); if (m && (m[4] === undefined || +m[4] > 0.6)) c = m; }
-  native.bar(!c || +c[1] * 0.3 + +c[2] * 0.59 + +c[3] * 0.11 < 140);
+  const lit = (e) => { if (/^(IMG|VIDEO|CANVAS)$/.test(e.tagName)) return 0; const s = getComputedStyle(e), m = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)/.exec(s.backgroundImage.includes('gradient') ? s.backgroundImage : s.backgroundColor); return m && (m[4] === undefined || +m[4] > 0.6) ? +m[1] * 0.3 + +m[2] * 0.59 + +m[3] * 0.11 : null; };
+  let v = null; for (const e of document.elementsFromPoint(window.innerWidth * 0.3, 6)) { v = lit(e); if (v !== null) break; } native.bar(v === null || v < 140);
 }
 
 function Tips() { // two gentle suggestions after sign-in: put the app on the home screen, and allow notifications

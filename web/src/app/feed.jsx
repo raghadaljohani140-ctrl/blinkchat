@@ -17,12 +17,15 @@ import { openTalk } from './talk.jsx';
 
 const loud = createStore({ on: !!native }); // one choice for all of them; a browser lets nothing sound before somebody asks for it
 const tell = (id, patch) => bus.emit('blink', { id, ...patch }), NONE = [];
-const Under = ({ m, fx }) => m?.thumb && <img className="under-pic" src={media(m.id, true)} alt="" draggable="false" style={{ filter: fxCss(fx) }} />; // the small picture is there at once, the real one comes over it
+const Under = ({ m, fx }) => m?.thumb && <img className="under-pic" src={media(m.id, true)} alt="" draggable="false" decoding="sync" style={{ filter: fxCss(fx) }} />; // the small picture is there at once, the real one comes over it
 
 // ---- what comes, and in which order. The server mixes; every pull begins another mix with something other than what was just on the screen («gone»:
 // what was on it, the latest first), and the next mix is asked for ahead, so it is there when the finger lets go. After the last one it goes on with
 // a new mix, unless there are so few that it would only go round.
-const FEW = 8, KEEP = 45e3, warm = (s) => { if (s?.media) new Image().src = media(s.media.id, s.media.kind === 'video'); };
+const FEW = 8, KEEP = 45e3, nap = (ms) => new Promise((ok) => setTimeout(ok, ms)), held = new Map();
+// its pictures are fetched and unpacked ahead and kept at hand: the new one comes down as a picture, not as a black page that fills up later
+const unpack = (u) => { let h = held.get(u); if (!h) { const i = new Image(); i.src = u; held.set(u, (h = { i, p: i.decode().catch(() => { held.delete(u); }) })); if (held.size > 9) held.delete(held.keys().next().value); } return h.p; };
+const warm = (s) => { const m = s?.media; if (!m) return Promise.resolve(); const all = [m.thumb && unpack(media(m.id, true)), m.kind !== 'video' && unpack(media(m.id)), s.user.avatar && unpack(media(s.user.avatar, true))]; return Promise.race([Promise.all(all), nap(900)]); };
 export function useMix(tab) {
   const [s, set] = useState({ list: NONE, ads: NONE, first: true, busy: false, end: false, round: 0, e: null }), st = useRef(s), w = useRef(null); st.current = s;
   const x = (w.current ||= { ver: 0, round: 0, gone: [], past: [], seed: 0, off: 0, more: false, busy: false, ahead: null }), friends = tab === 'friends';
@@ -31,7 +34,7 @@ export function useMix(tab) {
   const begin = async () => { // another mix. The answer: did something else come?
     const v = ++x.ver, past = [...x.gone], a = ready(past.join()) ? x.ahead.p : null; x.ahead = null; x.busy = true; set((o) => ({ ...o, busy: true }));
     try {
-      const r = await (a ? a.catch(() => ask(0, past)) : ask(0, past)); if (v !== x.ver) return undefined; const same = r.list.length === 1 && st.current.list.length === 1 && r.list[0].id === st.current.list[0].id;
+      const r = await (a ? a.catch(() => ask(0, past)) : ask(0, past)); await warm(r.list[0]); if (v !== x.ver) return undefined; const same = r.list.length === 1 && st.current.list.length === 1 && r.list[0].id === st.current.list[0].id;
       Object.assign(x, { seed: r.seed, off: r.next, more: r.more, past }); const list = same ? st.current.list : mark(r.list); set((o) => ({ ...o, list, ads: r.ads || NONE, end: !r.more && (friends || list.length < FEW), first: false, busy: false, round: o.round + (same ? 0 : 1), e: null })); return list.length ? list[0].id !== past[0] : undefined;
     } catch (e) { if (v === x.ver) set((o) => ({ ...o, busy: false, first: false, e })); throw e; } finally { if (v === x.ver) x.busy = false; }
   };
@@ -60,7 +63,7 @@ const Blink = memo(function Blink({ s, on, drop }) {
   const hold = useHold(menu, tap), play = on && !still;
   return <div className="stage-w fb"><div className="stage"><Under m={s.media} fx={s.fx} /><Shot key={turn} m={s.media} fx={s.fx} overlay={s.overlay} sound={s.sound} cover={!wide(s.media)} play={play} loop muted={!snd} ok={() => setLost(true)} onReady={() => setB(false)} onTime={time} />
     <div className="f-shade" /><div className="fz" {...hold} />{busy && on && <span className="f-wait"><Spin big /></span>}{lost && <button className="f-lost" onClick={again}><PiImageBrokenBold /><b>ما انفتحت</b><small>اضغط ونجرب من جديد</small></button>}{still && <span className="f-still"><PiPlayFill /></span>}{hearts.map((h) => <PiHeartFill key={h.k} className="f-love" style={{ left: h.x, top: h.y }} />)}
-    <div className="f-side"><span className="f-who"><Avatar u={s.user} s={44} onClick={() => go('user', { name: s.user.username })} />{!s.near && !mine && <PlusBtn u={s.user} />}</span><HeartBtn s={s} />{s.talk && s.public && <TalkBtn s={s} onClick={() => openTalk(s, (p) => tell(s.id, p))} />}
+    <div className="f-side"><span className="f-who"><Avatar u={s.user} s={44} now onClick={() => go('user', { name: s.user.username })} />{!s.near && !mine && <PlusBtn u={s.user} />}</span><HeartBtn s={s} />{s.talk && s.public && <TalkBtn s={s} onClick={() => openTalk(s, (p) => tell(s.id, p))} />}
       {s.public && <><PassBtn s={s} /><SendBtn x={s} url={`/s/${s.id}`} text={s.caption} /></>}<button aria-label="خيارات" onClick={menu}><PiDotsThreeBold /></button>{heard && <Tune s={s} on={play && !busy} loud={snd} setLoud={(v) => loud.set({ on: v })} />}</div>
     <div className="f-cap"><Why s={s} /><button className="f-name" onClick={() => go('user', { name: s.user.username })}><b><Name u={s.user} /></b><small>{ago(s.at)}</small></button>{s.caption && <p><Words text={s.caption} /></p>}<SoundTag s={s.sound} />{s.place && <button className="place" onClick={() => go('place', { id: s.place.id })}><PiMapPinFill />{s.place.name}</button>}{mine && <small className="f-eyes"><PiEyeFill />{n(s.views)}</small>}</div>
     {video && <i className="f-bar"><u style={{ transform: `scaleX(${t})` }} /></i>}</div></div>;
