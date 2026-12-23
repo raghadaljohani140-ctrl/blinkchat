@@ -30,11 +30,7 @@ const Blink = memo(function Blink({ s, on, drop }) {
   const time = (v) => { const x = w.current; if (v < x.was - 0.5) x.rounds++; x.was = v; x.best = Math.max(x.best, v); setT(v); };
   const talk = () => sheet(() => <Talk s={s} change={(p) => tell(s.id, p)} />, { tall: true }), menu = () => blinkMenu(s, { mine, change: (p) => tell(s.id, p), drop: () => drop(s.id), less: true });
   const love = (e) => { const r = e.currentTarget.getBoundingClientRect(), h = { k: uid(), x: e.clientX - r.left, y: e.clientY - r.top }; setH((l) => [...l.slice(-4), h]); setTimeout(() => setH((l) => l.filter((y) => y.k !== h.k)), 900); buzz(); if (!s.liked) likeStory(s); };
-<<<<<<< HEAD
-  const tap = (e) => { if (e.timeStamp - last.current < 300) { last.current = 0; clearTimeout(tick.current); love(e); return; } last.current = e.timeStamp; clearTimeout(tick.current); if (video) tick.current = setTimeout(() => setStill((v) => !v), 300); }; // one tap stops it, two like it
-=======
   const tap = (e) => { if (e.timeStamp - last.current < 300) { last.current = 0; clearTimeout(tick.current); love(e); return; } last.current = e.timeStamp; clearTimeout(tick.current); if (heard) tick.current = setTimeout(() => setStill((v) => !v), 300); }; // one tap stops it, two like it
->>>>>>> 30b01c30d404495ce8306efd769f1b8983fe005e
   const hold = useHold(menu, tap), follow = () => tryIt(async () => { await api(`/api/follow/${s.user.id}`, {}); bus.emit('near', s.user.id); }, `تتابع ${s.user.name} الحين`);
   return <div className="stage-w fb"><div className="stage"><Under m={s.media} fx={s.fx} /><Shot m={s.media} fx={s.fx} overlay={s.overlay} sound={s.sound} cover={!wide(s.media)} play={on && !still} loop muted={!snd} onReady={() => setB(false)} onTime={time} />
     <div className="f-shade" /><div className="fz" {...hold} />{busy && on && <span className="f-wait"><Spin big /></span>}{still && <span className="f-still"><PiPlayFill /></span>}{hearts.map((h) => <PiHeartFill key={h.k} className="f-love" style={{ left: h.x, top: h.y }} />)}
