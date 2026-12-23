@@ -1,4 +1,16 @@
+Fonts in this folder. plex-arabic-*: see the first copyright line below. type-*.woff are smaller versions (fewer characters) of the fonts whose
+copyright lines follow it. All of them come under the same licence, the SIL Open Font License 1.1, whose text is below.
+
 الخطوط المضمّنة في النظام — جميعها مرخّصة برخصة SIL Open Font License 1.1 (استخدام وتوزيع مجاني).
+Copyright 2015 The Lalezar Project Authors (https://github.com/BornaIz/Lalezar)
+Copyright 2015-2020 The Aref Ruqaa Project Authors (https://github.com/alif-type/aref-ruqaa), with Reserved Font Name EURM10.
+Copyright 2023 The Playpen Sans Project Authors (https://github.com/TypeTogether/Playpen-Sans)
+Copyright 2015-2022 The Reem Kufi Project Authors (https://github.com/aliftype/reem-kufi), with Reserved Font Name "Josefin Sans".
+Copyright 2022 The Marhey Project Authors (https://github.com/namelatype/Marhey)
+Copyright 2010-2022 The Amiri Project Authors (https://github.com/aliftype/amiri).
+Copyright 2011 The Lemonada Project Authors (https://github.com/Gue3bara/Lemonada)
+Copyright 2016 Zeynep Akay
+
 Fonts bundled with this system, all under the SIL Open Font License 1.1.
 
 === IBM Plex Sans Arabic ===

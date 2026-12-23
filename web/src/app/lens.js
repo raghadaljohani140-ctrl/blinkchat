@@ -1,13 +1,13 @@
 // The camera behind the camera screen, in two forms with one handle: the iPhone app's own camera, whose live picture lies under the page
 // (ios/App/Camera.swift), and the browser's. Both give the same kind of shot: { kind, blob, base? | thumb, w, h, secs }.
-import { native } from '../shared/util.js';
+import { buzz, native } from '../shared/util.js';
 import { bitmap, canvas, cover, small, toBlob } from '../shared/picture.js';
 
 export const W = 1080, H = 1920, appCam = native?.cam; // newer versions of the iPhone app have it
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const say = (why, m) => Object.assign(new Error(m), { why });
 
-const bytes = (s) => { const r = atob(s), a = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; };
+export const bytes = (s) => { const r = atob(s), a = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; };
 export const seeThrough = (on) => document.documentElement.classList.toggle('lens', on); // the page lets the picture under it show
 const WHY = { denied: 'اسمح للتطبيق باستخدام الكاميرا من إعدادات الجوال، أو اختر صورة من الجهاز.', mic: 'اسمح للتطبيق بالمايك من إعدادات الجوال عشان يتسجل الصوت.', busy: 'الكاميرا مشغولة، جرّب مرة ثانية.' };
 export function appLens(place) { // place(): where the picture lies on the page, or nothing when the screen is gone
@@ -49,7 +49,7 @@ export function webLens(video, fresh, { white, note }) {
     async photo({ flash, mirror }) {
       const v = video(); if (!v?.videoWidth) return null; let lamp = false;
       if (flash) { lamp = side !== 'user' && (await torch(true)); if (!lamp) white(true); await sleep(lamp ? 320 : 700); }
-      const c = canvas(W, H); cover(c.getContext('2d'), v, W, H, side === 'user' && mirror); if (lamp) torch(false); white(false); navigator.vibrate?.(8); return { kind: 'image', blob: await toBlob(c, 'image/jpeg', 0.92), base: c };
+      const c = canvas(W, H); cover(c.getContext('2d'), v, W, H, side === 'user' && mirror); if (lamp) torch(false); white(false); buzz(); return { kind: 'image', blob: await toBlob(c, 'image/jpeg', 0.92), base: c };
     },
     async rec({ flash }) {
       if (!window.MediaRecorder) throw say('none', 'جهازك ما يدعم تسجيل الفيديو من هنا. اختر فيديو من الصور.');

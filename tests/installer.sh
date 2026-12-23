@@ -45,6 +45,7 @@ third.test {
 }
 # <<< third <<<
 CADDY
+printf 'BIND=%s\n' "$IP" > "$A/.env" # only the machine's own address: GitHub's runner keeps a listener of its own at 127.0.0.2:443
 cat > "$A/docker-compose.yml" <<'YML'
 name: aqar
 services:
@@ -55,7 +56,7 @@ services:
   caddy:
     image: caddy:2-alpine
     environment: { APP_DOMAIN: aqar.test }
-    ports: ["80:80", "443:443"]
+    ports: ["${BIND}:80:80", "${BIND}:443:443"]
     volumes: ["./deploy/Caddyfile:/etc/caddy/Caddyfile:ro"]
 YML
 for n in 1 2 3 4 5 6; do   # on GitHub's machine port 443 is sometimes busy for a while

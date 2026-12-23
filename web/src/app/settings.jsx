@@ -49,7 +49,7 @@ function People({ kind }) {
 const b64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 // in the iPhone app Apple's token takes the place of the browser's subscription; it is given to the server again at every start, as Apple may change it
 export async function nativePush(what = 'state') {
-  const r = await native.push(what); if (r.st === 'on' && (what === 'on' || !keep.get('pushoff', false))) { await api('/api/push', { apns: r.token }); keep.set('pushoff', false); return true; } if (what === 'on') { if (r.st === 'denied') native.settings(); throw new Error(r.st === 'denied' ? 'التنبيهات مقفلة. فعّلها من الإعدادات اللي انفتحت لك.' : 'ما قدرنا نفعّل التنبيهات. جرّب مرة ثانية.'); } return false;
+  const r = await native.push(what); if (r.st === 'on' && (what === 'on' || !keep.get('pushoff', false))) { await api('/api/push', { apns: r.token, v: native.v }); keep.set('pushoff', false); return true; } if (what === 'on') { if (r.st === 'denied') native.settings(); throw new Error(r.st === 'denied' ? 'التنبيهات مقفلة. فعّلها من الإعدادات اللي انفتحت لك.' : 'ما قدرنا نفعّل التنبيهات. جرّب مرة ثانية.'); } return false;
 }
 export async function pushOn() {
   if (native) return nativePush('on');
