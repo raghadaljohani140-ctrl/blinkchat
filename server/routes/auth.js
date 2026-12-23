@@ -76,8 +76,14 @@ POST('/api/auth/register', { auth: false, flag: 'signup', limit: [60, 3600] }, a
 });
 
 async function sendCode(uid, kind, to) {
-  const code = makeCode(uid, kind, to, 20);
-  return sendMail(to, kind === 'reset' ? 'رمز استعادة حسابك في BLINKCHAT' : 'رمز تأكيد إيميلك في BLINKCHAT', [kind === 'reset' ? 'هذا رمز استعادة حسابك، صالح 20 دقيقة:' : 'هذا رمز تأكيد إيميلك، صالح 20 دقيقة:', { big: code }, 'إذا ما طلبته، تجاهل الرسالة ولا تعطي الرمز لأحد.']);
+  const code = makeCode(uid, kind, to, 20), u = user(uid), reset = kind === 'reset', what = reset ? 'رمز استعادة حسابك' : 'رمز تأكيد بريدك الإلكتروني';
+  return sendMail(to, `${what} في بلينك شات`, {
+    title: what, peek: 'صالح لمدة 20 دقيقة. لا تشارك الرمز مع أحد.', code, life: 'صالح لمدة 20 دقيقة',
+    name: u.email_ok && u.email === to ? u.name : '', // only to an address that is proven: nobody gets a stranger's words from us through a name
+    before: [reset ? 'وصلنا طلب لاستعادة حسابك في بلينك شات. استخدم هذا الرمز لإكمال الطلب:' : 'استخدم هذا الرمز لتأكيد أن هذا البريد لك:'],
+    after: [reset ? 'اكتب الرمز في صفحة استعادة الحساب، ثم اختر كلمة مرور جديدة.' : 'في التطبيق افتح الإعدادات، ثم «حسابي»، واضغط «تأكيد» بجانب البريد الإلكتروني، واكتب الرمز.'],
+    note: ['لم تطلب هذا الرمز؟', `تجاهل هذه الرسالة، ${reset ? 'ولن يتغير شيء في حسابك' : 'فربما كتب أحدهم بريدك بالخطأ'}. لا تشارك الرمز مع أحد، ففريق بلينك شات لن يطلبه منك أبدًا.`],
+  });
 }
 
 POST('/api/auth/login', { auth: false, always: true, limit: [40, 600] }, async (c) => {

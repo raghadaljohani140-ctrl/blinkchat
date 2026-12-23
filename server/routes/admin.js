@@ -277,7 +277,7 @@ POST('/api/admin/settings/:group', { admin: 'any' }, async (c) => {
   save(g, out); audit(c, 'settings.' + g, '', Object.keys(c.body).join(' ')); if (['flags', 'maintenance', 'plus', 'names', 'map', 'support', 'pay'].includes(g)) emitAll('config', {});
   return { settings: forWho(c.user), mailOn: mailOn(), apple: apple && { ok: apple.ok } };
 });
-POST('/api/admin/mail/test', { admin: 'settings', limit: [6, 600] }, async (c) => { const to = c.user.email; if (!to) bad('أضف إيميلك في حسابك أول'); const r = await sendMail(to, 'تجربة إيميل BLINKCHAT', ['إذا وصلتك هذه الرسالة فالإيميل شغال.']); if (!r.ok) fail(502, 'mail', r.message); return { ok: true, to }; });
+POST('/api/admin/mail/test', { admin: 'settings', limit: [6, 600] }, async (c) => { const to = c.user.email; if (!to) bad('أضف إيميلك في حسابك أول'); const r = await sendMail(to, 'تجربة الإيميل في بلينك شات', { title: 'الإيميل جاهز', peek: 'إرسال الإيميل يعمل.', before: ['هذه رسالة تجربة من لوحة الإدارة. وصولها يعني أن بلينك شات صار يرسل رموز الاستعادة والتأكيد إلى المستخدمين.'] }); if (!r.ok) fail(502, 'mail', r.message); return { ok: true, to }; });
 
 // ---- the server itself
 GET('/api/admin/system', { admin: 'system' }, () => ({ ...sysLoad(), node: process.version, version: VERSION, site: cfg.siteUrl, turn: !!cfg.turnUrl, push: val('SELECT COUNT(*) FROM push_subs'), mail: mailOn(), errorsList: stats.lastErrors, backups: listBackups(), demo: demoState(), flags: S().flags, maintenance: S().maintenance, started: stats.started }));
