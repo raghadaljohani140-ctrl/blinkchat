@@ -11,6 +11,10 @@ project() { # the ready-made tool: Homebrew compiles it on Intel Macs, which tak
   xcodebuild -version; xcodegen generate
 }
 
+if [ "${1:-}" = compile ]; then # a quick look: does it build for a real iPhone?
+  project; xcodebuild -project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$T/dd" CODE_SIGNING_ALLOWED=NO -quiet build; echo "it builds"; exit 0
+fi
+
 if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with demo content: ios/trial.js is what it walks through
   project
   /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true' Made/Info.plist   # that server has no https
