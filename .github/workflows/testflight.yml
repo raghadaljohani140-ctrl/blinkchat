@@ -23,10 +23,9 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       - name: Opens on a simulator   # slow on these machines, so it comes last and never holds the upload
-        if: always()
         continue-on-error: true
         timeout-minutes: 25
         run: bash ios/build.sh check
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: success()
         with: { name: screen, path: '${{ runner.temp }}/screen.png', if-no-files-found: ignore }
