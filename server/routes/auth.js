@@ -13,12 +13,14 @@ import { publicKey } from '../lib/push.js';
 import { VERSION, cfg } from '../config.js';
 
 
+// my story as it lies in my circle at the top of the app
+const tale = (id) => { const s = one("SELECT media,fx,overlay,expires_at FROM stories WHERE user=? AND state='live' AND expires_at>? ORDER BY id DESC LIMIT 1", id, now()); return s ? { media: media.info(s.media), fx: s.fx || undefined, overlay: s.overlay || undefined, exp: s.expires_at } : undefined; };
 export function meView(u) {
   const m = one('SELECT state,verified,place,balance,doc_state,note FROM merchants WHERE user=?', u.id);
   return { id: u.id, username: u.username, name: u.name, phone: u.phone, email: u.email, emailOk: !!u.email_ok, phoneOk: !!u.phone_ok, birth: u.birth, gender: u.gender, city: u.city, bio: u.bio, status: u.status, statusAt: u.status_at,
     avatar: u.avatar, cover: u.cover, look: json(u.character, null), open: !!u.open, verified: !!u.verified, plus: isPlus(u), plusUntil: isPlus(u) ? u.plus_until : 0, score: u.score, prefs: prefs(u), interests: json(u.interests, []),
     account: u.account, merchant: m ? { state: m.state, verified: !!m.verified, place: m.place, balance: m.balance, doc: m.doc_state, note: m.note } : null,
-    admin: u.admin_role || undefined, perms: u.admin_role ? json(u.admin_perms, []) : undefined, totp: !!u.totp_on, since: u.created_at, counts: counts(u.id) };
+    admin: u.admin_role || undefined, perms: u.admin_role ? json(u.admin_perms, []) : undefined, totp: !!u.totp_on, since: u.created_at, counts: counts(u.id), tale: tale(u.id) };
 }
 export function publicConfig() {
   const s = S();

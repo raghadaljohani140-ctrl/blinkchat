@@ -77,16 +77,27 @@ GET('/api/stories/of/:user', { flag: 'stories' }, (c) => {
   return { live: rows.filter((s) => s.expires_at).reverse().map((s) => storyView(s, c.me)), kept: rows.filter((s) => !s.expires_at).map((s) => storyView(s, c.me)) };
 });
 
-// ---- explore
+// ---- explore: every visit is another mix. Chance decides the order, what the person has not watched yet comes first, and a boosted blink has
+// better odds. The mix hangs on the moment it began (the seed), so scrolling on goes through the same one and shows nothing twice.
+const dice = (id, seed) => { let h = Math.imul(id ^ (seed % 4294967296), 2654435761) ^ Math.floor(seed / 4294967296); h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function mix(me, seed) {
+  const rows = all(`SELECT id, user, boosted_until>?1 AS boost, EXISTS (SELECT 1 FROM story_views v WHERE v.story=stories.id AND v.user=?2 AND v.first_at<?1) AS known FROM stories
+      WHERE audience='public' AND state='live' AND (expires_at IS NULL OR expires_at>?3) AND created_at<=?1 ORDER BY id DESC LIMIT 4000`, seed, me, now());
+  for (const r of rows) { r.last = r.known || r.user === me ? 1 : 0; r.key = -Math.log(1 - dice(r.id, seed)) / (r.boost ? 5 : 1); }
+  rows.sort((a, b) => a.last - b.last || a.key - b.key);
+  for (let i = 1; i < rows.length; i++) if (rows[i].user === rows[i - 1].user) { const j = rows.findIndex((r, k) => k > i && k < i + 40 && r.user !== rows[i].user && r.last === rows[i].last); if (j > 0) rows.splice(i, 0, ...rows.splice(j, 1)); } // not the same person twice in a row
+  return rows.map((r) => r.id);
+}
 GET('/api/explore', { flag: 'explore' }, (c) => {
-  const tab = oneOf(c.query.tab, ['public', 'friends'], 'public'), off = int(c.query.off, 0, 2000, 0), t = now(), s = String(c.query.q || '').trim();
+  const tab = oneOf(c.query.tab, ['public', 'friends'], 'public'), off = int(c.query.off, 0, 4000, 0), t = now(), s = String(c.query.q || '').trim(), seed = int(c.query.seed, t - 2 * DAY, t, t);
   let rows;
   if (tab === 'friends') { const fr = friendIds(c.me); rows = fr.length ? all(`SELECT * FROM stories WHERE user IN (${marks(fr)}) AND ${LIVE} ORDER BY id DESC LIMIT 24 OFFSET ?`, ...fr, t, off) : []; }
+  else if (!s) rows = mix(c.me, seed).slice(off, off + 24).map((id) => one('SELECT * FROM stories WHERE id=?', id));
   else rows = all(`SELECT *, (likes*3 + comments*4 + shares*5 + views*0.2 + 1 + (boosted_until>?1)*60) / ((?1-created_at)/3600000.0 + 3) AS heat FROM stories
       WHERE audience='public' AND state='live' AND (expires_at IS NULL OR expires_at>?1) AND (?2='' OR search LIKE ?3 ESCAPE '\\' OR user IN (SELECT id FROM users WHERE search LIKE ?3 ESCAPE '\\') OR place IN (SELECT id FROM places WHERE search LIKE ?3 ESCAPE '\\'))
       ORDER BY heat DESC, id DESC LIMIT 24 OFFSET ?4`, t, fold(s), like(s), off);
   const list = rows.filter((x) => canSee(c.me, x)).map((x) => storyView(x, c.me));
-  return { list, more: rows.length === 24, next: off + rows.length, ads: off === 0 && !s ? pickAds(c.user, ['featured', 'infeed'], 2) : [] };
+  return { list, more: rows.length === 24, next: off + rows.length, seed, ads: off === 0 && !s ? pickAds(c.user, ['featured', 'infeed'], 2) : [] };
 });
 
 // ---- one story

@@ -3,7 +3,7 @@ import { PiNotePencilBold, PiUsersThree, PiUserPlus, PiBellSlash, PiPushPinFill,
 import { api, del, put } from '../shared/api.js';
 import { Avatar, Btn, Chips, Empty, IconBtn, Name, Spin, ask, pick, sheet, toast, tryIt, useHold } from '../shared/ui.jsx';
 import { ago, cx } from '../shared/util.js';
-import { app, loadChats } from './state.js';
+import { app, loadChats, loadReqs } from './state.js';
 import { go } from './nav.jsx';
 import { TabHead } from './bits.jsx';
 import { PeoplePick, split } from './share.jsx';
@@ -25,7 +25,7 @@ function ChatRow({ c }) {
 }
 export function Chats() {
   const { chats, reqs } = app.use(), [f, set] = useState('all'), list = (chats || []).filter((c) => (f === 'new' ? c.unread || c.snaps : f === 'groups' ? c.kind === 'group' : true));
-  return <><TabHead title="المحادثات" /><div className="body pad chats"><Chips value={f} onChange={set} items={[{ v: 'all', label: 'الكل' }, { v: 'new', label: 'غير مقروء' }, { v: 'groups', label: 'المجموعات' }]} />
+  return <><TabHead title="المحادثات" news={() => Promise.all([loadChats(), loadReqs()])} /><div className="body pad chats"><Chips value={f} onChange={set} items={[{ v: 'all', label: 'الكل' }, { v: 'new', label: 'غير مقروء' }, { v: 'groups', label: 'المجموعات' }]} />
     {reqs > 0 && <button className="reqs" onClick={() => go('friends', { tab: 'got' })}><PiUserPlus /><b>{reqs === 1 ? 'عندك طلب صداقة' : `عندك ${reqs} طلبات صداقة`}</b><span>عرض</span></button>}
     {!chats ? <div className="center"><Spin big /></div> : list.length ? list.map((c) => <ChatRow key={c.id} c={c} />) : <Empty icon={<PiChatCircleDots />} title={f === 'new' ? 'ما عندك شي جديد' : f === 'groups' ? 'ما عندك مجموعات' : 'محادثاتك تظهر هنا'} text={f === 'all' ? 'أضف أصدقاءك وابدأ معهم.' : undefined}><Btn cls="small" icon={f === 'groups' ? <PiUsersThree /> : <PiUserPlus />} onClick={() => (f === 'groups' ? newChat(true) : go('friends', { tab: 'add' }))}>{f === 'groups' ? 'مجموعة جديدة' : 'إضافة أصدقاء'}</Btn></Empty>}</div><button className="fab" aria-label="محادثة جديدة" onClick={() => newChat()}><PiNotePencilBold /></button></>;
 }

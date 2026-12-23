@@ -6,21 +6,25 @@ import { media } from '../shared/api.js';
 import { app, unreadChats, useMe } from './state.js';
 import { back, go, nav, tab } from './nav.jsx';
 import { appCam } from './lens.js';
+import { pullDown } from './move.js';
 
 // One low line: friends and notices, the page's name, search and my own page. It goes up with the page and comes back with the first pull down.
-export function TabHead({ title }) {
-  const me = useMe(), unread = app.use((s) => s.unread), reqs = app.use((s) => s.reqs), box = useRef();
+// a story in the ring of whoever posted it; mine takes the place of my own picture while it lasts
+export const Tale = ({ s, size, seen }) => <span className={cx('av tale', seen ? 'ring-dim' : 'ring-story')} style={{ width: size, height: size }}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} /></span>;
+export function Mine({ size }) { const me = useMe(), t = me.tale; return t && t.exp > Date.now() ? <Tale s={t} size={size} /> : <Avatar u={me} s={size} ring="gold" />; }
+export function TabHead({ title, news }) {
+  const unread = app.use((s) => s.unread), reqs = app.use((s) => s.reqs), box = useRef(), mark = useRef(), get = useRef(news); get.current = news;
   useEffect(() => {
     const h = box.current, b = h.parentElement.querySelector('.body'); if (!b) return undefined; let last = b.scrollTop, up = 0;
-    const on = () => { const y = Math.max(0, Math.min(b.scrollTop, b.scrollHeight - b.clientHeight)); up = y ? Math.max(0, Math.min(h.offsetHeight, up + y - last)) : 0; last = y; h.style.transform = up ? `translateY(${-up}px)` : ''; h.classList.toggle('over', y > 4); };
-    b.addEventListener('scroll', on, { passive: true }); return () => b.removeEventListener('scroll', on);
+    const on = () => { const y = b.scrollTop < 2 ? 0 : Math.min(b.scrollTop, b.scrollHeight - b.clientHeight); up = y ? Math.max(0, Math.min(h.offsetHeight, up + y - last)) : 0; last = y; h.style.transform = up ? `translateY(${-up}px)` : ''; h.classList.toggle('over', y > 4); };
+    b.addEventListener('scroll', on, { passive: true }); const off = get.current ? pullDown(b, mark.current, () => get.current()) : null; return () => { b.removeEventListener('scroll', on); off?.(); };
   }, []);
-  return <><i className="clockbg" /><header className="tabhead" ref={box}><div className="ends"><IconBtn label="الأصدقاء" onClick={() => go('friends', { tab: reqs ? 'got' : 'add' })}><PiUserPlusBold />{reqs > 0 && <b className="bub">{reqs}</b>}</IconBtn><IconBtn label="الإشعارات" onClick={() => go('notes')}><PiBellBold />{unread > 0 && <b className="bub">{unread > 99 ? '99+' : unread}</b>}</IconBtn></div>{typeof title === 'string' ? <h1>{title}</h1> : title}<div className="ends"><IconBtn label="بحث" onClick={() => go('search')}><PiMagnifyingGlassBold /></IconBtn><button className="mebtn" aria-label="حسابي" onClick={() => go('me')}><Avatar u={me} s={36} ring="gold" /></button></div></header></>;
+  return <><i className="clockbg" /><i className="pullmark" ref={mark}><u /></i><header className="tabhead" ref={box}><div className="ends"><IconBtn label="الأصدقاء" onClick={() => go('friends', { tab: reqs ? 'got' : 'add' })}><PiUserPlusBold />{reqs > 0 && <b className="bub">{reqs}</b>}</IconBtn><IconBtn label="الإشعارات" onClick={() => go('notes')}><PiBellBold />{unread > 0 && <b className="bub">{unread > 99 ? '99+' : unread}</b>}</IconBtn></div>{typeof title === 'string' ? <h1>{title}</h1> : title}<div className="ends"><IconBtn label="بحث" onClick={() => go('search')}><PiMagnifyingGlassBold /></IconBtn><button className="mebtn" aria-label="حسابي" onClick={() => go('me')}><Mine size={36} /></button></div></header></>;
 }
 const ITEMS = [['explore', 'اكسبلور', PiCompassBold, PiCompassFill], ['blinks', 'البلينكسات', PiPlayBold, PiPlayFill], ['camera', 'الكاميرا', PiCameraBold, PiCameraFill], ['chats', 'المحادثات', PiChatCircleDotsBold, PiChatCircleDotsFill], ['ads', 'الإعلانات', PiMegaphoneBold, PiMegaphoneFill]];
 export function TabBar() { // the same five places on every page; under the camera it is glass
-  const { tab: cur, bare } = nav.use(), n = app.use((s) => unreadChats(s.chats)), cam = cur === 'camera'; if (cam && bare) return null;
-  return <nav className={cx('tabbar', cam && 'dark')} aria-label="الأقسام">{ITEMS.map(([k, l, I, F]) => <button key={k} className={cx(cur === k && 'on')} aria-label={l} aria-current={cur === k ? 'page' : undefined} onPointerDown={k === 'camera' && !cam && appCam ? () => appCam('warm') : undefined} onClick={() => (cur === k ? document.querySelector('.page.on .body')?.scrollTo({ top: 0, behavior: 'smooth' }) : tab(k))}>{cur === k ? <F /> : <I />}{k === 'chats' && n > 0 && <b className="pip" aria-label={`${n} غير مقروءة`}>{n > 99 ? '99+' : n}</b>}</button>)}</nav>;
+  const { tab: cur, bare, eye } = nav.use(), n = app.use((s) => unreadChats(s.chats)), cam = cur === 'camera'; if (cam && bare) return null;
+  return <nav className={cx('tabbar', cam && 'dark', eye && 'moving')} aria-label="الأقسام">{ITEMS.map(([k, l, I, F]) => <button key={k} className={cx(cur === k && 'on')} aria-label={l} aria-current={cur === k ? 'page' : undefined} onPointerDown={k === 'camera' && !cam && appCam ? () => appCam('warm') : undefined} onClick={() => (cur === k ? document.querySelector('.page.on .body')?.scrollTo({ top: 0, behavior: 'smooth' }) : tab(k))}>{cur === k ? <F /> : <I />}{k === 'chats' && n > 0 && <b className="pip" aria-label={`${n} غير مقروءة`}>{n > 99 ? '99+' : n}</b>}</button>)}</nav>;
 }
 export const Screen = ({ title, children, end, plain, foot, cls, onBack, sub }) => <div className={cx('screen', plain && 'plain', cls)}><header className="bar"><IconBtn label="رجوع" onClick={onBack || back}><Back /></IconBtn><div className="bar-t"><h1>{title}</h1>{sub && <small>{sub}</small>}</div><div className="bar-e">{end}</div></header><div className="body">{children}</div>{foot && <div className="foot">{foot}</div>}</div>;
 
@@ -39,6 +43,6 @@ export async function share(url, text) { const u = new URL(url, location.origin)
 export function useGeo(ask) { // the person's position, asked for only when a feature needs it
   const [g, set] = useState(() => app.get().geo || null), [e, bad] = useState(null);
   const get = () => new Promise((ok, no) => { if (!navigator.geolocation) return no(new Error('جهازك ما يدعم تحديد الموقع')); return navigator.geolocation.getCurrentPosition((p) => { const x = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() }; app.set({ geo: x }); set(x); bad(null); ok(x); }, (x) => { const er = new Error(x.code === 1 ? 'اسمح للتطبيق بالوصول لموقعك من إعدادات المتصفح' : 'ما قدرنا نحدد موقعك. جرّب مرة ثانية.'); bad(er); no(er); }, { enableHighAccuracy: true, timeout: 12e3, maximumAge: 60e3 }); });
-  useEffect(() => { if (ask && !g) navigator.permissions?.query({ name: 'geolocation' }).then((p) => p.state === 'granted' && get().catch(() => {})).catch(() => {}); }, []);
+  useEffect(() => { if (ask && !g) navigator.permissions?.query({ name: 'geolocation' }).then((p) => p.state === 'granted' && get().catch(() => {})).catch(() => {}); }, [ask]);
   return { geo: g, get, error: e };
 }

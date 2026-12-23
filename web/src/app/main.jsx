@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { PiWifiSlash, PiWrench, PiDeviceMobile, PiBell, PiX, PiExport, PiPlusSquare, PiArrowClockwise } from 'react-icons/pi';
 import { Btn, Empty, IconBtn, Layers, Logo, oops, sheet, toast } from '../shared/ui.jsx';
 import { cx, isIOS, keep, native, standalone } from '../shared/util.js';
 import { app, boot, paint } from './state.js';
-import { Stack, go, home, nav, openLink, tab } from './nav.jsx';
+import { Pager, Stack, go, home, nav, openLink, tab } from './nav.jsx';
 import { appCam, seeThrough } from './lens.js';
 import { TabBar } from './bits.jsx';
 import { Auth } from './auth.jsx';
@@ -26,7 +26,7 @@ import { Notes, Search } from './notes.jsx';
 import { CallView } from './call.jsx';
 
 const SCREENS = { chat: Chat, chatinfo: ChatInfo, snap: SnapView, photo: Photo, story: StoryView, camera: Camera, me: Me, user: User, friends: Friends, follows: Follows, editme: EditMe, look: LookMaker, stats: Stats, memories: Memories, map: MapView, places: Places, place: Place, addplace: AddPlace, myplaces: MyPlaces, merchant: Merchant, store: Store, offers: Offers, shopreviews: ShopReviews, ad: AdView, adsmap: AdsMap, myads: MyAds, newad: NewAd, myad: MyAd, adreport: AdReport, topup: Topup, plus: Plus, settings: Settings, notes: Notes, search: Search };
-const PAGES = { explore: Explore, blinks: Blinks, camera: Camera, chats: Chats, ads: Ads };
+const PAGES = { explore: memo(Explore), blinks: memo(Blinks), camera: Camera, chats: memo(Chats), ads: memo(Ads) };
 // a feature of PLUS was touched without a subscription
 oops.plus = (msg) => sheet((close) => <div className="plusask"><Crown s={110} /><h3>{msg || 'هذه الميزة ضمن BLINKCHAT PLUS'}</h3><Btn cls="gold wide" onClick={() => { close(); go('plus'); }}>شوف مزايا PLUS</Btn><Btn cls="soft wide" onClick={() => close()}>بعدين</Btn></div>);
 
@@ -51,13 +51,13 @@ function Tips() { // two gentle suggestions after sign-in: put the app on the ho
 }
 function Sending() { const s = app.use((x) => x.sending); if (!s) return null; return <div className={cx('sendingbar', s.bad && 'bad')}>{s.bad ? <><span>ما انرسلت: {s.bad}</span><button onClick={s.again}>إعادة المحاولة</button><button aria-label="إلغاء" onClick={() => app.set({ sending: null })}><PiX /></button></> : <><span>جاري الإرسال {Math.round(s.p * 100)}%</span><i><u style={{ width: `${s.p * 100}%` }} /></i></>}</div>; }
 function Root() {
-  const { me, config, newBuild } = app.use(), { tab: cur, seen, stack } = nav.use(), [err, bad] = useState(null), [net, setNet] = useState(navigator.onLine), first = useRef(location.pathname); const start = () => { bad(null); boot().catch(bad); }; useEffect(() => { start(); const a = () => setNet(true), b = () => setNet(false); addEventListener('online', a); addEventListener('offline', b); return () => { removeEventListener('online', a); removeEventListener('offline', b); }; }, []);
+  const { me, config, newBuild } = app.use(), { stack } = nav.use(), [err, bad] = useState(null), [net, setNet] = useState(navigator.onLine), first = useRef(location.pathname); const start = () => { bad(null); boot().catch(bad); }; useEffect(() => { start(); const a = () => setNet(true), b = () => setNet(false); addEventListener('online', a); addEventListener('offline', b); return () => { removeEventListener('online', a); removeEventListener('offline', b); }; }, []);
   useEffect(() => { if (!me) return; const p = first.current; first.current = '/'; nav.set({ stack: [] }); history.replaceState({ d: 0 }, '', '/'); if (p === '/' || /^\/(setup|forgot|admin)/.test(p) || !openLink(p)) tab(home()); if (native) pushState(); if (appCam) { appCam('start', { on: home() === 'camera' }); const s = nav.get(); if (s.tab !== 'camera' || s.stack.length) { seeThrough(false); appCam('close'); } } }, [me?.id]);
   const shut = !!err || me === null || !!(me && config?.maintenance.on && !me.admin); useEffect(() => { if (shut && appCam) { seeThrough(false); appCam('start', { on: false }); appCam('close'); } }, [shut]); useEffect(() => { native?.ready?.(); }, []);
   useEffect(() => { if (!native?.bar) return undefined; const a = [30, 420].map((t) => setTimeout(clock, t)); return () => a.forEach(clearTimeout); });
   if (err) return <div className="boot"><Logo h={34} /><Empty icon={<PiWifiSlash />} title={err.message}><Btn onClick={start}>إعادة المحاولة</Btn></Empty></div>; if (me === undefined) return <div className="boot"><img src="/brand/icon.svg" alt="BLINKCHAT" className="pulse" /></div>;
   if (config?.maintenance.on && !me?.admin) return <div className="boot"><Logo h={34} /><Empty icon={<PiWrench />} title="التطبيق تحت الصيانة" text={config.maintenance.message}><Btn cls="soft" onClick={start}>تحديث</Btn></Empty></div>; if (!me) return <><Auth /><Layers /></>;
-  return <><main className={cx('home', stack.length > 0 && 'covered')}>{Object.entries(PAGES).map(([k, P]) => seen[k] && <section key={k} className={cx('page', cur === k && 'on')} hidden={cur !== k}><P active={cur === k && !stack.length} tabbed /></section>)}<TabBar /></main><Stack screens={SCREENS} /><Sending />{!net && <div className="offline"><PiWifiSlash />ما فيه إنترنت</div>}{newBuild && <button className="offline new" onClick={() => location.reload()}><PiArrowClockwise />تحديث جديد، اضغط للتحديث</button>}<Tips /><CallView /><Layers /></>;
+  return <><main className={cx('home', stack.length > 0 && 'covered')}><Pager pages={PAGES} /><TabBar /></main><Stack screens={SCREENS} /><Sending />{!net && <div className="offline"><PiWifiSlash />ما فيه إنترنت</div>}{newBuild && <button className="offline new" onClick={() => location.reload()}><PiArrowClockwise />تحديث جديد، اضغط للتحديث</button>}<Tips /><CallView /><Layers /></>;
 }
 // a notification tapped on the iPhone: answers false until someone is signed in, and the app asks again
 window.blinkSaved = () => toast('انحفظت في صورك'); window.blinkNew = () => app.set({ newBuild: true });

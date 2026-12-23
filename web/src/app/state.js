@@ -39,6 +39,7 @@ export function start() {
     if (e.t === 'friends') { loadReqs(); soon(loadChats); return; }
     if (e.t === 'note') { app.set({ unread: e.unread }); bus.emit('note', e.note); return; }
     if (e.t === 'me' || e.t === 'config') { refreshMe(); return; }
+    if (e.t === 'story' && e.user === me()?.id) refreshMe().catch(() => {}); // my circle shows my newest one
     if (e.t === 'reload') { app.set({ newBuild: true }); return; }
     bus.emit(e.t, e);
   }, () => !!app.get().call);
