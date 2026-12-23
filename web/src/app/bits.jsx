@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { PiCompassBold, PiPlayBold, PiCameraBold, PiChatCircleDotsBold, PiMapPinBold, PiPlayFill, PiCompassFill, PiChatCircleDotsFill, PiMapPinFill, PiCameraFill, PiMagnifyingGlassBold, PiUserPlusBold, PiBellBold, PiSpeakerHighBold, PiSpeakerSlashBold } from 'react-icons/pi';
-import { Avatar, Back, IconBtn, closeSheets, toast } from '../shared/ui.jsx';
+import { Avatar, Back, Btn, IconBtn, closeSheets, sheet, toast, tryIt } from '../shared/ui.jsx';
 import { cx, keep, native } from '../shared/util.js';
-import { media } from '../shared/api.js';
+import { api, media } from '../shared/api.js';
 import { app, bus, unreadChats, useMe } from './state.js';
 import { back, go, nav, tab } from './nav.jsx';
 import { appCam } from './lens.js';
@@ -24,10 +24,10 @@ export function TabHead({ title, news, glass, pull }) { // glass: over a picture
 }
 const ITEMS = [['explore', 'اكسبلور', PiCompassBold, PiCompassFill], ['blinks', 'البلينكسات', PiPlayBold, PiPlayFill], ['camera', 'الكاميرا', PiCameraBold, PiCameraFill], ['chats', 'المحادثات', PiChatCircleDotsBold, PiChatCircleDotsFill], ['ads', 'حولك', PiMapPinBold, PiMapPinFill]];
 export function TabBar() { // the same five places on every page; under the camera it is glass
-  const { tab: cur, bare, eye } = nav.use(), dark = cur === 'explore', n = app.use((s) => unreadChats(s.chats)), cam = cur === 'camera'; if (cam && bare) return null;
-  return <nav className={cx('tabbar', (cam || dark) && 'dark', (eye || dark) && 'moving')} aria-label="الأقسام">{ITEMS.map(([k, l, I, F]) => <button key={k} className={cx(cur === k && 'on')} aria-label={l} aria-current={cur === k ? 'page' : undefined} onPointerDown={k === 'camera' && !cam && appCam ? () => appCam('warm') : undefined} onClick={() => (cur !== k ? tab(k) : k === 'explore' ? bus.emit('again') : k === 'ads' && document.querySelector('.page.on .around') ? bus.emit('recenter') : document.querySelector('.page.on .body')?.scrollTo({ top: 0, behavior: 'smooth' }))}>{cur === k ? <F /> : <I />}<span aria-hidden="true">{l}</span>{k === 'chats' && n > 0 && <b className="pip" aria-label={`${n} غير مقروءة`}>{n > 99 ? '99+' : n}</b>}</button>)}</nav>;
+  const { tab: cur, bare, eye } = nav.use(), dark = cur === 'explore', n = app.use((s) => unreadChats(s.chats)), fresh = app.use((s) => s.tales > s.talesSeen), cam = cur === 'camera'; if (cam && bare) return null;
+  return <nav className={cx('tabbar', (cam || dark) && 'dark', (eye || dark) && 'moving')} aria-label="الأقسام">{ITEMS.map(([k, l, I, F]) => <button key={k} className={cx(cur === k && 'on')} aria-label={l} aria-current={cur === k ? 'page' : undefined} onPointerDown={k === 'camera' && !cam && appCam ? () => appCam('warm') : undefined} onClick={() => (cur !== k ? tab(k) : k === 'explore' ? bus.emit('again') : k === 'ads' && document.querySelector('.page.on .around') ? bus.emit('recenter') : document.querySelector('.page.on .body')?.scrollTo({ top: 0, behavior: 'smooth' }))}>{cur === k ? <F /> : <I />}<span aria-hidden="true">{l}</span>{k === 'chats' && n > 0 && <b className="pip" aria-label={`${n} غير مقروءة`}>{n > 99 ? '99+' : n}</b>}{k === 'blinks' && fresh && cur !== k && <b className="pip dotp" aria-label="بلينكسات جديدة" />}</button>)}</nav>;
 }
-export const Screen = ({ title, children, end, plain, foot, cls, onBack, sub }) => <div className={cx('screen', plain && 'plain', cls)}><header className="bar"><IconBtn label="رجوع" onClick={onBack || back}><Back /></IconBtn><div className="bar-t"><h1>{title}</h1>{sub && <small>{sub}</small>}</div><div className="bar-e">{end}</div></header><div className="body">{children}</div>{foot && <div className="foot">{foot}</div>}</div>;
+export const Screen = ({ title, children, end, plain, foot, cls, onBack, sub }) => <div className={cx('screen', plain && 'plain', cls)}><header className="bar">{onBack !== null && <IconBtn label="رجوع" onClick={onBack || back}><Back /></IconBtn>}<div className="bar-t"><h1>{title}</h1>{sub && <small>{sub}</small>}</div><div className="bar-e">{end}</div></header><div className="body">{children}</div>{foot && <div className="foot">{foot}</div>}</div>;
 
 // ---- photo or video with its filter and drawing on top
 export const wide = (m) => m.kind === 'video' && !!m.w && m.w / m.h > 0.8; // a video filmed sideways is shown whole, not cut to its middle
@@ -42,14 +42,17 @@ export function Shot({ m, fx, overlay, sound, k, ok, play = true, loop, muted, o
 export const Words = ({ text }) => String(text || '').split(/(#[\p{L}\p{N}_]{2,30}|@[a-zA-Z0-9][a-zA-Z0-9._]{0,22}[a-zA-Z0-9]|@[a-zA-Z0-9])/u).map((x, i) => (i % 2 ? <button key={i} type="button" className="tagw" onClick={(e) => { e.stopPropagation(); closeSheets(); if (x[0] === '#') go('tag', { word: x.slice(1) }); else go('user', { name: x.slice(1).toLowerCase() }); }}>{x}</button> : x));
 export const Thumb = ({ m, fx, overlay, cls, alt = '' }) => (m ? <span className={cx('thumb', cls)}>{m.thumb || m.kind === 'image' ? <img src={media(m.id, m.thumb)} alt={alt} loading="lazy" draggable="false" style={{ filter: fxCss(fx) }} /> : <video src={media(m.id) + '#t=0.1'} preload="metadata" muted playsInline style={{ filter: fxCss(fx) }} />}{overlay && <img className="over" src={media(overlay)} alt="" loading="lazy" />}</span> : <span className={cx('thumb none', cls)} />);
 export const Sound = ({ on, set }) => <IconBtn label={on ? 'كتم الصوت' : 'تشغيل الصوت'} onClick={(e) => { e.stopPropagation(); set(!on); }}>{on ? <PiSpeakerHighBold /> : <PiSpeakerSlashBold />}</IconBtn>;
+export const toHost = () => tryIt(async () => { const r = await api('/api/host', {}); go('chat', { id: r.id }); }); // the chat with the people behind the app
 export async function share(url, text) { const u = new URL(url, location.origin).href; if (navigator.share) { try { await navigator.share({ url: u, text }); return; } catch (e) { if (e.name === 'AbortError') return; } } const { copy } = await import('../shared/util.js'); toast((await copy(u)) ? 'انتسخ الرابط' : u); }
+// before the phone puts its question: what the position is for. One way on, and the answer is given to the phone
+const why = () => sheet((close) => <div className="geoask"><span className="mappin"><PiMapPinFill /></span><h3>خلّنا نوريك اللي حولك</h3><p>نستخدم موقعك عشان نطلع لك أقرب العروض والأماكن، وكم تبعد عنك.</p><p>أصدقاؤك ما يشوفون مكانك إلا إذا شغّلته أنت من الخريطة.</p><Btn cls="wide" onClick={() => close(true)}>متابعة</Btn></div>, { stuck: true });
 // the person's position, asked for only when a feature needs it, and known to all of them once one has it. ask: look by itself where that disturbs nobody;
 // first: this page is about what is near, so it may put the question, one time. The iPhone app cannot be asked what was allowed: it remembers
 export function useGeo(ask, first) {
   const g = app.use((s) => s.geo) || null, [e, bad] = useState(null);
   const get = () => new Promise((ok, no) => { if (!navigator.geolocation) return no(new Error('جهازك ما يدعم تحديد الموقع')); return navigator.geolocation.getCurrentPosition((p) => { const x = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() }; app.set({ geo: x }); keep.set('geo', 1); bad(null); ok(x); }, (x) => { if (x.code === 1) keep.set('geo', 0); const er = new Error(x.code === 1 ? `اسمح للتطبيق بالوصول لموقعك من إعدادات ${native ? 'الآيفون' : 'المتصفح'}` : 'ما قدرنا نحدد موقعك. جرّب مرة ثانية.'); bad(er); no(er); }, { enableHighAccuracy: true, timeout: 12e3, maximumAge: 60e3 }); });
   useEffect(() => {
-    if (!ask || (g && Date.now() - g.at < 300e3)) return; const quiet = () => { get().catch(() => {}); }, was = keep.get('geo'), once = () => { if (first && was === undefined && !keep.get('geoasked')) { keep.set('geoasked', 1); quiet(); } };
+    if (!ask || (g && Date.now() - g.at < 300e3)) return; const quiet = () => { get().catch(() => {}); }, was = keep.get('geo'), once = () => { if (first && was === undefined && !keep.get('geoasked')) { keep.set('geoasked', 1); why().then(quiet); } };
     if (native) { if (was === 1) quiet(); else once(); } else if (!navigator.permissions) once(); else navigator.permissions.query({ name: 'geolocation' }).then((p) => (p.state === 'granted' ? quiet() : p.state === 'prompt' && once())).catch(once);
   }, [ask]);
   return { geo: g, get, error: e };

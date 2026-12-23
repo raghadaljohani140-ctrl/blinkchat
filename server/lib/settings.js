@@ -16,6 +16,7 @@ export const DEFAULTS = {
   mail: { key: '', from: '', name: 'BLINKCHAT' },
   apple: { key: '', keyId: '', teamId: '' },
   keep: { snapHours: 24, snapDays: 30, backups: 7 },
+  hello: { on: true, pic: '', text: 'هلا {الاسم} 👋\nمعك فريق بلينك. أي سؤال أو مشكلة اكتبها هنا ونرد عليك.\n\nابدأ بهذي الثلاث:\n1. افتح اللقطة اللي تحت، وشوفها وهي تختفي.\n2. أضف أصدقاءك من زر الأصدقاء فوق.\n3. افتح «حولك» وشوف العروض القريبة منك.' }, // what a new account finds in its chats: lib/host.js
   filter: { on: true, words: '' },
 };
 // never sent to the app, and shown masked in the admin panel

@@ -47,7 +47,7 @@ export const user = (id) => one('SELECT * FROM users WHERE id=?', id);
 export const alive = (id) => { const u = user(id); return u && u.state !== 'deleted' ? u : null; };
 export function card(u) {
   if (!u || u.state === 'deleted') return { id: u?.id || 0, username: '', name: 'حساب محذوف', avatar: null, gone: true };
-  return { id: u.id, username: u.username, name: u.name, avatar: u.avatar, look: u.avatar ? undefined : json(u.character, undefined), plus: isPlus(u) || undefined, verified: !!u.verified || undefined, demo: !!u.demo || undefined, shop: u.account === 'merchant' || undefined };
+  return { id: u.id, username: u.username, name: u.name, avatar: u.avatar, look: u.avatar ? undefined : json(u.character, undefined), plus: isPlus(u) || undefined, verified: !!u.verified || undefined, demo: !!u.demo || undefined, shop: u.account === 'merchant' || undefined, host: u.account === 'host' || undefined };
 }
 export const cardOf = (id) => card(user(id));
 

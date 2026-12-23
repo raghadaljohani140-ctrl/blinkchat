@@ -20,7 +20,7 @@ export function mayMessage(me, other) {
   if (!u || u.state === 'deleted') fail(404, 'gone', 'هذا الحساب غير موجود');
   if (u.state !== 'active') fail(403, 'denied', 'هذا الحساب موقوف حاليًا');
   if (blocked(me, other)) fail(403, 'blocked', 'ما تقدر تراسل هذا الحساب');
-  if (areFriends(me, other) || prefs(u).privacy.contact === 'everyone' || u.account === 'merchant') return u;
+  if (areFriends(me, other) || prefs(u).privacy.contact === 'everyone' || u.account === 'merchant' || u.account === 'host') return u;
   // someone who wrote to you first can always be answered
   const c = one('SELECT id FROM convs WHERE pair=?', pair(me, other).join(':'));
   if (c && one('SELECT 1 FROM messages WHERE conv=? AND sender=? LIMIT 1', c.id, other)) return u;
@@ -85,7 +85,7 @@ export function post(conv, sender, { kind = 'text', body = '', mediaId = null, m
     return one('SELECT * FROM messages WHERE id=?', id);
   });
   const s = user(sender), people = memberIds(conv);
-  if (kind === 'snap') { points(sender, 1); if (c.kind === 'dm') { const o = otherOf(c, sender); snapSent(sender, o); points(o, 1); } }
+  if (kind === 'snap' && s.account !== 'host') { points(sender, 1); if (c.kind === 'dm') { const o = otherOf(c, sender); snapSent(sender, o); points(o, 1); } }
   for (const id of people) {
     const u = user(id); if (!u) continue;
     const mem = member(conv, id);

@@ -4,6 +4,7 @@ import { api } from '../shared/api.js';
 import { Back, Btn, Field, IconBtn, In, Logo, Seg, clearToasts, oops, tryIt, sheet, Face } from '../shared/ui.jsx';
 import { cx, digits, ymd } from '../shared/util.js';
 import { setMe, start, useConfig } from './state.js';
+import { nav } from './nav.jsx';
 import { Legal } from './legal.jsx';
 
 export function NameCheck({ value, onChange, onState, mine }) {
@@ -26,7 +27,7 @@ export function Auth() {
 function Join({ back }) {
   const config = useConfig(), [step, set] = useState(0), [f, put] = useState({ name: '', birth: '', gender: '', username: '', contact: '', pass: '', terms: false }), [nm, setNm] = useState(null), up = (k) => (v) => put((x) => ({ ...x, [k]: v })), min = config?.minAge || 13;
   const ok = [f.name.trim().length > 1 && !!f.birth, !!nm?.ok, f.contact.trim().length > 5 && f.pass.length > 7 && f.terms][step];
-  const next = async () => { if (step < 2) return set(step + 1); try { enter(await api('/api/auth/register', f)); } catch (e) { oops(e); if (/^name_/.test(e.code)) set(1); if (e.code === 'too_young') set(0); } return undefined; };
+  const next = async () => { if (step < 2) return set(step + 1); try { const r = await api('/api/auth/register', f); nav.set({ hold: true }); enter(r); } catch (e) { oops(e); if (/^name_/.test(e.code)) set(1); if (e.code === 'too_young') set(0); } return undefined; };
   return <Page title={['عرّفنا عليك', 'اختر يوزرك', 'أمّن حسابك'][step]} sub={['اسمك يظهر لأصدقائك، وتاريخ ميلادك ما يشوفه أحد.', 'من 4 إلى 24 خانة: حروف إنجليزية وأرقام ونقطة وشرطة سفلية.', 'برقم الجوال أو الإيميل فقط.'][step]} back={() => (step ? set(step - 1) : back())}>
     <div className="steps">{[0, 1, 2].map((i) => <i key={i} className={cx(i <= step && 'on')} />)}</div>
     <form onSubmit={(e) => { e.preventDefault(); if (ok) next(); }}>

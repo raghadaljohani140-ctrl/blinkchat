@@ -24,3 +24,4 @@ body { background: var(--mist); min-height: 100%; } #root { min-height: 100vh; }
 }
 
 .a-snd { display: grid; gap: 8px; } @media (min-width: 900px) { .a-snd { grid-template-columns: 1fr auto; align-items: center; } }
+.a-hello { display: flex; align-items: center; gap: 16px; } .a-hello .a-shot { width: 92px; height: 164px; flex: none; } .a-hello > div { display: grid; justify-items: start; gap: 7px; } .a-hello small { display: block; }

@@ -23,6 +23,7 @@ import { callCount } from './chats.js';
 import { importOsm } from '../lib/osm.js';
 import { checkKey, readKey } from '../lib/apns.js';
 import { demoState } from '../demo.js';
+import { answer, hello, helloPic, tell } from '../lib/host.js';
 import { dropComment } from '../lib/talk.js';
 
 export function audit(c, action, target = '', details = '') { run('INSERT INTO audit(admin,action,target,details,ip,created_at) VALUES(?,?,?,?,?,?)', c.me, action, String(target), String(details).slice(0, 500), c.ip, now()); }
@@ -41,7 +42,7 @@ POST('/api/admin/leave', { admin: 'any' }, (c) => { run('UPDATE sessions SET adm
 
 // ---- overview: every number comes from the database
 const series = (name, d, n) => Array.from({ length: n }, (_, i) => val('SELECT n FROM counters WHERE day=? AND name=?', d - n + 1 + i, name) || 0);
-const REAL = "state<>'deleted' AND demo=0";
+const REAL = "state<>'deleted' AND demo=0 AND account<>'host'";
 function change(cur, prev) { return prev ? Math.round((cur - prev) / prev * 1000) / 10 : null; }
 export const revenue = (from, to) => {
   const pay = (k) => val('SELECT COALESCE(SUM(amount),0) FROM payments WHERE kind=? AND state=\'approved\' AND handled_at>=? AND handled_at<?', k, from, to), ads = val('SELECT COALESCE(SUM(spent),0) FROM ad_days WHERE day>=? AND day<?', dayOf(from), dayOf(to));
@@ -97,7 +98,7 @@ GET('/api/admin/users', { admin: 'users' }, (c) => {
   const p = page(c), s = String(c.query.q || '').trim(), f = c.query.f || ''; let w = "state<>'deleted'"; const a = [];
   if (s) { w += " AND (search LIKE ? ESCAPE '\\' OR phone LIKE ? OR email LIKE ? OR id=?)"; const d = latinDigits(s).replace(/^0/, ''); a.push(like(s), `%${d.replace(/[%_]/g, '')}%`, `%${d.toLowerCase().replace(/[%_]/g, '')}%`, Number(d) || 0); }
   if (f === 'plus') w += ` AND plus_until>${now()}`; else if (f === 'shop') w += " AND account='merchant'"; else if (f === 'admin') w += ' AND admin_role IS NOT NULL'; else if (f === 'stopped') w += " AND state IN ('suspended','banned')"; else if (f === 'verified') w += ' AND verified=1'; else if (f === 'demo') w += ' AND demo=1';
-  if (f !== 'demo') w += ' AND demo=0';
+  if (f !== 'demo') w += " AND demo=0 AND account<>'host'";
   return { ...paged(all(`SELECT * FROM users WHERE ${w} ORDER BY id DESC LIMIT ? OFFSET ?`, ...a, p.size + 1, p.off).map(uRow), p.size), total: val(`SELECT COUNT(*) FROM users WHERE ${w}`, ...a) };
 });
 GET('/api/admin/users/:id', { admin: 'users' }, (c) => {
@@ -250,11 +251,13 @@ GET('/api/admin/broadcast', { admin: 'broadcast' }, () => ({ log: all("SELECT a.
 POST('/api/admin/broadcast', { admin: 'broadcast', limit: [10, 3600] }, (c) => {
   const to = oneOf(c.body.to, Object.keys(audienceSql)), title = text(c.body.title, 80, { min: 3, name: 'العنوان' }), body = text(c.body.body, 300, { lines: true }), city = text(c.body.city, 40);
   const ids = all(`SELECT id FROM users WHERE ${REAL} AND state='active' AND ${audienceSql[to].replace('@now', String(now())).replace('@city', '?')}`, ...(to === 'city' ? [city] : [])).map((r) => r.id);
-  let i = 0; const step = () => { for (const id of ids.slice(i, i + 200)) note(id, 'news', { title, body, link: '/notes' }); i += 200; if (i < ids.length) setTimeout(step, 250); }; step();
-  audit(c, 'broadcast', title, `${ids.length} مستخدم${to === 'city' ? ' · ' + city : ''}`); return { sent: ids.length };
+  let i = 0; const chat = c.body.as === 'chat', step = () => { for (const id of ids.slice(i, i + 200)) if (chat) tell(id, [title, body].filter(Boolean).join('\n')); else note(id, 'news', { title, body, link: '/notes' }); i += 200; if (i < ids.length) setTimeout(step, 250); }; step();
+  audit(c, 'broadcast', title, `${ids.length} مستخدم${to === 'city' ? ' · ' + city : ''}${chat ? ' · في المحادثات' : ''}`); return { sent: ids.length };
 });
-GET('/api/admin/tickets', { admin: 'support' }, (c) => { const p = page(c), f = c.query.f === 'closed' ? "state<>'open'" : "state='open'"; return paged(all(`SELECT * FROM tickets WHERE ${f} ORDER BY id DESC LIMIT ? OFFSET ?`, p.size + 1, p.off).map((t) => ({ id: t.id, user: card(user(t.user)), kind: t.kind, body: t.body, media: t.media, state: t.state, reply: t.reply, at: t.created_at })), p.size); });
-POST('/api/admin/tickets/:id', { admin: 'support' }, (c) => { const t = one('SELECT * FROM tickets WHERE id=?', int(c.params.id, 1, 1e12)); if (!t) notFound(); const reply = text(c.body.reply, 1000, { min: 2, name: 'الرد', lines: true }); run("UPDATE tickets SET state='closed', reply=?, handled_by=?, handled_at=? WHERE id=?", reply, c.me, now(), t.id); note(t.user, 'system', { title: 'رد الدعم الفني', body: reply.slice(0, 200), link: '/settings/support' }); audit(c, 'ticket.reply', t.id); return { ok: true }; });
+GET('/api/admin/tickets', { admin: 'support' }, (c) => { const p = page(c), f = c.query.f === 'closed' ? "state<>'open'" : "state='open'"; return paged(all(`SELECT * FROM tickets WHERE ${f} ORDER BY id DESC LIMIT ? OFFSET ?`, p.size + 1, p.off).map((t) => ({ id: t.id, user: card(user(t.user)), kind: t.kind, body: t.body, media: t.media, pics: all("SELECT media FROM media_refs WHERE scope='ticket' AND ref=?", t.id).map((r) => r.media), state: t.state, reply: t.reply, at: t.created_at })), p.size); });
+POST('/api/admin/tickets/:id', { admin: 'support' }, (c) => { const t = one('SELECT * FROM tickets WHERE id=?', int(c.params.id, 1, 1e12)); if (!t) notFound();
+  if (t.kind === 'chat' && c.body.done) { run("UPDATE tickets SET state='closed', handled_by=?, handled_at=? WHERE id=?", c.me, now(), t.id); audit(c, 'ticket.done', t.id); return { ok: true }; } // «thank you» needs no answer
+  const reply = text(c.body.reply, 1000, { min: 2, name: 'الرد', lines: true }); run("UPDATE tickets SET state='closed', reply=?, handled_by=?, handled_at=? WHERE id=?", reply, c.me, now(), t.id); if (t.kind === 'chat') answer(t.user, reply); else note(t.user, 'system', { title: 'رد الدعم الفني', body: reply.slice(0, 200), link: '/settings/support' }); audit(c, 'ticket.reply', t.id); return { ok: true }; });
 
 // ---- supervisors (owner only)
 GET('/api/admin/team', { admin: 'admins' }, () => ({ list: all("SELECT * FROM users WHERE admin_role IS NOT NULL ORDER BY admin_role='owner' DESC, id").map((u) => ({ ...card(u), role: u.admin_role, perms: u.admin_role === 'owner' ? PERMS : json(u.admin_perms, []), seen: u.seen_at, totp: !!u.totp_on })), perms: PERMS }));
@@ -263,14 +266,15 @@ DEL('/api/admin/team/:id', { admin: 'admins' }, (c) => { if (c.user.admin_role !
 GET('/api/admin/audit', { admin: 'system' }, (c) => { const p = page(c, 60); return paged(all("SELECT a.*, u.name FROM audit a LEFT JOIN users u ON u.id=a.admin WHERE a.action NOT LIKE 'me.%' ORDER BY a.id DESC LIMIT ? OFFSET ?", p.size + 1, p.off).map((a) => ({ id: a.id, by: a.name, action: a.action, target: a.target, details: a.details, ip: a.ip, at: a.created_at })), p.size); });
 
 // ---- settings
-const GROUPS = { names: 'settings', signup: 'settings', review: 'settings', plus: 'finance', ads: 'finance', pay: 'finance', map: 'settings', support: 'settings', mail: 'settings', apple: 'settings', keep: 'system', filter: 'settings', flags: 'system', maintenance: 'system' };
+const GROUPS = { hello: 'broadcast', names: 'settings', signup: 'settings', review: 'settings', plus: 'finance', ads: 'finance', pay: 'finance', map: 'settings', support: 'settings', mail: 'settings', apple: 'settings', keep: 'system', filter: 'settings', flags: 'system', maintenance: 'system' };
 const shown = () => { const s = structuredClone(S()); s.mail.key = s.mail.key ? '••••' + s.mail.key.slice(-4) : ''; s.apple.key = s.apple.key ? '•••• محفوظ' : ''; return s; };
 // each supervisor gets the groups he may change; the map is needed by every page that draws one
 const forWho = (u) => { const s = shown(); return Object.fromEntries(Object.keys(s).filter((g) => g === 'map' || (GROUPS[g] && can(u, GROUPS[g]))).map((g) => [g, s[g]])); };
 GET('/api/admin/settings', { admin: 'any' }, (c) => ({ settings: forWho(c.user), mailOn: mailOn() }));
 POST('/api/admin/settings/:group', { admin: 'any' }, async (c) => {
   const g = c.params.group; if (!GROUPS[g]) notFound(); if (!can(c.user, GROUPS[g])) denied(); const cur = S()[g], out = { ...cur }, d = DEFAULTS[g];
-  for (const [k, v] of Object.entries(c.body)) { if (!(k in d)) continue; if (typeof d[k] === 'boolean') out[k] = !!v; else if (typeof d[k] === 'number') out[k] = num(v, k === 'lat' ? -85 : k === 'lng' ? -180 : 0, 1e6); else out[k] = text(v, g === 'filter' ? 4000 : 400); }
+  for (const [k, v] of Object.entries(c.body)) { if (!(k in d)) continue; if (typeof d[k] === 'boolean') out[k] = !!v; else if (typeof d[k] === 'number') out[k] = num(v, k === 'lat' ? -85 : k === 'lng' ? -180 : 0, 1e6); else out[k] = text(v, g === 'filter' ? 4000 : g === 'hello' ? 800 : 400, { lines: g === 'hello' }); }
+  if (g === 'hello') { if (!out.text) bad('اكتب رسالة الترحيب'); if ('pic' in c.body && c.body.pic !== cur.pic) { const f = media.take(c, c.body.pic, ['image'], { optional: true }); out.pic = f?.id || ''; if (f) media.relink(f.id, 'host', 2); else media.unlink('host', 2); } }
   if (['mail', 'apple'].includes(g) && /^••••/.test(out.key)) out.key = cur.key;
   if (g === 'apple') { out.keyId = out.keyId.replace(/\s/g, '').toUpperCase(); out.teamId = out.teamId.replace(/\s/g, '').toUpperCase(); if (out.key && !readKey(out.key)) bad('المفتاح غير صحيح. انسخ كل محتوى ملف ‎.p8 مع سطري BEGIN وEND.'); for (const [v, n] of [[out.keyId, 'Key ID'], [out.teamId, 'Team ID']]) if (v && !/^[A-Z0-9]{10}$/.test(v)) bad(`${n} يكون 10 خانات`); }
   if (g === 'names') { out.min = Math.min(8, Math.max(2, out.min)); out.max = Math.min(32, Math.max(12, out.max)); } if (g === 'signup') out.minAge = Math.min(21, Math.max(13, out.minAge)); if (g === 'map' && !/^https:\/\/[^\s"'<>]+\{z\}[^\s"'<>]*$/.test(out.tiles)) bad('رابط الخريطة غير صحيح'); if (g === 'pay') out.iban = out.iban.replace(/\s/g, '').toUpperCase(); if (g === 'pay' && out.iban && !/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(out.iban)) bad('رقم الآيبان غير صحيح'); if (g === 'ads') { out.cpm = Math.max(0.1, out.cpm); out.cap = Math.max(1, out.cap); } if (g === 'keep') { out.snapHours = Math.max(1, out.snapHours); out.snapDays = Math.max(1, out.snapDays); out.backups = Math.min(60, Math.max(2, out.backups)); }
@@ -278,6 +282,8 @@ POST('/api/admin/settings/:group', { admin: 'any' }, async (c) => {
   save(g, out); audit(c, 'settings.' + g, '', Object.keys(c.body).join(' ')); if (['flags', 'maintenance', 'plus', 'names', 'map', 'support', 'pay'].includes(g)) emitAll('config', {});
   return { settings: forWho(c.user), mailOn: mailOn(), apple: apple && { ok: apple.ok } };
 });
+GET('/api/admin/hello', { admin: 'broadcast' }, () => ({ ...S().hello, shown: media.info(helloPic()) }));
+POST('/api/admin/hello', { admin: 'broadcast', limit: [20, 600] }, (c) => ({ id: hello(c.me, true) })); // the greeting comes to whoever changes it, to be looked at
 POST('/api/admin/mail/test', { admin: 'settings', limit: [6, 600] }, async (c) => { const to = c.user.email; if (!to) bad('أضف إيميلك في حسابك أول'); const r = await sendMail(to, 'تجربة إيميل BLINKCHAT', ['إذا وصلتك هذه الرسالة فالإيميل شغال.']); if (!r.ok) fail(502, 'mail', r.message); return { ok: true, to }; });
 
 // ---- the server itself

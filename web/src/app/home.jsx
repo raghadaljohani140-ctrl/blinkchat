@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PiUsersThreeBold, PiCompassBold, PiCaretLeftBold, PiCaretDownBold, PiPlayFill, PiPlusBold, PiCameraBold, PiUserPlusBold, PiHashBold, PiHeartBold, PiPencilSimpleBold, PiTrashBold, PiDotsThreeBold, PiCameraFill, PiBookmarkSimpleBold, PiBookmarkSimpleFill } from 'react-icons/pi';
 import { api, del, put } from '../shared/api.js';
 import { Btn, Empty, IconBtn, Seg, Spin, Wait, ask, pick, tryIt, useInfinite, useLoad } from '../shared/ui.jsx';
-import { ago, mmss, n, plural } from '../shared/util.js';
+import { ago, keep, mmss, n, plural } from '../shared/util.js';
 import { app, bus, me, useMe } from './state.js';
 import { back, go, tab } from './nav.jsx';
 import { Bars, Cover } from './sounds.jsx';
@@ -46,7 +46,7 @@ export function Liked() {
 }
 const KINDS = { all: 'الكل', friends: 'أصدقائي', subs: 'اللي أتابعهم', image: 'صور', video: 'فيديو' };
 export function Blinks({ here }) {
-  const my = useMe(), q = useLoad('stories', () => api('/api/stories')), [f, setF] = useState('all'), d = q.d; useEffect(() => { if (here) q.reload(); }, [here]); useEffect(() => bus.on('story', () => q.reload()), []); // it was got ready earlier: each visit asks again
+  const my = useMe(), q = useLoad('stories', () => api('/api/stories')), [f, setF] = useState('all'), d = q.d, tales = app.use((s) => s.tales); useEffect(() => { if (here && tales) { keep.set('tales', tales); app.set({ talesSeen: tales }); } }, [here, tales]); /* what is new has been looked at: its point goes */ useEffect(() => { if (here) q.reload(); }, [here]); useEffect(() => bus.on('story', () => q.reload()), []); // it was got ready earlier: each visit asks again
    useEffect(() => bus.on('open', () => q.reload()), []); useEffect(() => bus.on('seen', () => q.reload()), []);
   const latest = (d?.latest || []).filter((s) => f === 'all' || (f === 'friends' ? s.friend : f === 'subs' ? !s.friend : f === 'image' ? s.kind === 'image' : s.kind === 'video')), play = (list, i) => go('story', { list: list.slice(i).map(one) }), kind = () => pick(Object.entries(KINDS).map(([v, label]) => ({ label, on: f === v, do: () => setF(v) })));
   return <><TabHead title="البلينكسات" news={q.reload} /><div className="body pad"><Wait q={q}>{() => <>

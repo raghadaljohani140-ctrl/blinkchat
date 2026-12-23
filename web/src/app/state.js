@@ -3,7 +3,7 @@ import { api, live, onSignedOut, stopLive } from '../shared/api.js';
 import { closeSheets, forgetAll, toast } from '../shared/ui.jsx';
 import { keep } from '../shared/util.js';
 
-export const app = createStore({ me: undefined, config: null, chats: keep.get('chats', null), unread: 0, online: new Set(), call: null, reqs: 0, newBuild: false, tune: null }); // tune: the sound chosen for the next shot
+export const app = createStore({ me: undefined, config: null, chats: keep.get('chats', null), unread: 0, online: new Set(), call: null, reqs: 0, pals: undefined, tales: 0, talesSeen: keep.get('tales', 0), newBuild: false, tune: null }); // tune: the sound chosen for the next shot
 export const me = () => app.get().me;
 export const useMe = () => app.use((s) => s.me);
 export const useConfig = () => app.use((s) => s.config);
@@ -28,18 +28,21 @@ let t1; const soon = (fn, ms = 120) => { clearTimeout(t1); t1 = setTimeout(fn, m
 export async function loadChats() { try { const r = await api('/api/chats'); app.set({ chats: r.list }); keep.set('chats', r.list.slice(0, 40)); badge(); } catch (e) { if (e.code === 'off') app.set({ chats: [] }); } }
 export const unreadChats = (l) => (l || []).filter((c) => (c.unread || c.snaps) && !c.muted).length;
 function badge() { const c = unreadChats(app.get().chats); try { if (c) navigator.setAppBadge?.(c); else navigator.clearAppBadge?.(); } catch { /* not supported */ } }
-export async function loadReqs() { try { const r = await api('/api/friends'); app.set({ reqs: r.got.length }); bus.emit('friends', r); } catch { /* shown on its own page */ } }
+export async function loadReqs() { try { const r = await api('/api/friends'); app.set({ reqs: r.got.length, pals: r.friends.length }); bus.emit('friends', r); } catch { /* shown on its own page */ } }
+
+async function loadTales() { try { app.set({ tales: (await api('/api/stories/new')).at }); } catch { /* the section itself says what is wrong */ } }
+bus.on('seen', () => { if (me()) loadTales(); });
 
 export function start() {
-  loadChats(); loadReqs(); api('/api/online').then((r) => app.set({ online: new Set(r.list) })).catch(() => {});
+  loadChats(); loadReqs(); loadTales(); api('/api/online').then((r) => app.set({ online: new Set(r.list) })).catch(() => {});
   live((e) => {
-    if (e.t === 'open') { loadChats(); bus.emit('open'); return; }
+    if (e.t === 'open') { loadChats(); loadTales(); bus.emit('open'); return; }
     if (['msg', 'got', 'read', 'myread', 'upd', 'gone', 'conv'].includes(e.t)) { bus.emit('chat', e); soon(loadChats); if (e.t === 'msg' && e.msg.from !== me()?.id && e.msg.kind !== 'system') chime(e.conv); return; }
     if (e.t === 'here') { const o = new Set(app.get().online); if (e.on) o.add(e.user); else o.delete(e.user); app.set({ online: o }); bus.emit('here', e); return; }
     if (e.t === 'friends') { loadReqs(); soon(loadChats); return; }
     if (e.t === 'note') { app.set({ unread: e.unread }); bus.emit('note', e.note); return; }
     if (e.t === 'me' || e.t === 'config') { refreshMe(); return; }
-    if (e.t === 'story' && e.user === me()?.id) refreshMe().catch(() => {}); // my circle shows my newest one
+    if (e.t === 'story') { if (e.user === me()?.id) refreshMe().catch(() => {}); /* my circle shows my newest one */ else loadTales(); }
     if (e.t === 'reload') { app.set({ newBuild: true }); return; }
     bus.emit(e.t, e);
   }, () => !!app.get().call);
@@ -47,7 +50,7 @@ export function start() {
 export async function signOut(local) {
   stopLive(); try { const r = await navigator.serviceWorker?.getRegistration(), s = await r?.pushManager?.getSubscription(); if (s) { if (!local) await api('/api/push', { endpoint: s.endpoint }, 'DELETE').catch(() => {}); await s.unsubscribe(); } } catch { /* no notifications on this device */ }
   if (!local) await api('/api/auth/logout', {}).catch(() => {});
-  forgetAll(); closeSheets(); keep.set('chats', null); keep.set('me', null); app.set({ me: null, chats: null, unread: 0, reqs: 0, call: null, online: new Set() }); history.replaceState(null, '', '/');
+  forgetAll(); closeSheets(); keep.set('chats', null); keep.set('me', null); keep.set('tales', 0); app.set({ me: null, chats: null, unread: 0, reqs: 0, pals: undefined, tales: 0, talesSeen: 0, call: null, online: new Set() }); history.replaceState(null, '', '/');
 }
 onSignedOut(() => { if (me()) { signOut(true); toast('انتهت جلستك على هذا الجهاز. سجّل الدخول مرة ثانية.', 'bad'); } });
 

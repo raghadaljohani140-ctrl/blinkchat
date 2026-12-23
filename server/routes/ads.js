@@ -60,7 +60,7 @@ GET('/api/my/ads', (c) => {
 // how many people the targeting really matches today, and how many views the money buys
 POST('/api/my/ads/reach', (c) => {
   const b = c.body, a = { gender: oneOf(b.gender, ['all', 'm', 'f'], 'all'), age_min: int(b.ageMin, 18, 50, 18), age_max: int(b.ageMax, 18, 50, 50), cities: JSON.stringify(Array.isArray(b.cities) ? b.cities : []), interests: JSON.stringify(Array.isArray(b.interests) ? b.interests : []) };
-  const people = all("SELECT id,birth,gender,city,interests,prefs FROM users WHERE state='active' AND id<>? AND demo=0", c.me).filter((u) => matches(a, u)).length, starts = strDay(b.starts) ?? dayOf(), ends = strDay(b.ends) ?? starts;
+  const people = all("SELECT id,birth,gender,city,interests,prefs FROM users WHERE state='active' AND id<>? AND demo=0 AND account<>'host'", c.me).filter((u) => matches(a, u)).length, starts = strDay(b.starts) ?? dayOf(), ends = strDay(b.ends) ?? starts;
   const sum = money(b.budgetKind === 'total' ? num(b.budget, 0, 1e6, 0) : num(b.budget, 0, 1e6, 0) * Math.max(1, ends - starts + 1));
   return { people, total: sum, views: Math.floor(sum / S().ads.cpm * 1000), days: Math.max(1, ends - starts + 1) };
 });

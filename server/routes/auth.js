@@ -1,9 +1,9 @@
 import { all, count, one, run, tx, val } from '../db.js';
-import { DAY, ageFrom, bad, dayOf, email, fail, fold, json, latinDigits, now, oneOf, phone, text } from '../lib/util.js';
+import { DAY, ageFrom, bad, dayOf, email, fail, fold, json, latinDigits, log, now, oneOf, phone, text } from '../lib/util.js';
 import { DEL, GET, PATCH, POST, forget, limit } from '../lib/http.js';
 import { S } from '../lib/settings.js';
 import { checkPass, checkTotp, clearCookie, endOthers, endSession, hashPass, makeCode, newTotp, startSession, useCode } from '../lib/auth.js';
-import { counts, isPlus, mergePrefs, owner, prefs, user } from '../lib/people.js';
+import { counts, isPlus, mergePrefs, owner, pair, prefs, user } from '../lib/people.js';
 import { dropUser } from '../lib/live.js';
 import { look, mustBeFree } from '../lib/names.js';
 import { mailOn, sendMail } from '../lib/mail.js';
@@ -12,6 +12,8 @@ import { unread } from '../lib/notify.js';
 import { publicKey } from '../lib/push.js';
 import { forgetTaste } from '../lib/taste.js';
 import { recount as recountTalk } from '../lib/talk.js';
+import { dropMedia } from '../lib/chat.js';
+import { hello, host, hostUp } from '../lib/host.js';
 import { VERSION, cfg } from '../config.js';
 
 
@@ -70,6 +72,7 @@ POST('/api/auth/register', { auth: false, flag: 'signup', limit: [60, 3600] }, a
     return createUser({ username, name, phone: p, email: e, pass, birth, gender, city: text(b.city, 40), open: ageFrom(birth) >= 18 });
   });
   count('signup', 1, dayOf());
+  try { hello(uid); } catch (e) { log('ERROR hello', e?.stack || e); } // an account is made whether or not somebody greets it
   startSession(c, uid);
   if (e && mailOn()) sendCode(uid, 'email', e).catch(() => {});
   return { user: meView(user(uid)) };
@@ -137,7 +140,7 @@ POST('/api/setup', { auth: false, always: true, limit: [15, 900] }, async (c) =>
   passRule(b.pass); if ([...b.pass].length < 10) bad('كلمة مرور المالك 10 خانات على الأقل');
   if (!useCode(null, 'setup', latinDigits(b.code).trim())) fail(400, 'wrong_code', 'رمز الإعداد غير صحيح أو انتهى');
   const uid = createUser({ username: r.name, name, phone: p, email: e, pass: await hashPass(b.pass), birth: null, gender: '', admin: 'owner' });
-  run('UPDATE users SET verified=1 WHERE id=?', uid);
+  run('UPDATE users SET verified=1 WHERE id=?', uid); hostUp(); hello(uid);
   startSession(c, uid, { admin: true });
   if (b.demo) { const { loadDemo } = await import('../demo.js'); await loadDemo(uid); }
   return { user: meView(user(uid)) };
@@ -262,7 +265,7 @@ export function eraseUser(id) {
   tx(() => {
     const files = all('SELECT id FROM media WHERE owner=?', id).map((r) => r.id), rated = all('SELECT place FROM reviews WHERE user=?', id), said = all('SELECT DISTINCT story FROM story_comments WHERE user=?', id), liked = all('SELECT DISTINCT comment FROM comment_likes WHERE user=?', id);
     for (const t of ['push_subs', 'codes', 'name_requests', 'follows', 'memories', 'checkins', 'reviews', 'place_follows', 'place_saves', 'locations', 'notes', 'tickets', 'ad_saves', 'ad_likes', 'ad_alerts', 'stories', 'story_comments', 'members', 'blocks', 'story_views', 'story_likes', 'snap_views', 'saved_msgs', 'ad_seen', 'sound_saves', 'comment_likes', 'talk_seen']) run(`DELETE FROM ${t} WHERE user=?`, id);
-    run('DELETE FROM sounds WHERE owner=?', id);
+    run('DELETE FROM sounds WHERE owner=?', id); const h = one('SELECT id FROM convs WHERE pair=?', pair(host(), id).join(':')); if (h) { all('SELECT * FROM messages WHERE conv=?', h.id).forEach(dropMedia); run('DELETE FROM convs WHERE id=?', h.id); } // the greeting has the name in it
     run('DELETE FROM follows WHERE target=?', id); run('DELETE FROM friends WHERE a=? OR b=?', id, id);
     run("UPDATE messages SET body='', media=NULL, meta='{}', deleted=1 WHERE sender=?", id);
     run("UPDATE ads SET state='ended' WHERE owner=?", id); run('UPDATE places SET owner=NULL WHERE owner=?', id); run('DELETE FROM merchants WHERE user=?', id);

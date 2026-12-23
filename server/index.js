@@ -19,6 +19,7 @@ import './routes/chats.js';
 import './routes/stories.js';
 import './routes/sounds.js';
 import { plant } from './lib/sounds.js';
+import { hello, hostUp } from './lib/host.js';
 import './routes/places.js';
 import './routes/ads.js';
 import './routes/admin.js';
@@ -79,6 +80,7 @@ if (cmd === 'reviewer') { // an account for Apple's reviewer: made once, and eac
 if (cmd) { console.error('setup-code | owner-code | backup | push-test | reviewer'); process.exit(2); }
 
 clearHalfUploads();
+try { if (hostUp()) hello(owner().id); } catch (e) { log('ERROR hello', e?.stack || e); } // the owner has what everybody finds after signing up
 const server = createServer();
 server.listen(cfg.port, cfg.host, () => { log(`BLINKCHAT ${VERSION} listening on ${cfg.host}:${cfg.port}`); startJobs(); });
 let stopping = false;

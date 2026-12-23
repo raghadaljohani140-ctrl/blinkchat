@@ -55,11 +55,15 @@ GET('/api/places', { flag: 'places' }, (c) => {
   const rows = all(`${sql} ORDER BY ${sort === 'new' ? 'id DESC' : `(featured_until>${now()}) DESC, (stars*MIN(ratings,20)) DESC, id DESC`} LIMIT 31 OFFSET ?`, ...a, off);
   return { list: rows.slice(0, 30).map((p) => placeCard(p, c.me, from)), more: rows.length > 30 };
 });
+// where people went this week, three different ones at least: worked out anew every ten minutes, and a visit that makes it three counts at once
+let hot = { at: 0, by: new Set() }; const week = () => now() - 7 * DAY;
+function busy() { if (now() - hot.at > 600e3) hot = { at: now(), by: new Set(all('SELECT place FROM checkins WHERE created_at>? GROUP BY place HAVING COUNT(DISTINCT user)>2 ORDER BY COUNT(DISTINCT user) DESC LIMIT 300', week()).map((r) => r.place)) }; return hot.by; }
 GET('/api/places/box', { flag: 'map' }, (c) => {
   const n = num(c.query.n, -90, 90), s = num(c.query.s, -90, 90), e = num(c.query.e, -180, 180), w = num(c.query.w, -180, 180), cat = CATS.includes(c.query.cat) ? c.query.cat : '';
-  const rows = all(`SELECT * FROM places WHERE state='live' AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? ${cat ? 'AND category=?' : ''} ORDER BY (featured_until>?) DESC, ratings DESC, id LIMIT 250`, s, n, w, e, ...(cat ? [cat] : []), now());
+  const rows = all(`SELECT * FROM places WHERE state='live' AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? ${cat ? 'AND category=?' : ''} ORDER BY (featured_until>?) DESC, ratings DESC, id LIMIT 250`, s, n, w, e, ...(cat ? [cat] : []), now()), B = busy(), have = new Set(rows.map((p) => p.id));
+  if (rows.length === 250) for (const id of B) if (!have.has(id)) { const p = one("SELECT * FROM places WHERE id=? AND state='live'", id); if (p && p.lat >= s && p.lat <= n && p.lng >= w && p.lng <= e && (!cat || p.category === cat)) rows.push(p); }
   const d = dayOf(), best = new Map(); for (const o of all("SELECT o.* FROM offers o JOIN places p ON p.id=o.place WHERE o.state='live' AND p.state='live' AND o.starts<=? AND o.ends>=? AND p.lat BETWEEN ? AND ? AND p.lng BETWEEN ? AND ? ORDER BY o.percent, o.id LIMIT 3000", d, d - 1, s, n, w, e)) if (onNow(when(o))) best.set(o.place, pinOf(o));
-  return { list: rows.map((p) => ({ id: p.id, name: p.name, category: p.category, lat: p.lat, lng: p.lng, pin: best.get(p.id), featured: p.featured_until > now() || undefined, stars: Math.round(p.stars * 10) / 10 })), full: rows.length === 250 };
+  return { list: rows.map((p) => ({ id: p.id, name: p.name, category: p.category, lat: p.lat, lng: p.lng, pin: best.get(p.id), featured: p.featured_until > now() || undefined, hot: B.has(p.id) || undefined, stars: Math.round(p.stars * 10) / 10 })), full: rows.length >= 250 };
 });
 GET('/api/places/mine', (c) => {
   const L = (sql) => all(sql, c.me).map((p) => ({ ...placeCard(p, c.me), at: p.xat }));
@@ -117,7 +121,7 @@ POST('/api/places/:id/checkin', { limit: [30, 3600] }, (c) => {
   const p = findPlace(c), at = point(c.body.lat, c.body.lng), acc = num(c.body.acc, 0, 1e5, 0), d = km(at, p);
   if (d > 0.3 + Math.min(acc, 300) / 1000) fail(400, 'far', `لازم تكون في المكان عشان تسجل حضورك. أنت على بعد ${d < 1 ? Math.round(d * 1000) + ' متر' : d.toFixed(1) + ' كم'}.`);
   const last = one('SELECT * FROM checkins WHERE place=? AND user=? ORDER BY id DESC LIMIT 1', p.id, c.me); if (last && last.created_at > now() - 4 * 3600e3) bad('سجلت حضورك هنا قبل قليل');
-  run('INSERT INTO checkins(place,user,shared,created_at) VALUES(?,?,?,?)', p.id, c.me, c.body.share ? 1 : 0, now()); points(c.me, 2); count('checkin', 1, dayOf());
+  run('INSERT INTO checkins(place,user,shared,created_at) VALUES(?,?,?,?)', p.id, c.me, c.body.share ? 1 : 0, now()); points(c.me, 2); count('checkin', 1, dayOf()); if (val('SELECT COUNT(DISTINCT user) FROM checkins WHERE place=? AND created_at>?', p.id, week()) > 2) busy().add(p.id);
   return { ok: true, checkins: val('SELECT COUNT(*) FROM checkins WHERE place=?', p.id) };
 });
 DEL('/api/visits', (c) => { run('DELETE FROM checkins WHERE user=?', c.me); return { ok: true }; });

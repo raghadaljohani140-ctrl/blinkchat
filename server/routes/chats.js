@@ -10,12 +10,14 @@ import * as media from '../lib/media.js';
 import { convView, delivered, dm, dropMedia, extraPlays, listConvs, markRead, mayMessage, member, memberIds, openConv, otherOf, post, view } from '../lib/chat.js';
 import { S } from '../lib/settings.js';
 import { learn } from '../lib/taste.js';
+import { heard, hello, host, hostUp } from '../lib/host.js';
 import { brief, useOf } from '../lib/sounds.js';
 
 export const FX = ['', 'warm', 'cool', 'gold', 'rose', 'mono', 'film', 'vivid', 'dusk', 'desert', 'night', 'royal', 'pearl'];
 export const PLUS_FX = ['desert', 'night', 'royal', 'pearl'];
 export function fxRule(u, v) { const f = oneOf(v || '', FX, ''); if (PLUS_FX.includes(f) && !isPlus(u)) fail(402, 'plus', 'هذا الفلتر ضمن BLINKCHAT PLUS'); return f; }
 
+POST('/api/host', { flag: 'chat', limit: [30, 600] }, (c) => { const h = hostUp(); if (!h) notFound(); return { id: hello(c.me) || dm(h, c.me) }; }); // the chat with the people behind the app
 GET('/api/chats', { flag: 'chat' }, (c) => { delivered(c.me); return { list: listConvs(c.me) }; });
 POST('/api/chats', { flag: 'chat', limit: [60, 600] }, (c) => {
   if (c.body.user) { const u = mayMessage(c.me, int(c.body.user, 1, 1e12)); return { id: dm(c.me, u.id) }; }
@@ -57,9 +59,9 @@ function compose(c, conv, b) {
   return out;
 }
 POST('/api/chats/:id/messages', { flag: 'chat', limit: [120, 60] }, (c) => {
-  const { c: v } = openConv(int(c.params.id, 1, 1e12), c.me);
-  if (v.kind === 'dm') mayMessage(c.me, otherOf(v, c.me));
-  const m = post(v.id, c.me, compose(c, v, c.body));
+  const { c: v } = openConv(int(c.params.id, 1, 1e12), c.me), us = v.kind === 'dm' && otherOf(v, c.me) === host();
+  if (v.kind === 'dm') mayMessage(c.me, otherOf(v, c.me)); if (us && !['text', 'sticker', 'image'].includes(c.body.kind || 'text')) bad('فريق بلينك يستقبل الكتابة والصور فقط');
+  const m = post(v.id, c.me, compose(c, v, c.body)); if (us) heard(c.user, m);
   count('msg', 1, dayOf()); if (c.body.kind === 'voice') count('voice', 1, dayOf());
   return { msg: view(m, c.me, c.user) };
 });
@@ -73,7 +75,7 @@ POST('/api/share', { flag: 'chat', limit: [40, 600] }, (c) => {
 function targets(c) {
   const out = new Set();
   for (const id of (Array.isArray(c.body.users) ? c.body.users : []).map(Number).slice(0, 60)) if (Number.isInteger(id) && id !== c.me && areFriends(c.me, id)) out.add(dm(c.me, id));
-  for (const id of (Array.isArray(c.body.chats) ? c.body.chats : []).map(Number).slice(0, 60)) { const m = member(id, c.me), v = m && one('SELECT * FROM convs WHERE id=?', id); if (v && (v.kind === 'group' || !blocked(c.me, otherOf(v, c.me)))) out.add(id); }
+  for (const id of (Array.isArray(c.body.chats) ? c.body.chats : []).map(Number).slice(0, 60)) { const m = member(id, c.me), v = m && one('SELECT * FROM convs WHERE id=?', id); if (v && (v.kind === 'group' || (otherOf(v, c.me) !== host() && !blocked(c.me, otherOf(v, c.me))))) out.add(id); }
   return out;
 }
 POST('/api/chats/:id/read', (c) => { const { c: v, m } = openConv(int(c.params.id, 1, 1e12), c.me); markRead(v, m, c.me, int(c.body.id, 0, 1e15, 0)); return { ok: true }; });

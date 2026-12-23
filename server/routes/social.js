@@ -9,6 +9,7 @@ import { lastApns } from '../lib/apns.js';
 import { delivered, dm, post } from '../lib/chat.js';
 import * as media from '../lib/media.js';
 import { canSee } from './stories.js';
+import { host } from '../lib/host.js';
 
 // ---- live channel
 GET('/api/events', { always: true, stream: true }, (c) => {
@@ -33,7 +34,7 @@ GET('/api/people/suggest', (c) => {
   const seen = new Map();
   for (const f of friendIds(c.me).slice(0, 200)) for (const x of friendIds(f).slice(0, 200)) if (!mine.has(x)) seen.set(x, (seen.get(x) || 0) + 1);
   const near = [...seen].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([id, n]) => ({ u: user(id), n }));
-  for (const u of all("SELECT * FROM users WHERE state='active' AND admin_role IS NULL AND (verified=1 OR (city<>'' AND city=?)) ORDER BY verified DESC, score DESC LIMIT 30", c.user.city)) if (!mine.has(u.id) && !seen.has(u.id)) near.push({ u, n: 0 });
+  for (const u of all("SELECT * FROM users WHERE state='active' AND admin_role IS NULL AND account<>'host' AND (verified=1 OR (city<>'' AND city=?)) ORDER BY verified DESC, score DESC LIMIT 30", c.user.city)) if (!mine.has(u.id) && !seen.has(u.id)) near.push({ u, n: 0 });
   return { list: near.filter(({ u }) => u && u.state === 'active' && prefs(u).privacy.find && !blocked(c.me, u.id)).slice(0, 20).map(({ u, n }) => ({ ...card(u), mutual: n, rel: rel(c.me, u.id) })) };
 });
 
@@ -61,7 +62,7 @@ function befriend(a, b) {
   return conv;
 }
 export function friendRequest(from, to) {
-  if (from === to) bad('هذا حسابك');
+  if (from === to) bad('هذا حسابك'); if (to === host()) bad('فريق بلينك معك دايم في محادثاتك');
   if (blocked(from, to)) fail(403, 'blocked', 'ما تقدر تضيف هذا الحساب');
   const f = friendRow(from, to);
   if (f?.state === 'accepted') return { state: 'friends' };
@@ -203,7 +204,7 @@ POST('/api/tickets', { limit: [12, 3600] }, (c) => {
   if (f) media.link(f.id, 'ticket', id);
   return { ok: true, id };
 });
-GET('/api/tickets', (c) => ({ list: all('SELECT id,kind,body,state,reply,created_at at,handled_at FROM tickets WHERE user=? ORDER BY id DESC LIMIT 50', c.me) }));
+GET('/api/tickets', (c) => ({ list: all('SELECT id,kind,body,state,reply,created_at at,handled_at FROM tickets WHERE user=? AND kind<>\'chat\' ORDER BY id DESC LIMIT 50', c.me) }));
 
 // ---- uploads and files
 POST('/api/media', { raw: true, stream: true }, (c) => media.upload(c));

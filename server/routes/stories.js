@@ -77,6 +77,9 @@ GET('/api/stories', { flag: 'stories' }, (c) => {
   const top = all(`SELECT * FROM stories WHERE audience='public' AND ${LIVE} AND created_at>? ORDER BY views DESC, likes DESC LIMIT 20`, t, t - 7 * DAY).filter((s) => canSee(me, s)).slice(0, 12).map((s) => storyView(s, me));
   return { mine, friends, subs, latest, top, ads: pickAds(c.user, ['story', 'infeed'], 3) };
 });
+GET('/api/stories/new', { flag: 'stories' }, (c) => { // when the newest thing my friends posted, that I have not opened, went out: the point on the section
+  const fr = friendIds(c.me); return { at: fr.length ? all(`SELECT * FROM stories WHERE user IN (${marks(fr)}) AND ${LIVE} AND created_at>? AND NOT EXISTS (SELECT 1 FROM story_views v WHERE v.story=stories.id AND v.user=?) ORDER BY id DESC LIMIT 60`, ...fr, now(), now() - 3 * DAY, c.me).find((s) => canSee(c.me, s))?.created_at || 0 : 0 };
+});
 GET('/api/stories/liked', { flag: 'stories' }, (c) => { // what I put a heart on, while it lasts
   return { list: all(`SELECT s.* FROM story_likes l JOIN stories s ON s.id=l.story WHERE l.user=? AND s.user<>? AND s.state='live' AND (s.expires_at IS NULL OR s.expires_at>?) ORDER BY l.at DESC LIMIT 200`, c.me, c.me, now()).filter((s) => canSee(c.me, s)).map((s) => storyView(s, c.me)) };
 });
