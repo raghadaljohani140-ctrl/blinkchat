@@ -26,8 +26,8 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
   xcrun simctl install "$dev" "$T/dd/Build/Products/Debug-iphonesimulator/BLINKCHAT.app"; for p in photos-add location microphone; do xcrun simctl privacy "$dev" grant "$p" "$ID" || true; done
   ( xcrun simctl io "$dev" recordVideo --codec=h264 --force "$O/sample.mov" & r=$!; sleep 4; kill -INT "$r"; wait "$r" ) >/dev/null 2>&1 || true
   cp "$O/sample.mov" "$(xcrun simctl get_app_container "$dev" "$ID" data)/tmp/" || true
-  (cd .. && node --disable-warning=ExperimentalWarning ios/trial.mjs "$dev" "$O") & srv=$!; trap 'kill "$srv" 2>/dev/null || true' EXIT
-  for _ in $(seq 1 60); do [ -s "$O/ready.json" ] && break; sleep 1; done
+  (cd .. && exec node --disable-warning=ExperimentalWarning ios/trial.mjs "$dev" "$O" > "$O/server.log" 2>&1 < /dev/null) & srv=$!; trap 'kill "$srv" 2>/dev/null || true' EXIT   # a log of its own: node would leave this one unable to take the long pictures below
+  for _ in $(seq 1 60); do [ -s "$O/ready.json" ] && break; sleep 1; done; cat "$O/server.log"
   walk() { # NAME JS SECONDS: opens the app, runs the steps in its page, waits for their answer
     SIMCTL_CHILD_BLINK_URL="$(node -p "require('$O/ready.json').url")" SIMCTL_CHILD_BLINK_COOKIE="$(node -p "require('$O/ready.json').cookie")" SIMCTL_CHILD_BLINK_JS="$2" \
       xcrun simctl launch --terminate-running-process --console-pty "$dev" "$ID" > "$O/$1.log" 2>&1 & local l=$!
