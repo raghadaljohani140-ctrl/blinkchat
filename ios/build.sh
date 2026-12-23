@@ -8,7 +8,7 @@ project() { # the ready-made tool: Homebrew compiles it on Intel Macs, which tak
   if ! command -v xcodegen >/dev/null; then
     if curl -fsSL --retry 3 -m 120 https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o "$T/xg.zip" && unzip -qo "$T/xg.zip" -d "$T/xg" && "$T/xg/xcodegen/bin/xcodegen" --version; then export PATH="$T/xg/xcodegen/bin:$PATH"; else brew install xcodegen; fi
   fi
-  local x; x="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)"; if [ -n "$x" ] && ! xcodebuild -version | grep -q '^Xcode 2[67]'; then export DEVELOPER_DIR="$x/Contents/Developer"; fi
+  local x; x="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)"; if [ -n "$x" ] && ! [[ "$(xcodebuild -version)" == "Xcode 2"[67]* ]]; then export DEVELOPER_DIR="$x/Contents/Developer"; fi
   xcodebuild -version; xcodegen generate
 }
 
@@ -35,7 +35,7 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
   }
   walk steps "$(cat trial.js)" 240
   walk again "const ms = Math.round(performance.now()), was = document.documentElement.className; await new Promise((r) => setTimeout(r, 1500)); await fetch('/__shot/a-second-start'); return JSON.stringify({ was, ms, lens: document.documentElement.className, path: location.pathname, tab: !!document.querySelector('.tabbar.dark') });" 90
-  for f in "$O"/*.jpg; do sips -Z 900 -s formatOptions 45 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" -b 4000; echo "::endgroup::"; done   # only demo content: this log is public
+  for f in "$O"/*.jpg; do sips -Z 900 -s formatOptions 45 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo; echo "::endgroup::"; done   # only demo content: this log is public
   grep -q '"done":true' "$O/steps.log" || { echo "::error::the app did not get through its steps"; exit 1; }; echo "it went through every step"; exit 0
 fi
 
@@ -49,6 +49,7 @@ xcodebuild -project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Release
 # The archive is unsigned, and Apple's signing reads what the app may do from its signature: a local signature carries the notifications
 # permission, and the export replaces it with Apple's. Without this, phones never register for notifications.
 APP="$A/Products/Applications/BLINKCHAT.app"
+[ -f "$APP/ring-classic.wav" ] || { echo "::error::the ringtones are not in the app"; exit 1; }
 python3 - "$T/e.plist" "$APPLE_TEAM_ID" "$ID" <<'PY'
 import plistlib, sys
 f, t, i = sys.argv[1:]

@@ -2,6 +2,9 @@ import Photos
 import UIKit
 import WebKit
 
+/// The page without the bar of arrows that browsers put above the keyboard.
+final class Page: WKWebView { override var inputAccessoryView: UIView? { nil } }
+
 final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate {
     static let start: URL = {
         #if DEBUG
@@ -15,6 +18,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var ready = false, light = true
     private let place = Place()
     private let camera = Camera()
+    private let video = Video()
+    private let soft = UIImpactFeedbackGenerator(style: .light), firm = UIImpactFeedbackGenerator(style: .medium), notch = UISelectionFeedbackGenerator()
     private let toCamera: Bool
 
     init(toCamera: Bool) {
@@ -29,8 +34,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
       var post = function (m) { window.webkit.messageHandlers.blink.postMessage(m); }, cbs = {}, n = 0;
       var ask = function (t, o) { return new Promise(function (ok) { var id = ++n; cbs[id] = ok; post(Object.assign({ t: t, id: id }, o)); }); };
       window.__blink = function (id, v) { var c = cbs[id]; if (c) { delete cbs[id]; c(v); } };
-      window.BLINK_APP = { v: 2, push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
-        cam: function (a, o) { return ask('cam', Object.assign({ a: a }, o)); }, bar: function (on) { post({ t: 'bar', id: 0, light: !!on }); }, ready: function () { post({ t: 'ready', id: 0 }); } };
+      window.BLINK_APP = { v: 3, push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
+        cam: function (a, o) { return ask('cam', Object.assign({ a: a }, o)); }, bar: function (on) { post({ t: 'bar', id: 0, light: !!on }); }, ready: function () { post({ t: 'ready', id: 0 }); },
+        vid: function (a, o) { return ask('vid', Object.assign({ a: a }, o)); }, tap: function (k) { post({ t: 'tap', id: 0, k: k || '' }); }, badge: function (n) { post({ t: 'badge', id: 0, n: n }); } };
       var once = function (s, e) { ask('place').then(function (v) {
         if (v.lat !== undefined) s({ coords: { latitude: v.lat, longitude: v.lng, accuracy: v.acc, altitude: null, altitudeAccuracy: null, heading: null, speed: null }, timestamp: Date.now() });
         else if (e) e({ code: v.code, message: '', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }); }); };
@@ -53,7 +59,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         conf.userContentController.add(WeakHandler(self), name: "blink")
         let early = toCamera && camera.first()                      // the camera shows before the page is there, and the page starts as glass
         if early { conf.userContentController.addUserScript(WKUserScript(source: "document.documentElement.classList.add('lens')", injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
-        web = WKWebView(frame: .zero, configuration: conf)
+        web = Page(frame: .zero, configuration: conf)
         web.navigationDelegate = self
         web.uiDelegate = self
         web.scrollView.contentInsetAdjustmentBehavior = .never      // the page places itself around the notch
@@ -61,11 +67,6 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         web.isOpaque = false
         web.backgroundColor = .clear
         web.scrollView.backgroundColor = .clear
-        for side in [UIRectEdge.left, UIRectEdge.right] {
-            let g = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(edge(_:)))
-            g.edges = side
-            web.addGestureRecognizer(g)
-        }
         let root = UIView()
         root.backgroundColor = .black
         root.addSubview(camera.view)
@@ -99,12 +100,6 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         } }
     }
 
-    // a swipe in from the right edge goes back, as pages come from the left in Arabic
-    @objc private func edge(_ g: UIScreenEdgePanGestureRecognizer) {
-        guard g.state == .ended, g.edges == .right, g.translation(in: view).x < -60 else { return }
-        web.evaluateJavaScript("history.state && history.state.d > 0 && history.back()", completionHandler: nil)
-    }
-
     func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == Self.start.host,
               let m = message.body as? [String: Any], let t = m["t"] as? String, let id = (m["id"] as? NSNumber)?.intValue else { return }
@@ -114,6 +109,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         case "off": Push.shared.turnOff { self.reply(id, $0) }
         case "place": place.ask { self.reply(id, $0) }
         case "cam": camera.ask(m) { self.reply(id, $0) }
+        case "vid": video.ask(m) { self.reply(id, $0) }
+        case "tap": switch m["k"] as? String ?? "" { case "firm": firm.impactOccurred(); case "notch": notch.selectionChanged(); default: soft.impactOccurred() }
+        case "badge": Push.shared.badge(m["n"] as? Int ?? 0)
         case "bar": light = m["light"] as? Bool ?? true; setNeedsStatusBarAppearanceUpdate()
         case "ready": ready = true
         case "settings": if let u = URL(string: m["app"] as? Bool == true ? UIApplication.openSettingsURLString : UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(u) }
