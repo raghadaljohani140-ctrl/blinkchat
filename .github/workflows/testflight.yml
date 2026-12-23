@@ -9,22 +9,19 @@ permissions:
   contents: read
 concurrency: { group: testflight, cancel-in-progress: false }
 jobs:
-  check:
-    runs-on: macos-26   # from April 2027 Apple asks for xcode-27, which often had no free machine in December 2026
-    timeout-minutes: 40
+  app:
+    # Intel, because GitHub's ARM Macs often had none free in December 2026. From April 2027 Apple asks for the iOS 27 tools (xcode-27).
+    runs-on: macos-26-intel
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
-      - run: bash ios/build.sh check
+      - name: Opens on a simulator
+        run: bash ios/build.sh check
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: screen, path: '${{ runner.temp }}/screen.png', if-no-files-found: ignore }
-  send:
-    needs: check
-    runs-on: macos-26   # from April 2027 Apple asks for xcode-27, which often had no free machine in December 2026
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v5
-      - run: bash ios/build.sh
+      - name: To TestFlight
+        run: bash ios/build.sh
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
