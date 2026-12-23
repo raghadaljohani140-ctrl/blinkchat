@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { PiCheckBold, PiLink, PiShareNetwork, PiUsersThree, PiPaperPlaneTiltFill } from 'react-icons/pi';
+import { PiCheckBold, PiLink, PiShareNetwork, PiUsersThree } from 'react-icons/pi';
 import { api } from '../shared/api.js';
-import { Avatar, Btn, Empty, Name, Wait, sheet, toast, tryIt, useLoad } from '../shared/ui.jsx';
+import { Arrow, Avatar, Btn, Empty, Name, Wait, sheet, toast, tryIt, useLoad } from '../shared/ui.jsx';
 import { copy, cx } from '../shared/util.js';
 import { app } from './state.js';
 import { share } from './bits.jsx';
@@ -20,5 +20,5 @@ export const split = (v) => ({ users: v.filter((x) => x[0] === 'u').map((x) => +
 export const openShare = (o) => sheet((close) => <Share o={o} close={close} />, { tall: true });
 function Share({ o, close }) {
   const [v, set] = useState([]), [note, setNote] = useState(''), send = () => tryIt(async () => { const r = await api('/api/share', { kind: o.kind, ref: o.ref, body: note.trim() || undefined, ...split(v) }); close(); toast(`انرسل لـ ${r.sent}`); });
-  return <div className="sharebox"><h3>مشاركة</h3>{o.url && <div className="two"><Btn cls="soft small" icon={<PiLink />} onClick={async () => { const u = new URL(o.url, location.origin).href; toast((await copy(u)) ? 'انتسخ الرابط' : u); }}>نسخ الرابط</Btn><Btn cls="soft small" icon={<PiShareNetwork />} onClick={() => share(o.url, o.text)}>خارج التطبيق</Btn></div>}<div className="sharelist"><PeoplePick value={v} onChange={set} /></div>{v.length > 0 && <div className="sharefoot"><input className="in" placeholder="أضف رسالة (اختياري)" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} /><Btn icon={<PiPaperPlaneTiltFill />} onClick={send}>إرسال ({v.length})</Btn></div>}</div>;
+  return <div className="sharebox"><h3>مشاركة</h3>{o.url && <div className="two"><Btn cls="soft small" icon={<PiLink />} onClick={async () => { const u = new URL(o.url, location.origin).href; toast((await copy(u)) ? 'انتسخ الرابط' : u); }}>نسخ الرابط</Btn><Btn cls="soft small" icon={<PiShareNetwork />} onClick={() => share(o.url, o.text)}>خارج التطبيق</Btn></div>}<div className="sharelist"><PeoplePick value={v} onChange={set} /></div>{v.length > 0 && <div className="sharefoot"><input className="in" placeholder="أضف رسالة (اختياري)" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} /><Btn icon={<Arrow />} onClick={send}>إرسال ({v.length})</Btn></div>}</div>;
 }
