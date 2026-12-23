@@ -7,11 +7,11 @@ permissions:
 concurrency: { group: 'simulator-${{ github.ref }}', cancel-in-progress: true }
 jobs:
   fingers:
-    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-15, macos-26] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-26-intel], what: [compile, fingers] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
-      - run: bash ios/build.sh fingers
+      - run: bash ios/build.sh ${{ matrix.what }}

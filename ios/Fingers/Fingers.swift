@@ -11,25 +11,20 @@ final class Fingers: XCTestCase {
         func at(_ x: Double, _ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
         func drag(_ a: (Double, Double), _ b: (Double, Double), _ v: Double = 700, hold: Double = 0) { at(a.0, a.1).press(forDuration: 0.03, thenDragTo: at(b.0, b.1), withVelocity: XCUIGestureVelocity(rawValue: v), thenHoldForDuration: hold) }
         func pic(_ n: String) { note("pic-" + n); usleep(1_600_000) }
-        step("camera to chats, slowly, resting on the way"); drag((0.1, 0.45), (0.75, 0.45), 260, hold: 2.5); sleep(2); pic("chats")
-        step("chats to camera, quick"); drag((0.85, 0.45), (0.2, 0.45), 1400); sleep(3); pic("camera")
-        step("camera to chats, quick"); drag((0.15, 0.45), (0.85, 0.45), 1400); sleep(2)
-        step("chats pulled down"); drag((0.5, 0.3), (0.5, 0.75), 700, hold: 1.2); sleep(3)
-        step("chat opened"); at(0.6, 0.3).tap(); sleep(3); pic("chat")
-        step("chat drawn a little"); drag((0.8, 0.5), (0.62, 0.5), 200, hold: 1.0); sleep(2)
-        step("chat drawn away"); drag((0.85, 0.5), (0.25, 0.5), 300, hold: 1.4); sleep(2)
-        step("chat again, writing"); at(0.6, 0.3).tap(); sleep(3); let box = web.textViews.firstMatch; if box.waitForExistence(timeout: 5) { box.tap() } else { at(0.42, 0.925).tap() }; sleep(3)
-        if app.keyboards.firstMatch.waitForExistence(timeout: 6) { step("the keyboard is up"); app.typeText("salam"); sleep(2); pic("typing")
-            step("send pressed"); let send = web.buttons["إرسال"].firstMatch; if send.waitForExistence(timeout: 5) { send.tap() } else { step("no send button found") }; sleep(3); step(app.keyboards.firstMatch.exists ? "KEYBOARD STAYS after the button" : "KEYBOARD GONE after the button"); pic("sent")
-            if app.keyboards.firstMatch.exists { app.typeText("again"); sleep(1); step("return key"); app.typeText("\n"); sleep(3); step(app.keyboards.firstMatch.exists ? "KEYBOARD STAYS after return" : "KEYBOARD GONE after return"); pic("return") }
-        } else { step("NO KEYBOARD"); pic("nokeys") }
-        step("chat drawn away with the keyboard open"); drag((0.85, 0.3), (0.2, 0.3), 1000); sleep(3); pic("list")
-        step("chats to ads and back to the camera"); drag((0.15, 0.62), (0.85, 0.62), 1400); sleep(2); drag((0.15, 0.62), (0.85, 0.62), 900, hold: 0.6); sleep(2); drag((0.85, 0.62), (0.15, 0.62), 1400); sleep(2); drag((0.85, 0.62), (0.15, 0.62), 1400); sleep(3); pic("camera2")
-        step("to blinks"); drag((0.85, 0.5), (0.15, 0.5), 1400); sleep(3); pic("blinks")
-        step("a story, up and sideways"); at(0.62, 0.17).tap(); sleep(3); drag((0.5, 0.7), (0.5, 0.35), 500, hold: 1.2); sleep(2); drag((0.2, 0.5), (0.7, 0.5), 500, hold: 1.2); sleep(2); drag((0.5, 0.35), (0.55, 0.75), 700, hold: 1.0); sleep(2); pic("closed")
-        step("to explore"); drag((0.85, 0.75), (0.15, 0.75), 1400); sleep(4); pic("explore")
-        step("explore, up"); drag((0.5, 0.75), (0.5, 0.35), 500, hold: 1.2); sleep(2); drag((0.5, 0.75), (0.5, 0.2), 1500); sleep(3); drag((0.5, 0.75), (0.5, 0.2), 1500); sleep(3); pic("explore3")
-        step("explore, back to the first and pulled"); for _ in 0..<4 { drag((0.5, 0.3), (0.5, 0.8), 1800); sleep(2) }; drag((0.5, 0.3), (0.5, 0.7), 600, hold: 1.0); sleep(3); pic("again")
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        step("from the very edge: camera to chats"); drag((0.004, 0.45), (0.8, 0.45), 900); sleep(3); pic("edge-chats")
+        step("notifications on"); let on = web.buttons["تفعيل"].firstMatch
+        if on.waitForExistence(timeout: 14) { on.tap(); sleep(3); let ok = board.alerts.buttons.element(boundBy: 1); if ok.waitForExistence(timeout: 8) { pic("ask"); ok.tap() } else { step("NO ALERT") } } else { step("NO TIP") }; sleep(4)
+        step("a chat, from the very edge back"); at(0.6, 0.3).tap(); sleep(3); drag((0.996, 0.5), (0.3, 0.5), 700); sleep(3); pic("edge-back")
+        step("a chat, the keyboard"); at(0.6, 0.3).tap(); sleep(3); let box = web.textViews.firstMatch; if box.waitForExistence(timeout: 6) { box.tap() }; sleep(4); pic("keyboard"); drag((0.9, 0.3), (0.2, 0.3), 1000); sleep(3)
+        step("to the camera"); drag((0.9, 0.6), (0.1, 0.6), 1400); sleep(4)
+        step("a video"); let shutter = web.buttons["التقاط"].firstMatch; if shutter.waitForExistence(timeout: 10) { shutter.press(forDuration: 2.2) } else { step("NO SHUTTER") }; sleep(6); pic("video")
+        step("scissors"); web.buttons["قص"].firstMatch.tap(); sleep(6); pic("strip"); let y = 0.795
+        drag((0.075, y), (0.32, y), 160, hold: 0.4); sleep(2); drag((0.925, y), (0.75, y), 160, hold: 0.4); sleep(2); web.buttons["السرعة"].firstMatch.tap(); sleep(1); web.buttons["كتم الصوت"].firstMatch.tap(); sleep(2); pic("cut")
+        step("sent as a story"); web.buttons["قصة"].firstMatch.tap(); sleep(14); pic("story-sent"); note("story")
+        step("home, and a call comes"); XCUIDevice.shared.press(.home); sleep(4); note("call"); sleep(4); pic("ring"); 
+        let banner = board.staticTexts["مكالمة فيديو واردة"].firstMatch; if banner.waitForExistence(timeout: 12) { step("THE CALL SHOWS"); banner.press(forDuration: 1.6); sleep(3); pic("ring-actions"); let yes = board.buttons["رد"].firstMatch; if yes.waitForExistence(timeout: 6) { yes.tap() } else { step("NO ANSWER BUTTON") } } else { step("NO BANNER"); pic("nobanner") }
+        sleep(12); pic("answered"); note("calls")
         step("done"); sleep(2)
     }
 }
