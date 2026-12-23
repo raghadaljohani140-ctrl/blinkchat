@@ -199,7 +199,14 @@ ALTER TABLE stories ADD COLUMN sound INTEGER; ALTER TABLE stories ADD COLUMN sou
 CREATE INDEX stories_sound ON stories(sound) WHERE sound IS NOT NULL;
 ALTER TABLE memories ADD COLUMN sound INTEGER; ALTER TABLE memories ADD COLUMN sound_at REAL NOT NULL DEFAULT 0; ALTER TABLE memories ADD COLUMN sound_in INTEGER NOT NULL DEFAULT 0;
 `;
-const STEPS = [V1, V2, V3];
+// comments: an answer hangs under the comment it answers, each can be liked, and it is known who has looked at them since the last one came
+const V4 = `
+ALTER TABLE story_comments ADD COLUMN parent INTEGER REFERENCES story_comments(id) ON DELETE CASCADE; ALTER TABLE story_comments ADD COLUMN likes INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX story_comments_parent ON story_comments(parent, id) WHERE parent IS NOT NULL;
+CREATE TABLE comment_likes(comment INTEGER NOT NULL REFERENCES story_comments(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, at INTEGER NOT NULL, PRIMARY KEY(comment,user)) WITHOUT ROWID;
+CREATE TABLE talk_seen(story INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, last INTEGER NOT NULL, PRIMARY KEY(story,user)) WITHOUT ROWID;
+`;
+const STEPS = [V1, V2, V3, V4];
 export function migrate() {
   const at = val('PRAGMA user_version');
   if (at > STEPS.length) throw new Error(`the data was written by a newer version (schema ${at}); this one knows ${STEPS.length}`);

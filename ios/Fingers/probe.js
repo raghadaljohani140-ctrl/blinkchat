@@ -6,3 +6,4 @@
   const shot = async (n) => { await note(look(n)); await fetch('/__shot/' + n); }; await note(look('at once')); await wait(7000); document.querySelector('[aria-label="اكسبلور"]')?.click(); await wait(2500); await shot('d0-as-it-is');
   document.querySelector('[aria-label="المحادثات"]')?.click(); await wait(2500); await shot('d1-chats'); await fetch('/__finish');
 })();
+// 1798018707

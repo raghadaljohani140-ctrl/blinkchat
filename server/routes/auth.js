@@ -11,6 +11,7 @@ import * as media from '../lib/media.js';
 import { unread } from '../lib/notify.js';
 import { publicKey } from '../lib/push.js';
 import { forgetTaste } from '../lib/taste.js';
+import { recount as recountTalk } from '../lib/talk.js';
 import { VERSION, cfg } from '../config.js';
 
 
@@ -52,7 +53,7 @@ GET('/api/me', { auth: false, always: true }, (c) => ({ user: c.user ? meView(c.
 GET('/api/names/check', { auth: false, limit: [90, 60] }, (c) => look(c.query.name || '', c.me));
 
 POST('/api/auth/register', { auth: false, flag: 'signup', limit: [60, 3600] }, async (c) => {
-  const b = c.body, name = text(b.name, 40, { min: 2, name: 'الاسم' });
+  const b = c.body, name = text(b.name, 40, { min: 2, name: 'الاسم', open: true });
   const id = String(b.contact ?? ''), e = id.includes('@') ? email(id) : null, p = e ? null : phone(id);
   if (!e && !p) bad(id.includes('@') ? 'الإيميل غير صحيح' : 'اكتب رقم الجوال (05xxxxxxxx) أو الإيميل');
   const birth = birthRule(b.birth), gender = oneOf(b.gender, ['m', 'f', ''], '');
@@ -127,7 +128,7 @@ export function setupCode() { return owner() ? null : makeCode(null, 'setup', nu
 GET('/api/setup', { auth: false, always: true }, () => ({ needed: !owner() }));
 POST('/api/setup', { auth: false, always: true, limit: [15, 900] }, async (c) => {
   if (owner()) fail(409, 'done', 'تم إعداد التطبيق من قبل');
-  const b = c.body, name = text(b.name, 40, { min: 2, name: 'الاسم' }), id = String(b.contact ?? ''), e = email(id), p = e ? null : phone(id);
+  const b = c.body, name = text(b.name, 40, { min: 2, name: 'الاسم', open: true }), id = String(b.contact ?? ''), e = email(id), p = e ? null : phone(id);
   if (!e && !p) bad('اكتب رقم الجوال (05xxxxxxxx) أو الإيميل');
   const username = String(b.username ?? '').trim().toLowerCase();
   const r = look(username, 0);
@@ -145,13 +146,13 @@ POST('/api/setup', { auth: false, always: true, limit: [15, 900] }, async (c) =>
 // ---- my account
 PATCH('/api/me', (c) => {
   const b = c.body, u = c.user, set = {};
-  if ('name' in b) set.name = text(b.name, 40, { min: 2, name: 'الاسم' });
-  if ('bio' in b) set.bio = text(b.bio, 200, { name: 'النبذة', lines: true });
+  if ('name' in b) set.name = text(b.name, 40, { min: 2, name: 'الاسم', open: true });
+  if ('bio' in b) set.bio = text(b.bio, 200, { name: 'النبذة', lines: true, open: true });
   if ('city' in b) set.city = text(b.city, 40, { name: 'المدينة' });
   if ('gender' in b) set.gender = oneOf(b.gender, ['m', 'f', ''], '');
   if ('birth' in b) set.birth = birthRule(b.birth);
   if ('open' in b) { if (b.open && (ageFrom(set.birth || u.birth) ?? 18) < 18) fail(403, 'too_young', 'الملف العام لعمر 18 وأكبر'); set.open = b.open ? 1 : 0; }
-  if ('status' in b) { set.status = text(b.status, 80, { name: 'الحالة' }); set.status_at = now(); }
+  if ('status' in b) { set.status = text(b.status, 80, { name: 'الحالة', open: true }); set.status_at = now(); }
   if ('interests' in b) set.interests = JSON.stringify([...new Set((Array.isArray(b.interests) ? b.interests : []).map(String))].filter((x) => INTERESTS.includes(x)));
   if ('look' in b) set.character = b.look ? JSON.stringify(lookRule(b.look)) : null;
   if ('email' in b) {
@@ -259,8 +260,8 @@ GET('/api/me/export', { limit: [4, 3600] }, (c) => {
 });
 export function eraseUser(id) {
   tx(() => {
-    const files = all('SELECT id FROM media WHERE owner=?', id).map((r) => r.id), rated = all('SELECT place FROM reviews WHERE user=?', id);
-    for (const t of ['push_subs', 'codes', 'name_requests', 'follows', 'memories', 'checkins', 'reviews', 'place_follows', 'place_saves', 'locations', 'notes', 'tickets', 'ad_saves', 'ad_likes', 'ad_alerts', 'stories', 'story_comments', 'members', 'blocks', 'story_views', 'story_likes', 'snap_views', 'saved_msgs', 'ad_seen', 'sound_saves']) run(`DELETE FROM ${t} WHERE user=?`, id);
+    const files = all('SELECT id FROM media WHERE owner=?', id).map((r) => r.id), rated = all('SELECT place FROM reviews WHERE user=?', id), said = all('SELECT DISTINCT story FROM story_comments WHERE user=?', id), liked = all('SELECT DISTINCT comment FROM comment_likes WHERE user=?', id);
+    for (const t of ['push_subs', 'codes', 'name_requests', 'follows', 'memories', 'checkins', 'reviews', 'place_follows', 'place_saves', 'locations', 'notes', 'tickets', 'ad_saves', 'ad_likes', 'ad_alerts', 'stories', 'story_comments', 'members', 'blocks', 'story_views', 'story_likes', 'snap_views', 'saved_msgs', 'ad_seen', 'sound_saves', 'comment_likes', 'talk_seen']) run(`DELETE FROM ${t} WHERE user=?`, id);
     run('DELETE FROM sounds WHERE owner=?', id);
     run('DELETE FROM follows WHERE target=?', id); run('DELETE FROM friends WHERE a=? OR b=?', id, id);
     run("UPDATE messages SET body='', media=NULL, meta='{}', deleted=1 WHERE sender=?", id);
@@ -268,7 +269,7 @@ export function eraseUser(id) {
     run("UPDATE users SET state='deleted', deleted_at=?, username=?, ukey=?, name='حساب محذوف', search='', phone=NULL, email=NULL, pass=NULL, birth=NULL, gender=NULL, city='', bio='', status='', avatar=NULL, cover=NULL, character=NULL, prefs='{}', interests='[]', totp=NULL, totp_on=0, admin_role=NULL WHERE id=?", now(), `deleted-${id}`, `deleted-${id}`, id);
     for (const f of files) run('DELETE FROM media_refs WHERE media=?', f);
     run('DELETE FROM sessions WHERE user=?', id);
-    for (const p of rated) recount(p.place);
+    for (const p of rated) recount(p.place); for (const s of said) recountTalk(s.story); for (const x of liked) run('UPDATE story_comments SET likes=(SELECT COUNT(*) FROM comment_likes WHERE comment=?1) WHERE id=?1', x.comment);
     return files;
   }).forEach((f) => media.removeFile(f));
   dropUser(id);

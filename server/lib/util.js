@@ -32,13 +32,14 @@ export const latinDigits = (s) => String(s ?? '').replace(/[٠-٩]/g, (d) => d.c
 
 // control characters and invisible direction overrides are dropped: they are used to disguise names and links
 const CTRL = /[\u0000-\u0008\u000b-\u001f\u007f\u200b\u2028-\u202e\u2060-\u2069\ufeff]/g;
-export function text(v, max, { min = 0, name = 'النص', lines = false } = {}) {
+let guard = () => {}; export const onOpen = (f) => { guard = f; }; // open: everybody can read it, so its words are looked at (words.js)
+export function text(v, max, { min = 0, name = 'النص', lines = false, open = false } = {}) {
   let s = typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(CTRL, '') : '';
   s = lines ? s.replace(/\n{4,}/g, '\n\n\n').trim() : s.replace(/\s+/g, ' ').trim();
   const len = [...s].length;
   if (len < min) bad(min === 1 ? `اكتب ${name}` : `${name} لازم يكون ${min} أحرف على الأقل`);
   if (len > max) bad(`${name} طويل (الحد ${max} حرف)`);
-  return s;
+  if (open) guard(s, name); return s;
 }
 export function int(v, lo, hi, dflt) {
   const n = Number(latinDigits(v));

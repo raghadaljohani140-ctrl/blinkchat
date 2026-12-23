@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { PiPlus, PiMinus } from 'react-icons/pi';
+import { PiPlusBold, PiMinusBold } from 'react-icons/pi';
 // A light street map: 256-pixel tiles, one finger to move, two to zoom, wheel and double tap. Pins are ordinary elements on top.
 const T = 256, clampLat = (l) => Math.max(-85, Math.min(85, l));
 export const project = (lat, lng, z) => { const s = T * 2 ** z, r = (clampLat(lat) * Math.PI) / 180; return [((lng + 180) / 360) * s, ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * s]; };
@@ -22,5 +22,5 @@ export const StreetMap = forwardRef(function StreetMap({ tiles, credit, center, 
   // places that would cover one another at this zoom wait until the map is closer
   const shown = order.filter((p) => { const [x, y] = spot(p); if (x < -60 || y < -60 || x > w + 60 || y > h + 60) return false; if (p.soft && taken.some(([a, b]) => Math.abs(a - x) < 27 && Math.abs(b - y) < 32)) return false; taken.push([x, y]); return true; });
   return <div ref={box} dir="ltr" className={`map ${className || ''}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}><div className="tiles-l" style={{ transform: `translate(${w / 2}px,${h / 2}px) scale(${k})` }}>{list.map(([x, y]) => <img key={`${z}/${x}/${y}`} src={src(x, y)} alt="" draggable="false" style={{ transform: `translate(${x * T - cx}px,${y * T - cy}px)` }} onLoad={(e) => e.target.classList.add('shown')} />)}</div>
-    {shown.map((p) => { const [x, y] = spot(p); return <div key={p.key} className="pin" style={{ transform: `translate(${x}px,${y}px)`, zIndex: p.z || 1 }}>{p.node}</div>; })}{children}{!fixed && <div className="zoomer"><button aria-label="تقريب" onClick={() => glide(zoomAt(Math.round(v.z) + 1, w / 2, h / 2), 220)}><PiPlus /></button><button aria-label="تبعيد" onClick={() => glide(zoomAt(Math.round(v.z) - 1, w / 2, h / 2), 220)}><PiMinus /></button></div>}<a className="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">{credit}</a></div>;
+    {shown.map((p) => { const [x, y] = spot(p); return <div key={p.key} className="pin" style={{ transform: `translate(${x}px,${y}px)`, zIndex: p.z || 1 }}>{p.node}</div>; })}{children}{!fixed && <div className="zoomer"><button aria-label="تقريب" onClick={() => glide(zoomAt(Math.round(v.z) + 1, w / 2, h / 2), 220)}><PiPlusBold /></button><button aria-label="تبعيد" onClick={() => glide(zoomAt(Math.round(v.z) - 1, w / 2, h / 2), 220)}><PiMinusBold /></button></div>}<a className="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">{credit}</a></div>;
 });
