@@ -4,9 +4,15 @@
 set -euo pipefail
 cd "$(dirname "$0")"; umask 077; T="${RUNNER_TEMP:-/tmp}"; BUILD="${GITHUB_RUN_NUMBER:-1}"; ID=org.duckdns.blinkchat
 missing=""; for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do [ -n "${!v:-}" ] || missing="$missing $v"; done
-xcodebuild -version; command -v xcodegen >/dev/null || brew install xcodegen >/dev/null 2>&1; xcodegen generate
+project() { # the ready-made tool: Homebrew compiles it on Intel Macs, which takes many minutes
+  if ! command -v xcodegen >/dev/null; then
+    if curl -fsSL --retry 3 -m 120 https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o "$T/xg.zip" && unzip -qo "$T/xg.zip" -d "$T/xg" && "$T/xg/xcodegen/bin/xcodegen" --version; then export PATH="$T/xg/xcodegen/bin:$PATH"; else brew install xcodegen; fi
+  fi
+  xcodebuild -version; xcodegen generate
+}
 
 if [ "${1:-}" = check ]; then # on a simulator: does it start and stay open?
+  project
   xcodebuild -project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$T/dd" CODE_SIGNING_ALLOWED=NO -quiet build
   dev="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for k in sorted(d) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")][-1])')"
   xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" >/dev/null; xcrun simctl install "$dev" "$T/dd/Build/Products/Debug-iphonesimulator/BLINKCHAT.app"
@@ -17,7 +23,8 @@ fi
 if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing (repository Settings, Secrets and variables, Actions)"; exit 1; fi
 APPLE_TEAM_ID="$(tr -d '[:space:]' <<< "$APPLE_TEAM_ID")"; ASC_KEY_ID="$(tr -d '[:space:]' <<< "$ASC_KEY_ID")"; ASC_ISSUER_ID="$(tr -d '[:space:]' <<< "$ASC_ISSUER_ID")"; export ASC_KEY_ID ASC_ISSUER_ID
 KEY="$T/AuthKey.p8"; trap 'rm -f "$KEY"' EXIT; printf '%s\n' "$ASC_KEY_P8" > "$KEY"
-ASC_KEY_FILE="$KEY" python3 asc.py
+ASC_KEY_FILE="$KEY" python3 asc.py   # first, so that a wrong key or a missing app is known in seconds
+project
 A="$T/App.xcarchive"
 xcodebuild -project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Release -destination 'generic/platform=iOS' -archivePath "$A" CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$BUILD" -quiet archive
 # The archive is unsigned, and Apple's signing reads what the app may do from its signature: a local signature carries the notifications
