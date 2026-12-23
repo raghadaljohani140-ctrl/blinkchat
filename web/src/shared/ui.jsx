@@ -46,6 +46,7 @@ function SheetBox({ x }) {
 }
 
 // ---- small pieces
+export const Arrow = () => <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M4.2 3.6L21 12L4.2 20.4L8 12Z" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>; // «send», level, as in the list of chats
 export const Spin = ({ big }) => <span className={cx('spin', big && 'big')} role="progressbar" aria-label="جاري التحميل" />;
 export function Btn({ children, busy, icon, cls, ...p }) { const [b, set] = useState(false); const click = async (e) => { if (!p.onClick) return; const r = p.onClick(e); if (r?.then) { set(true); try { await r; } finally { set(false); } } }; return <button type="button" {...p} className={cx('btn', cls)} disabled={p.disabled || b || busy} onClick={click}>{b || busy ? <Spin /> : icon}{children && <span>{children}</span>}</button>; }
 export const IconBtn = ({ children, label, cls, ...p }) => <button type="button" aria-label={label} title={label} className={cx('ib', cls)} {...p}>{children}</button>;

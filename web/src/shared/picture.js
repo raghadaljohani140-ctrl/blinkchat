@@ -3,10 +3,10 @@ import { upload } from './api.js';
 export const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); return c; };
 export const toBlob = (c, type = 'image/jpeg', q = 0.86) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('ما قدرنا نجهز الصورة'))), type, q));
 export async function bitmap(file) { try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { const u = URL.createObjectURL(file); try { const i = new Image(); i.src = u; await i.decode(); return i; } catch { throw new Error('الصورة غير مدعومة'); } finally { setTimeout(() => URL.revokeObjectURL(u), 4000); } } }
-const size = (x) => [x.videoWidth || x.naturalWidth || x.width, x.videoHeight || x.naturalHeight || x.height];
+export const size = (x) => [x.videoWidth || x.naturalWidth || x.width, x.videoHeight || x.naturalHeight || x.height];
 export function cover(ctx, src, W, H, flip) { const [w, h] = size(src), k = Math.max(W / w, H / h); ctx.save(); if (flip) { ctx.translate(W, 0); ctx.scale(-1, 1); } ctx.drawImage(src, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k); ctx.restore(); }
-// a gallery picture that is not tall: the whole picture, over a soft enlarged copy of itself
-export function fitTall(src, W = 1080, H = 1920) { const c = canvas(W, H), x = c.getContext('2d'), [w, h] = size(src), r = w / h; if (Math.abs(r - W / H) < 0.1) cover(x, src, W, H); else { const s = canvas(27, 48); cover(s.getContext('2d'), src, 27, 48); x.imageSmoothingQuality = 'high'; x.drawImage(s, -60, -100, W + 120, H + 200); x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(0, 0, W, H); const k = Math.min(W / w, H / h); x.drawImage(src, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k); } return c; }
+// a picture from the gallery on a tall page: filling it, or whole over a soft enlarged copy of itself
+export function fitTall(src, W = 1080, H = 1920, fill = false) { const c = canvas(W, H), x = c.getContext('2d'), [w, h] = size(src), r = w / h; if (fill || Math.abs(r - W / H) < 0.02) cover(x, src, W, H); else { const s = canvas(27, 48); cover(s.getContext('2d'), src, 27, 48); x.imageSmoothingQuality = 'high'; x.drawImage(s, -60, -100, W + 120, H + 200); x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(0, 0, W, H); const k = Math.min(W / w, H / h); x.drawImage(src, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k); } return c; }
 
 // the same colours as the CSS filters of the preview, written into the picture itself (canvas filters do not exist on iPhones)
 function matrix(list) {
