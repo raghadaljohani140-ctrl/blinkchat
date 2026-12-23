@@ -23,7 +23,7 @@ fi
 if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing (repository Settings, Secrets and variables, Actions)"; exit 1; fi
 APPLE_TEAM_ID="$(tr -d '[:space:]' <<< "$APPLE_TEAM_ID")"; ASC_KEY_ID="$(tr -d '[:space:]' <<< "$ASC_KEY_ID")"; ASC_ISSUER_ID="$(tr -d '[:space:]' <<< "$ASC_ISSUER_ID")"; export ASC_KEY_ID ASC_ISSUER_ID
 KEY="$T/AuthKey.p8"; trap 'rm -f "$KEY"' EXIT; printf '%s\n' "$ASC_KEY_P8" > "$KEY"
-ASC_KEY_FILE="$KEY" python3 asc.py   # first, so that a wrong key or a missing app is known in seconds
+ASC_KEY_FILE="$KEY" python3 asc.py prepare   # first, so that a wrong key is known in seconds
 project
 A="$T/App.xcarchive"
 xcodebuild -project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Release -destination 'generic/platform=iOS' -archivePath "$A" CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$BUILD" -quiet archive
@@ -46,4 +46,5 @@ PY
 }
 export_app export; mkdir "$T/signed"; unzip -q "$T"/export/*.ipa -d "$T/signed"
 codesign -d --entitlements - --xml "$T"/signed/Payload/*.app 2>/dev/null | python3 -c 'import plistlib,sys; v=plistlib.loads(sys.stdin.buffer.read()).get("aps-environment"); print("notifications:", v); sys.exit(v != "production")' || { echo "::error::the signed app has no notifications permission; nothing was sent"; exit 1; }
+ASC_KEY_FILE="$KEY" python3 asc.py wait 100
 export_app upload; echo "::notice::BLINKCHAT build $BUILD was sent to TestFlight. Apple prepares it in about 10 to 30 minutes."

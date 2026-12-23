@@ -12,7 +12,7 @@ jobs:
   app:
     # Intel, because GitHub's ARM Macs often had none free in December 2026. From April 2027 Apple asks for the iOS 27 tools (xcode-27).
     runs-on: macos-26-intel
-    timeout-minutes: 75
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@v5
       - name: To TestFlight

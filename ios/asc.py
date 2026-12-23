@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""App Store Connect, for build.sh (standard library only):  python3 asc.py prepare
-Registers the app's identifier with notifications if it is missing, and says whether the app exists in App Store Connect (exit 3 when not:
-Apple lets nobody create it by key). The key comes from ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_FILE and is never printed."""
+"""App Store Connect, for build.sh (standard library only):
+  python3 asc.py prepare        registers the app's identifier, with notifications, if it is missing
+  python3 asc.py wait MINUTES   waits until the owner has created the app in App Store Connect
+The key comes from ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_FILE and is never printed."""
 import base64
 import hashlib
 import json
@@ -112,7 +113,7 @@ def call(tok, path, body=None, method=None, ok=()):
 
 def push_on(tok, bid, ident):
     """Push Notifications switched on for this bundle ID (once; it stays on). The build's signing then includes them."""
-    have = call(tok, "bundleIds/%s/bundleIdCapabilities?limit=200" % bid, ok=(403, 404)) or {}
+    have = call(tok, "bundleIds/%s/bundleIdCapabilities" % bid, ok=(400, 403, 404)) or {}
     if any(x["attributes"].get("capabilityType") == "PUSH_NOTIFICATIONS" for x in have.get("data", [])):
         return
     r = call(tok, "bundleIdCapabilities", {"data": {"type": "bundleIdCapabilities", "attributes": {"capabilityType": "PUSH_NOTIFICATIONS"},
@@ -124,19 +125,37 @@ def push_on(tok, bid, ident):
               "notifications, tick Push Notifications for this identifier in developer.apple.com → Identifiers." % ident)
 
 
-def prepare(ident, name):
-    tok, q = token(), urllib.parse.quote(ident)
-    found = [x for x in call(tok, "bundleIds?filter[identifier]=%s&limit=50" % q).get("data", []) if x["attributes"]["identifier"] == ident]
+IDENT, NAME = "org.duckdns.blinkchat", "BLINKCHAT"
+
+
+def app_exists(tok):
+    q = urllib.parse.quote(IDENT)
+    return any(x["attributes"]["bundleId"] == IDENT for x in call(tok, "apps?filter[bundleId]=%s&limit=50" % q).get("data", []))
+
+
+def prepare():
+    tok = token()
+    found = [x for x in call(tok, "bundleIds?filter[identifier]=%s&limit=50" % urllib.parse.quote(IDENT)).get("data", []) if x["attributes"]["identifier"] == IDENT]
     if not found:
-        found = [call(tok, "bundleIds", {"data": {"type": "bundleIds", "attributes": {"identifier": ident, "name": name, "platform": "IOS"}}})["data"]]
-        print("registered the bundle ID", ident)
-    push_on(tok, found[0]["id"], ident)
-    if any(x["attributes"]["bundleId"] == ident for x in call(tok, "apps?filter[bundleId]=%s&limit=50" % q).get("data", [])):
-        print("the app exists in App Store Connect")
-        return 0
-    print("::error::Create the app in App Store Connect (Apps, +, New App) with the Bundle ID %s, then run this again." % ident)
-    return 3
+        found = [call(tok, "bundleIds", {"data": {"type": "bundleIds", "attributes": {"identifier": IDENT, "name": NAME, "platform": "IOS"}}})["data"]]
+        print("registered the bundle ID", IDENT)
+    push_on(tok, found[0]["id"], IDENT)
+    print("the app exists in App Store Connect" if app_exists(tok) else "::notice::Waiting for the app: App Store Connect, Apps, +, New App, Bundle ID %s" % IDENT)
+    return 0
+
+
+def wait(minutes):
+    """Apple lets nobody create the app by key, so the build waits here for the owner to do it, and then goes on by itself."""
+    end = time.time() + minutes * 60
+    while not app_exists(token()):
+        if time.time() > end:
+            print("::error::The app is not in App Store Connect yet (Apps, +, New App, Bundle ID %s). Create it, then run this again." % IDENT)
+            return 3
+        print("waiting for the app to be created in App Store Connect ...", flush=True)
+        time.sleep(20)
+    print("the app exists in App Store Connect")
+    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(prepare("org.duckdns.blinkchat", "BLINKCHAT"))
+    sys.exit(wait(int(sys.argv[2])) if sys.argv[1:2] == ["wait"] else prepare())
