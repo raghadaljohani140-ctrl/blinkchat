@@ -91,6 +91,9 @@ def words(tok, app):
                            ("demoAccountName", "reviewer's user name"), ("demoAccountPassword", "reviewer's password")) if k not in have]
     if not mail:
         miss.append("feedback e-mail")
+    name = (a.get("demoAccountName") or "").strip().lower()
+    if name and name != "apple.review":  # nobody's own account goes to a reviewer, least of all the owner's
+        miss.append("the reviewer's own account (another user name is written there)")
     return miss
 
 
