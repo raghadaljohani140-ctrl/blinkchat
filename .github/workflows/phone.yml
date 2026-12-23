@@ -1,0 +1,21 @@
+# The newest TestFlight build on the owner's phone (tools/phone.py). Needed once: the group then gets every later build by itself.
+name: On the phone
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/phone.py', '.github/workflows/phone.yml']
+permissions:
+  contents: read
+concurrency: { group: phone, cancel-in-progress: true }
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 tools/phone.py
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
