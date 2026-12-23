@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PiUsersThree, PiCompass, PiCaretLeftBold, PiCaretDownBold, PiPlayFill, PiPlus, PiCamera, PiUserPlusBold, PiHash } from 'react-icons/pi';
+import { PiUsersThree, PiCompass, PiCaretLeftBold, PiCaretDownBold, PiPlayFill, PiPlus, PiCamera, PiUserPlusBold, PiHash, PiHeart } from 'react-icons/pi';
 import { api } from '../shared/api.js';
 import { Btn, Empty, Seg, Spin, Wait, pick, useInfinite, useLoad } from '../shared/ui.jsx';
 import { ago, mmss, n } from '../shared/util.js';
@@ -30,6 +30,10 @@ export function Explore({ live }) {
 export function Tag({ word }) {
   const q = useInfinite((at) => api(`/api/explore?tag=${encodeURIComponent(word)}&off=${at}`), 'tag' + word); useNews(q.set);
   return <Screen title={'#' + word}><div className="pad">{q.first ? <div className="center"><Spin big /></div> : q.list.length ? <div className="grid2">{q.list.map((s, i) => <Card key={s.id} s={s} seen onClick={() => go('story', { list: q.list.slice(i).map(one) })} />)}</div> : <Empty icon={<PiHash />} title="ما فيه بلينكسات بهذا الوسم" text={`اكتب #${word} في تعليق بلينكستك وتظهر هنا.`} />}{q.end}</div></Screen>;
+}
+export function Liked() {
+  const q = useLoad('liked', () => api('/api/stories/liked'));
+  return <Screen title="المفضلة"><div className="pad"><Wait q={q}>{({ list }) => (list.length ? <div className="grid2">{list.map((s, i) => <Card key={s.id} s={s} seen onClick={() => go('story', { list: list.slice(i).map(one) })} />)}</div> : <Empty icon={<PiHeart />} title="ما عندك مفضلة للحين" text="كل شي تعطيه قلب تلقاه هنا طول ما هو منشور." />)}</Wait></div></Screen>;
 }
 const KINDS = { all: 'الكل', friends: 'أصدقائي', subs: 'اللي أتابعهم', image: 'صور', video: 'فيديو' };
 export function Blinks({ here }) {

@@ -73,6 +73,9 @@ GET('/api/stories', { flag: 'stories' }, (c) => {
   const top = all(`SELECT * FROM stories WHERE audience='public' AND ${LIVE} AND created_at>? ORDER BY views DESC, likes DESC LIMIT 20`, t, t - 7 * DAY).filter((s) => canSee(me, s)).slice(0, 12).map((s) => storyView(s, me));
   return { mine, friends, subs, latest, top, ads: pickAds(c.user, ['story', 'infeed'], 3) };
 });
+GET('/api/stories/liked', { flag: 'stories' }, (c) => { // what I put a heart on, while it lasts
+  return { list: all(`SELECT s.* FROM story_likes l JOIN stories s ON s.id=l.story WHERE l.user=? AND s.user<>? AND s.state='live' AND (s.expires_at IS NULL OR s.expires_at>?) ORDER BY l.at DESC LIMIT 200`, c.me, c.me, now()).filter((s) => canSee(c.me, s)).map((s) => storyView(s, c.me)) };
+});
 GET('/api/stories/of/:user', { flag: 'stories' }, (c) => {
   const id = int(c.params.user, 1, 1e12), rows = all(`SELECT * FROM stories WHERE user=? AND ${LIVE} ORDER BY id DESC LIMIT 100`, id, now()).filter((s) => canSee(c.me, s));
   const passed = all(`SELECT s.* FROM reposts r JOIN stories s ON s.id=r.story WHERE r.user=? AND s.audience='public' AND s.state='live' AND (s.expires_at IS NULL OR s.expires_at>?) ORDER BY r.at DESC LIMIT 60`, id, now()).filter((s) => canSee(c.me, s));
@@ -84,7 +87,7 @@ GET('/api/stories/of/:user', { flag: 'stories' }, (c) => {
 // mix; it hangs on the moment it began (the seed), so going on through it shows nothing twice.
 const dice = (id, seed) => { let h = Math.imul(id ^ (seed % 4294967296), 2654435761) ^ Math.floor(seed / 4294967296); h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function mix(me, seed) {
-  const likes = odds(me), rows = all(`SELECT s.id, s.user, s.kind, s.place, s.created_at AS at, s.views, s.boosted_until>?1 AS boost, s.likes*3 + s.comments*4 + s.shares*5 + s.reposts*5 AS warm, v.first_at<?1 AS known, v.hidden FROM stories s
+  const likes = odds(me), rows = all(`SELECT s.id, s.user, s.kind, s.place, s.created_at AS at, s.views, s.boosted_until>?1 AS boost, s.likes*3 + s.comments*4 + s.shares*5 + (s.reposts - EXISTS (SELECT 1 FROM reposts o WHERE o.story=s.id AND o.user=s.user))*5 AS warm, v.first_at<?1 AS known, v.hidden FROM stories s
       LEFT JOIN story_views v ON v.story=s.id AND v.user=?2 WHERE s.audience='public' AND s.state='live' AND (s.expires_at IS NULL OR s.expires_at>?3) AND s.created_at<=?1 ORDER BY s.id DESC LIMIT 4000`, seed, me, now()).filter((r) => !r.hidden), out = [], by = new Map(); for (const r of all(`SELECT r.story, r.user FROM reposts r WHERE r.at<=?1 AND r.at>?1-86400000*3 AND r.user<>?2 AND (r.user IN (SELECT target FROM follows WHERE user=?2) OR r.user IN (SELECT CASE WHEN a=?2 THEN b ELSE a END FROM friends WHERE state='accepted' AND (a=?2 OR b=?2))) ORDER BY r.at`, seed, me)) by.set(r.story, r.user); // what my people passed on
   for (const r of rows) {
     const u = dice(r.id, seed), age = (seed - r.at) / HOUR; r.last = !!r.known || (r.user === me && age > 0.2); r.odds = likes(r) * (r.boost ? 5 : 1) * (by.has(r.id) ? 4 : 1);
@@ -132,9 +135,9 @@ POST('/api/stories/:id/watched', { limit: [600, 60] }, (c) => { // sent when the
   const s = find(c), part = Math.max(0, Math.min(5, Number(c.body.part) || 0)), secs = Math.max(0, Math.min(600, Number(c.body.secs) || 0)); if (s.user === c.me) return { ok: true };
   run('UPDATE story_views SET watched=MAX(COALESCE(watched,0),?) WHERE story=? AND user=?', part, s.id, c.me); learn(c.me, s, watchedPoints(part, secs)); return { ok: true };
 });
-POST('/api/stories/:id/repost', { limit: [60, 600] }, (c) => { // passed on to my own people: friends and whoever follows me see it with my name on it
-  const s = find(c); if (s.audience !== 'public') fail(403, 'closed', 'إعادة النشر للبلينكسات العامة'); if (s.user === c.me) bad('هذه بلينكستك'); const had = one('SELECT 1 FROM reposts WHERE story=? AND user=?', s.id, c.me);
-  if (had) run('DELETE FROM reposts WHERE story=? AND user=?', s.id, c.me); else { run('INSERT INTO reposts(story,user,at) VALUES(?,?,?)', s.id, c.me, now()); note(s.user, 'like', { actor: c.me, title: 'أعاد نشر بلينكس لك', link: `/s/${s.id}` }); }
+POST('/api/stories/:id/repost', { limit: [60, 600] }, (c) => { // passed on to my own people: friends and whoever follows me see it with my name on it. My own too, but that does not count for the trend
+  const s = find(c); if (s.audience !== 'public') fail(403, 'closed', 'إعادة النشر للبلينكسات العامة'); const had = one('SELECT 1 FROM reposts WHERE story=? AND user=?', s.id, c.me);
+  if (had) run('DELETE FROM reposts WHERE story=? AND user=?', s.id, c.me); else { run('INSERT INTO reposts(story,user,at) VALUES(?,?,?)', s.id, c.me, now()); if (s.user !== c.me) note(s.user, 'like', { actor: c.me, title: 'أعاد نشر بلينكس لك', link: `/s/${s.id}` }); }
   run('UPDATE stories SET reposts=(SELECT COUNT(*) FROM reposts WHERE story=?1) WHERE id=?1', s.id); learn(c.me, s, had ? -2.5 : 2.5);
   return { passed: !had, reposts: val('SELECT reposts FROM stories WHERE id=?', s.id) };
 });

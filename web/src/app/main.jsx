@@ -8,7 +8,7 @@ import { Pager, Stack, go, home, nav, openLink, tab } from './nav.jsx';
 import { appCam, seeThrough } from './lens.js';
 import { TabBar } from './bits.jsx';
 import { Auth } from './auth.jsx';
-import { Blinks, Explore, Tag } from './home.jsx';
+import { Blinks, Explore, Liked, Tag } from './home.jsx';
 import { Chats } from './chats.jsx';
 import { Chat, Photo, SnapView } from './chat.jsx';
 import { ChatInfo } from './chatinfo.jsx';
@@ -25,7 +25,7 @@ import { Settings, pushOn, pushState } from './settings.jsx';
 import { Notes, Search } from './notes.jsx';
 import { CallView } from './call.jsx';
 
-const SCREENS = { chat: Chat, chatinfo: ChatInfo, snap: SnapView, photo: Photo, story: StoryView, camera: Camera, me: Me, user: User, friends: Friends, follows: Follows, editme: EditMe, look: LookMaker, stats: Stats, memories: Memories, map: MapView, places: Places, place: Place, addplace: AddPlace, myplaces: MyPlaces, merchant: Merchant, store: Store, offers: Offers, shopreviews: ShopReviews, ad: AdView, adsmap: AdsMap, myads: MyAds, newad: NewAd, myad: MyAd, adreport: AdReport, topup: Topup, plus: Plus, settings: Settings, notes: Notes, search: Search, tag: Tag };
+const SCREENS = { chat: Chat, chatinfo: ChatInfo, snap: SnapView, photo: Photo, story: StoryView, camera: Camera, me: Me, user: User, friends: Friends, follows: Follows, editme: EditMe, look: LookMaker, stats: Stats, memories: Memories, map: MapView, places: Places, place: Place, addplace: AddPlace, myplaces: MyPlaces, merchant: Merchant, store: Store, offers: Offers, shopreviews: ShopReviews, ad: AdView, adsmap: AdsMap, myads: MyAds, newad: NewAd, myad: MyAd, adreport: AdReport, topup: Topup, plus: Plus, settings: Settings, notes: Notes, search: Search, tag: Tag, liked: Liked };
 const PAGES = { explore: memo(Explore), blinks: memo(Blinks), camera: Camera, chats: memo(Chats), ads: memo(Ads) };
 // a feature of PLUS was touched without a subscription
 oops.plus = (msg) => sheet((close) => <div className="plusask"><Crown s={110} /><h3>{msg || 'هذه الميزة ضمن BLINKCHAT PLUS'}</h3><Btn cls="gold wide" onClick={() => { close(); go('plus'); }}>شوف مزايا PLUS</Btn><Btn cls="soft wide" onClick={() => close()}>بعدين</Btn></div>);
