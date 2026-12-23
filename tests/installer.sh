@@ -60,7 +60,7 @@ services:
 YML
 for n in 1 2 3 4 5 6; do   # on GitHub's machine port 443 is sometimes busy for a while
   docker compose -f "$A/docker-compose.yml" up -d --quiet-pull > "$T/log" 2>&1 && break
-  [ "$n" != 6 ] || { cat "$T/log"; ss -tanp 'sport = :443 or sport = :80' || true; exit 1; }; sleep 10
+  [ "$n" != 6 ] || { cat "$T/log"; ss -tanp 'sport = :443 or sport = :80' || true; exit 1; }; docker compose -f "$A/docker-compose.yml" down > /dev/null 2>&1 || true; sleep 10   # a container that failed once starts without its network
 done
 for _ in $(seq 1 40); do docker exec aqar-caddy-1 cat /data/caddy/pki/authorities/local/root.crt > "$T/ca.crt" 2>/dev/null && [ -s "$T/ca.crt" ] && answers https://aqar.test/ AQAR 2>/dev/null && break; sleep 1; done
 t "its site answers" answers https://aqar.test/ AQAR
