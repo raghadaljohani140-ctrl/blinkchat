@@ -35,7 +35,7 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
-        UILaunchScreen: { UIColorName: Launch }
+        UILaunchScreen: { UIColorName: Launch, UIImageName: LaunchFace, UIImageRespectsSafeAreaInsets: false }
         UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSCameraUsageDescription: "لتصوير اللقطات والبلينكسات ومكالمات الفيديو."
