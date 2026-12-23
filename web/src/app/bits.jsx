@@ -1,22 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import { PiCompass, PiPlay, PiCamera, PiChatCircleDots, PiMegaphone, PiPlayFill, PiCompassFill, PiChatCircleDotsFill, PiMegaphoneFill, PiCameraFill, PiMagnifyingGlass, PiUser, PiSpeakerHigh, PiSpeakerSlash } from 'react-icons/pi';
-import { Avatar, Back, IconBtn, Logo, toast } from '../shared/ui.jsx';
+import { PiCompassBold, PiPlayBold, PiCameraBold, PiChatCircleDotsBold, PiMegaphoneBold, PiPlayFill, PiCompassFill, PiChatCircleDotsFill, PiMegaphoneFill, PiCameraFill, PiMagnifyingGlassBold, PiUserPlusBold, PiBellBold, PiSpeakerHigh, PiSpeakerSlash } from 'react-icons/pi';
+import { Avatar, Back, IconBtn, toast } from '../shared/ui.jsx';
 import { cx } from '../shared/util.js';
 import { media } from '../shared/api.js';
 import { app, unreadChats, useMe } from './state.js';
 import { back, go, nav, tab } from './nav.jsx';
 import { appCam } from './lens.js';
 
-export const Wave = () => <svg className="wave" viewBox="0 0 390 44" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34C46 4 82 10 126 30" /><path d="M264 30C308 10 344 4 390 34" /></svg>;
-export const Swoosh = () => <svg className="swoosh" viewBox="0 0 120 12" aria-hidden="true"><path d="M4 9C26 -1 48 3 62 6S96 12 116 4C98 8 80 5 64 3S28 -2 4 9Z" /></svg>;
-export function TabHead({ title, onSearch, end }) {
-  const me = useMe(), unread = app.use((s) => s.unread || s.reqs);
-  return <header className="tabhead"><Wave /><IconBtn label="بحث" cls="lg" onClick={onSearch}><PiMagnifyingGlass /></IconBtn><div className="mid"><Logo h={24} /><h1>{title}</h1><Swoosh /></div><div className="ends">{end}<button className="mebtn" aria-label="حسابي" onClick={() => go('me')}>{me?.avatar || me?.look ? <Avatar u={me} s={36} ring="gold" /> : <PiUser />}{unread > 0 && <b className="bub">{unread > 99 ? '99+' : unread}</b>}</button></div></header>;
+// One low line: friends and notices, the page's name, search and my own page. It goes up with the page and comes back with the first pull down.
+export function TabHead({ title }) {
+  const me = useMe(), unread = app.use((s) => s.unread), reqs = app.use((s) => s.reqs), box = useRef();
+  useEffect(() => {
+    const h = box.current, b = h.parentElement.querySelector('.body'); if (!b) return undefined; let last = b.scrollTop, up = 0;
+    const on = () => { const y = Math.max(0, Math.min(b.scrollTop, b.scrollHeight - b.clientHeight)); up = y ? Math.max(0, Math.min(h.offsetHeight, up + y - last)) : 0; last = y; h.style.transform = up ? `translateY(${-up}px)` : ''; h.classList.toggle('over', y > 4); };
+    b.addEventListener('scroll', on, { passive: true }); return () => b.removeEventListener('scroll', on);
+  }, []);
+  return <><i className="clockbg" /><header className="tabhead" ref={box}><div className="ends"><IconBtn label="الأصدقاء" onClick={() => go('friends', { tab: reqs ? 'got' : 'add' })}><PiUserPlusBold />{reqs > 0 && <b className="bub">{reqs}</b>}</IconBtn><IconBtn label="الإشعارات" onClick={() => go('notes')}><PiBellBold />{unread > 0 && <b className="bub">{unread > 99 ? '99+' : unread}</b>}</IconBtn></div>{typeof title === 'string' ? <h1>{title}</h1> : title}<div className="ends"><IconBtn label="بحث" onClick={() => go('search')}><PiMagnifyingGlassBold /></IconBtn><button className="mebtn" aria-label="حسابي" onClick={() => go('me')}><Avatar u={me} s={36} ring="gold" /></button></div></header></>;
 }
-const ITEMS = [['explore', 'اكسبلور', PiCompass, PiCompassFill], ['blinks', 'البلينكسات', PiPlay, PiPlayFill], ['camera', 'الكاميرا', PiCamera, PiCameraFill], ['chats', 'المحادثات', PiChatCircleDots, PiChatCircleDotsFill], ['ads', 'الإعلانات', PiMegaphone, PiMegaphoneFill]];
-export function TabBar() { // under the camera it is only icons on black; anywhere else a card
+const ITEMS = [['explore', 'اكسبلور', PiCompassBold, PiCompassFill], ['blinks', 'البلينكسات', PiPlayBold, PiPlayFill], ['camera', 'الكاميرا', PiCameraBold, PiCameraFill], ['chats', 'المحادثات', PiChatCircleDotsBold, PiChatCircleDotsFill], ['ads', 'الإعلانات', PiMegaphoneBold, PiMegaphoneFill]];
+export function TabBar() { // the same five places on every page; under the camera it is glass
   const { tab: cur, bare } = nav.use(), n = app.use((s) => unreadChats(s.chats)), cam = cur === 'camera'; if (cam && bare) return null;
-  return <nav className={cx('tabbar', cam && 'dark')} aria-label="الأقسام">{ITEMS.map(([k, l, I, F]) => <button key={k} className={cx(k === 'camera' && 'shoot', cur === k && 'on')} aria-label={l} aria-current={cur === k ? 'page' : undefined} onPointerDown={k === 'camera' && !cam && appCam ? () => appCam('warm') : undefined} onClick={() => (cur === k ? document.querySelector('.page.on .body')?.scrollTo({ top: 0, behavior: 'smooth' }) : tab(k))}>{cur === k ? <F /> : <I />}{k !== 'camera' && <span>{l}</span>}{k === 'chats' && n > 0 && <i className="pip" aria-label={`${n} غير مقروءة`} />}</button>)}</nav>;
+  return <nav className={cx('tabbar', cam && 'dark')} aria-label="الأقسام">{ITEMS.map(([k, l, I, F]) => <button key={k} className={cx(cur === k && 'on')} aria-label={l} aria-current={cur === k ? 'page' : undefined} onPointerDown={k === 'camera' && !cam && appCam ? () => appCam('warm') : undefined} onClick={() => (cur === k ? document.querySelector('.page.on .body')?.scrollTo({ top: 0, behavior: 'smooth' }) : tab(k))}>{cur === k ? <F /> : <I />}{k === 'chats' && n > 0 && <b className="pip" aria-label={`${n} غير مقروءة`}>{n > 99 ? '99+' : n}</b>}</button>)}</nav>;
 }
 export const Screen = ({ title, children, end, plain, foot, cls, onBack, sub }) => <div className={cx('screen', plain && 'plain', cls)}><header className="bar"><IconBtn label="رجوع" onClick={onBack || back}><Back /></IconBtn><div className="bar-t"><h1>{title}</h1>{sub && <small>{sub}</small>}</div><div className="bar-e">{end}</div></header><div className="body">{children}</div>{foot && <div className="foot">{foot}</div>}</div>;
 

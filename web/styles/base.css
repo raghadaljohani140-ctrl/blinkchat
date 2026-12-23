@@ -7,7 +7,7 @@
   --gold: #d99a2b; --gold-ink: #8d5a0c; --goldfill: linear-gradient(180deg, #ffd98a, #e2a63c 55%, #c98a26); --on-gold: #2a1204; --cream: #f7eee4; --pink: #fce8eb; --soft: #f8eef0;
   --ok: #17733a; --okbg: #e3f5e8; --bad: #c0162c; --badbg: #fde8ea; --goldbg: #fdf0d3;
   --shadow: 0 1px 2px rgba(84, 10, 28, .05), 0 6px 18px rgba(84, 10, 28, .07); --lift: 0 10px 34px rgba(60, 4, 18, .18); --r: 18px;
-  --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); color-scheme: light;
+  --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --tabs: calc(56px + max(var(--sab), 8px)); color-scheme: light;
 }
 [data-accent=gold] { --brand: #8a5a0c; --brand2: #b57d1d; --fill: linear-gradient(180deg, #c78a28, #8c590d); --head: linear-gradient(180deg, #b0781d, #7f500b); --pink: #fbf0dc; --soft: #faf3e6; }
 [data-accent=emerald] { --brand: #0d5c46; --brand2: #158065; --fill: linear-gradient(180deg, #14785d, #083f30); --head: linear-gradient(180deg, #0f6750, #084232); --pink: #e2f3ed; --soft: #ecf6f2; }
