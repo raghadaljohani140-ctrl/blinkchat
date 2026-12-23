@@ -247,10 +247,10 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 @MainActor enum Trial {
     static let env = ProcessInfo.processInfo.environment
     static func begin(_ web: WKWebView, _ go: @escaping @MainActor @Sendable () -> Void) {
+        if let js = env["BLINK_JS"] { walk(web, js, 0) }    // also without a session: then the steps begin where a new person does
         guard let c = env["BLINK_COOKIE"]?.split(separator: "=", maxSplits: 1).map(String.init), c.count == 2, let host = WebViewController.start.host,
               let k = HTTPCookie(properties: [.name: c[0], .value: c[1], .domain: host, .path: "/", .expires: Date().addingTimeInterval(86400)]) else { go(); return }
         web.configuration.websiteDataStore.httpCookieStore.setCookie(k, completionHandler: go)
-        if let js = env["BLINK_JS"] { walk(web, js, 0) }
     }
     private static func walk(_ web: WKWebView, _ js: String, _ n: Int) {    // once the page is there
         web.evaluateJavaScript("!!window.BLINK_APP && !!document.querySelector('#root > *')") { v, _ in
