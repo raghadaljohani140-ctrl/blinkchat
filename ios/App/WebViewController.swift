@@ -248,6 +248,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     static let env = ProcessInfo.processInfo.environment
     static func begin(_ web: WKWebView, _ go: @escaping @MainActor @Sendable () -> Void) {
         if let js = env["BLINK_JS"] { walk(web, js, 0) }    // also without a session: then the steps begin where a new person does
+        if env["BLINK_COOKIE"] == "none" { web.configuration.websiteDataStore.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast, completionHandler: go); return }    // as on a phone that has never had the app
         guard let c = env["BLINK_COOKIE"]?.split(separator: "=", maxSplits: 1).map(String.init), c.count == 2, let host = WebViewController.start.host,
               let k = HTTPCookie(properties: [.name: c[0], .value: c[1], .domain: host, .path: "/", .expires: Date().addingTimeInterval(86400)]) else { go(); return }
         web.configuration.websiteDataStore.httpCookieStore.setCookie(k, completionHandler: go)
