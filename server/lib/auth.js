@@ -53,17 +53,18 @@ export function readSession(ctx) {
 // ---- one-time codes (email confirmation, password reset, first setup)
 export function makeCode(user, kind, target, minutes = 15) {
   const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
-  run('UPDATE codes SET used_at=? WHERE user IS ? AND kind=? AND used_at IS NULL', now(), user, kind);
+  // a new code ends the one before; only the codes for one and the same address go on side by side: the one from the sign-up is typed after "confirm" has sent another
+  run("UPDATE codes SET used_at=? WHERE user IS ? AND kind=? AND used_at IS NULL AND NOT (kind='email' AND target IS ?)", now(), user, kind, target || null);
   run('INSERT INTO codes(user,kind,target,hash,created_at,expires_at) VALUES(?,?,?,?,?,?)', user, kind, target || null, sha(`${kind}:${user}:${code}`), now(), now() + minutes * 60e3);
   return code;
 }
 export function useCode(user, kind, code) {
-  const c = one('SELECT * FROM codes WHERE user IS ? AND kind=? AND used_at IS NULL ORDER BY id DESC LIMIT 1', user, kind);
-  if (!c || c.expires_at < now() || c.tries >= 6) return null;
-  run('UPDATE codes SET tries=tries+1 WHERE id=?', c.id);
-  if (!same(c.hash, sha(`${kind}:${user}:${String(code)}`))) return null;
-  run('UPDATE codes SET used_at=? WHERE id=?', now(), c.id);
-  return c;
+  const live = all('SELECT * FROM codes WHERE user IS ? AND kind=? AND used_at IS NULL AND expires_at>=? AND tries<6 ORDER BY id DESC LIMIT 6', user, kind, now());
+  if (!live.length) return null;
+  run('UPDATE codes SET tries=tries+1 WHERE user IS ? AND kind=? AND used_at IS NULL', user, kind);
+  const h = sha(`${kind}:${user}:${String(code)}`), c = live.find((x) => same(x.hash, h));
+  if (c) run('UPDATE codes SET used_at=? WHERE user IS ? AND kind=? AND used_at IS NULL', now(), user, kind);
+  return c || null;
 }
 
 // ---- authenticator apps (TOTP, RFC 6238)
