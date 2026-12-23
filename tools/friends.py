@@ -152,6 +152,15 @@ if __name__ == "__main__":
     with phone.key():
         t = asc.token()
         a = phone.the_app(t)
+        if os.environ.get("LOOK") == "1":  # only asks Apple how it stands, and changes nothing
+            r = asc.call(t, "builds?filter[app]=%s&filter[expired]=false&sort=-uploadedDate&limit=4&include=buildBetaDetail,betaAppReviewSubmission" % a)
+            inc = {(x["type"], x["id"]): x["attributes"] for x in r.get("included", [])}
+            for x in r.get("data", []):
+                rel = {k: (v.get("data") or {}) for k, v in x.get("relationships", {}).items()}
+                get = lambda k: inc.get((rel.get(k, {}).get("type"), rel.get(k, {}).get("id")), {})
+                print("::notice title=build %s::%s; outside testers: %s; review: %s" % (x["attributes"]["version"], x["attributes"]["processingState"],
+                      get("buildBetaDetail").get("externalBuildState"), get("betaAppReviewSubmission").get("betaReviewState")))
+            sys.exit(0)
         print("::notice title=app::" + a)
         missing = words(t, a)
         b, st = newest(t, a)
