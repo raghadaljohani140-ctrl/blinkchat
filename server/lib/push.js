@@ -3,7 +3,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cfg } from '../config.js';
-import { all, run } from '../db.js';
+import { all, run, val } from '../db.js';
+import { online } from './live.js';
 import { lastApns, sendApns } from './apns.js';
 import { bad, log, now } from './util.js';
 
@@ -45,7 +46,7 @@ export function vapid(endpoint) {
   return `vapid t=${body}.${sig}, k=${publicKey}`;
 }
 async function deliver(sub, msg) {
-  if (sub.endpoint.startsWith('apns:')) return sendApns(sub.endpoint.slice(5), msg);
+  if (sub.endpoint.startsWith('apns:')) return sendApns(sub.endpoint.slice(5), msg, +sub.auth.slice(1) || 2);
   try {
     const r = await fetch(sub.endpoint, { method: 'POST', signal: AbortSignal.timeout(15e3), redirect: 'error',
       headers: { TTL: String(msg.ttl ?? 86400), Urgency: msg.urgent ? 'high' : 'normal', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: vapid(sub.endpoint) },
@@ -55,12 +56,18 @@ async function deliver(sub, msg) {
     return r.ok;
   } catch (e) { log('push failed', String(e?.cause?.code || e?.message || e).slice(0, 120)); return false; }
 }
-export async function push(user, msg) {
-  const subs = all('SELECT * FROM push_subs WHERE user=?', user);
+// A browser gets one only while nobody has the app open. The iPhone app always does: iOS puts it to sleep so fast that it still looks open for minutes,
+// and while it really is open it keeps the notification to itself (Push.swift).
+// again: a call that still rings, only for the phones that ring
+export async function push(user, msg, { every = false, again = false } = {}) {
+  const here = !every && online(user), subs = all('SELECT * FROM push_subs WHERE user=?', user).filter((s) => (again ? +s.auth.slice(1) >= 3 && s.endpoint.startsWith('apns:') : !here || s.endpoint.startsWith('apns:'))); if (subs.some((s) => s.endpoint.startsWith('apns:'))) msg.badge = waiting(user);
   const r = await Promise.all(subs.map((s) => deliver(s, msg)));
   return r.filter(Boolean).length;
 }
 // one notification to each of a person's phones, with each one's own answer (blinkchat push-test)
+// the number on the app's icon: chats with something new, and unread notices
+const waiting = (u) => val(`SELECT (SELECT COUNT(*) FROM members x WHERE x.user=?1 AND x.muted_until<?2 AND EXISTS (SELECT 1 FROM messages m WHERE m.conv=x.conv AND m.id>x.read_id AND m.id>x.cleared_id AND m.sender<>?1 AND m.deleted=0 AND m.kind<>'system' AND (m.expires_at IS NULL OR m.expires_at>?2)))
+  + (SELECT COUNT(*) FROM notes WHERE user=?1 AND read_at IS NULL)`, u, now());
 export async function pushTest(user) {
   const out = [];
   for (const s of all('SELECT * FROM push_subs WHERE user=? ORDER BY created_at DESC', user)) {

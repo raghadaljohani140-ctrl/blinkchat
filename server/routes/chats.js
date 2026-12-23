@@ -4,7 +4,7 @@ import { bad, dayOf, denied, fail, int, json, notFound, now, oneOf, rid, text } 
 import { DEL, GET, PATCH, POST } from '../lib/http.js';
 import { cfg } from '../config.js';
 import { areFriends, blocked, card, cardOf, isPlus, points, prefs, user } from '../lib/people.js';
-import { emit, online } from '../lib/live.js';
+import { emit } from '../lib/live.js';
 import { push } from '../lib/push.js';
 import * as media from '../lib/media.js';
 import { convView, delivered, dm, dropMedia, extraPlays, listConvs, markRead, mayMessage, member, memberIds, openConv, otherOf, post, view } from '../lib/chat.js';
@@ -185,12 +185,18 @@ POST('/api/games/:id/move', { flag: 'games', limit: [60, 60] }, (c) => {
 const calls = new Map();
 export const callCount = () => calls.size;
 const endCall = (k, why, by) => {
-  const x = calls.get(k); if (!x) return; calls.delete(k); clearTimeout(x.timer);
+  const x = calls.get(k); if (!x) return; calls.delete(k); clearTimeout(x.timer); clearTimeout(x.bell);
   emit([x.from, x.to], 'call', { call: k, what: 'end', why });
   const secs = x.live ? Math.round((now() - x.live) / 1000) : 0;
   post(x.conv, x.from, { kind: 'call', meta: { video: x.video, secs, missed: !x.live, why }, silent: true });
-  if (!x.live && by !== x.to && !online(x.to)) push(x.to, { title: user(x.from).name, body: 'مكالمة فائتة', link: `/c/${x.conv}`, tag: 'call' + x.from });
+  if (!x.live && by !== x.to) push(x.to, { title: user(x.from).name, body: 'مكالمة فائتة', link: `/c/${x.conv}`, tag: 'call' + x.from, sound: null });
 };
+// The other phone rings even while the app is closed: the notification comes again as soon as its ringtone ends, until somebody answers or gives up
+function bell(k, again) {
+  const x = calls.get(k); if (!x || x.live) return;
+  push(x.to, { title: user(x.from).name, body: x.video ? 'مكالمة فيديو واردة' : 'مكالمة صوتية واردة', link: `/call/${k}`, tag: 'call' + x.from, urgent: true, ttl: again ? 6 : 30, ring: true, sound: `ring-${prefs(user(x.to)).sound.ring}.wav` }, { again });
+  x.bell = setTimeout(() => bell(k, true), cfg.ringMs);
+}
 export function ice(me) {
   const out = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
   if (cfg.turnUrl && cfg.turnSecret) { const u = `${Math.floor(now() / 1000) + 6 * 3600}:${me}`; out.push({ urls: cfg.turnUrl.split(','), username: u, credential: crypto.createHmac('sha1', cfg.turnSecret).update(u).digest('base64') }); }
@@ -202,7 +208,7 @@ POST('/api/calls', { flag: 'calls', limit: [20, 300] }, (c) => {
   const k = rid(12), video = !!c.body.video, conv = dm(c.me, to);
   calls.set(k, { from: c.me, to, video, conv, live: 0, timer: setTimeout(() => endCall(k, 'timeout'), 45e3) });
   emit(to, 'call', { call: k, what: 'ring', from: card(c.user), video, conv, ice: ice(to) });
-  if (!online(to)) push(to, { title: c.user.name, body: video ? 'مكالمة فيديو واردة' : 'مكالمة صوتية واردة', link: `/c/${conv}`, tag: 'call' + c.me, urgent: true, ttl: 40 });
+  bell(k, false);
   count('call', 1, dayOf());
   return { call: k, conv, ice: ice(c.me), ring: prefs(c.user).sound.ring };
 });
@@ -210,7 +216,7 @@ GET('/api/calls/waiting', (c) => { for (const [k, x] of calls) if (x.to === c.me
 POST('/api/calls/:id', { always: true, limit: [600, 60] }, (c) => {
   const x = calls.get(c.params.id); if (!x || ![x.from, x.to].includes(c.me)) fail(410, 'gone', 'انتهت المكالمة');
   const other = x.from === c.me ? x.to : x.from, what = oneOf(c.body.what, ['accept', 'reject', 'end', 'offer', 'answer', 'ice', 'state']);
-  if (what === 'accept') { if (c.me !== x.to) denied(); x.live = now(); clearTimeout(x.timer); emit(other, 'call', { call: c.params.id, what }); emit(c.me, 'call', { call: c.params.id, what: 'taken', by: c.session.id.slice(0, 8) }); return { ok: true, me: c.session.id.slice(0, 8) }; }
+  if (what === 'accept') { if (c.me !== x.to) denied(); x.live = now(); clearTimeout(x.timer); clearTimeout(x.bell); emit(other, 'call', { call: c.params.id, what }); emit(c.me, 'call', { call: c.params.id, what: 'taken', by: c.session.id.slice(0, 8) }); return { ok: true, me: c.session.id.slice(0, 8) }; }
   if (what === 'reject' || what === 'end') { endCall(c.params.id, what, c.me); return { ok: true }; }
   const data = JSON.stringify(c.body.data ?? null); if (data.length > 60000) bad('الطلب كبير');
   emit(other, 'call', { call: c.params.id, what, data: JSON.parse(data) }); return { ok: true };

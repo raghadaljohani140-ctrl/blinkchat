@@ -158,7 +158,7 @@ DEL('/api/notes', (c) => { run('DELETE FROM notes WHERE user=?', c.me); return {
 POST('/api/push', (c) => {
   if (c.body.apns !== undefined) { // the iPhone app: Apple's token instead of a browser subscription
     const t = String(c.body.apns).toLowerCase(); if (!/^[0-9a-f]{64,200}$/.test(t)) bad('جهازك ما يدعم التنبيهات');
-    run("INSERT INTO push_subs(endpoint,user,session,p256dh,auth,created_at) VALUES(?,?,?,'','',?) ON CONFLICT(endpoint) DO UPDATE SET user=excluded.user, session=excluded.session", 'apns:' + t, c.me, c.session.id, now()); return { ok: true };
+    run("INSERT INTO push_subs(endpoint,user,session,p256dh,auth,created_at) VALUES(?,?,?,'',?,?) ON CONFLICT(endpoint) DO UPDATE SET user=excluded.user, session=excluded.session, auth=excluded.auth", 'apns:' + t, c.me, c.session.id, 'v' + int(c.body.v, 0, 999, 2), now()); return { ok: true }; // with the version of the app: from 3 on it rings for calls and shows how much is waiting
   }
   const s = c.body.sub || {}, endpoint = checkEndpoint(s.endpoint), k = s.keys || {};
   if (Buffer.from(String(k.p256dh || ''), 'base64url').length !== 65 || Buffer.from(String(k.auth || ''), 'base64url').length !== 16) bad('جهازك ما يدعم التنبيهات');
@@ -167,7 +167,7 @@ POST('/api/push', (c) => {
 });
 DEL('/api/push', (c) => { run('DELETE FROM push_subs WHERE user=? AND (endpoint=? OR session=?)', c.me, String(c.body.endpoint || ''), c.session.id); return { ok: true }; });
 POST('/api/push/test', { limit: [6, 600] }, async (c) => {
-  const n = await push(c.me, { title: 'BLINKCHAT', body: 'التنبيهات شغالة على جهازك', link: '/', tag: 'test' });
+  const n = await push(c.me, { title: 'BLINKCHAT', body: 'التنبيهات شغالة على جهازك', link: '/', tag: 'test' }, { every: true });
   if (!n && lastApns && one("SELECT 1 FROM push_subs WHERE user=? AND endpoint LIKE 'apns:%'", c.me)) fail(400, 'push', lastApns === 'NoKey' ? 'إشعارات الآيفون تحتاج مفتاح أبل من لوحة الإدارة ← إعدادات التطبيق.' : `أبل رفضت التنبيه: ${lastApns}`);
   if (!n) fail(400, 'push', 'ما وصل التنبيه. فعّل التنبيهات من جديد.');
   return { ok: true };

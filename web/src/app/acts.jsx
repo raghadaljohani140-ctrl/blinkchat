@@ -2,14 +2,15 @@
 import { PiChatSlash, PiChatText, PiDownloadSimple, PiEye, PiEyeSlash, PiFlag, PiLinkSimple, PiPushPin, PiRocketLaunch, PiTrash, PiUser } from 'react-icons/pi';
 import { api, del, put } from '../shared/api.js';
 import { ask, forgetAll, pick, tryIt } from '../shared/ui.jsx';
+import { buzz } from '../shared/util.js';
 import { bus } from './state.js';
 import { go } from './nav.jsx';
 import { share } from './bits.jsx';
 import { reportSheet } from './report.jsx';
 
 const tell = (id, r) => bus.emit('blink', { id, ...r });
-export async function likeStory(s) { const r = await tryIt(() => api(`/api/stories/${s.id}/like`, {})); if (r) tell(s.id, { liked: r.liked, likes: r.likes }); }
-export async function repost(s) { const r = await tryIt(() => api(`/api/stories/${s.id}/repost`, {}), s.passed ? 'ألغيت إعادة النشر' : 'انتشرت عند أصدقائك ومتابعينك'); if (r) tell(s.id, { passed: r.passed, reposts: r.reposts }); }
+export async function likeStory(s) { buzz(); const r = await tryIt(() => api(`/api/stories/${s.id}/like`, {})); if (r) tell(s.id, { liked: r.liked, likes: r.likes }); }
+export async function repost(s) { buzz('firm'); const r = await tryIt(() => api(`/api/stories/${s.id}/repost`, {}), s.passed ? 'ألغيت إعادة النشر' : 'انتشرت عند أصدقائك ومتابعينك'); if (r) tell(s.id, { passed: r.passed, reposts: r.reposts }); }
 // change(p): the blink is different now; drop(): it is gone from the list; less: offered where the app chose it, not the person
 export const blinkMenu = (s, { mine, change, drop, viewers, less }) => pick(mine ? [
   viewers && { icon: <PiEye />, label: 'من شاهدها', do: viewers }, s.public && { icon: <PiPushPin />, label: s.keep ? 'إلغاء التثبيت في ملفي' : 'تثبيت دائم في ملفي العام', do: () => tryIt(async () => change((await put(`/api/stories/${s.id}`, { keep: !s.keep })).story), 'تم') }, s.public && { icon: <PiRocketLaunch />, label: 'تعزيز البلينكس', sub: 'PLUS: ظهور أعلى في اكسبلور ليوم كامل', do: () => tryIt(async () => change((await api(`/api/stories/${s.id}/boost`, {})).story), 'انطلق التعزيز') },
