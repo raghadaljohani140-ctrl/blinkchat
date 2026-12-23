@@ -48,7 +48,7 @@ export function Pager({ pages }) {
     };
     const size = () => { b.scrollLeft = ROW.indexOf(nav.get().tab) * b.clientWidth; }; b.addEventListener('scroll', on, { passive: true }); addEventListener('resize', size); return () => { clearTimeout(t); b.removeEventListener('scroll', on); removeEventListener('resize', size); };
   }, []);
-  return <div className={cx('pages', bare && 'still')} ref={box}>{ROW.map((k, i) => { const P = pages[k], on = k === cur, up = !stack.length || (peel && stack.length === 1); return <section key={k} className={cx('page', 'p-' + k, on && 'on', Math.abs(i - at) > 1 && 'far')} inert={!on} aria-hidden={!on || undefined}>{seen[k] && (k === 'camera' ? <P active={(on || eye) && up} tabbed /> : <P here={on} />)}</section>; })}</div>;
+  return <div className={cx('pages', bare && 'still')} ref={box}>{ROW.map((k, i) => { const P = pages[k], on = k === cur, up = !stack.length || (peel && stack.length === 1); return <section key={k} className={cx('page', 'p-' + k, on && 'on', Math.abs(i - at) > 1 && 'far')} inert={!on} aria-hidden={!on || undefined}>{seen[k] && (k === 'camera' ? <P active={(on || eye) && up} tabbed /> : <P here={on} live={on && up} />)}</section>; })}</div>;
 }
 
 // What was opened on top leaves the way it came: after «back» by itself, or under the finger that draws it away
@@ -61,7 +61,7 @@ function Layer({ x, screen: S, top, bye }) {
 export function Stack({ screens }) {
   const { stack } = nav.use(), [was, setWas] = useState(stack), [bye, setBye] = useState(null);
   if (was !== stack) { const t = was.at(-1); setWas(stack); setBye(t && stack.length < was.length && !t.away && t.name !== 'camera' && !stack.includes(t) ? t : null); }
-  useEffect(() => { if (nav.get().peel) nav.set({ peel: false }); }, [stack]);
+  useEffect(() => { document.documentElement.classList.remove('peel'); if (nav.get().peel) nav.set({ peel: false }); }, [stack]);
   useEffect(() => { if (!bye) return undefined; const t = setTimeout(() => setBye(null), 250); return () => clearTimeout(t); }, [bye]);
   return (bye ? [...stack, bye] : stack).map((x, i) => (screens[x.name] ? <Layer key={x.key} x={x} screen={screens[x.name]} top={x !== bye && i === stack.length - 1} bye={x === bye} /> : null));
 }

@@ -10,6 +10,7 @@ import { fxRule } from './chats.js';
 import { can } from '../lib/auth.js';
 import { S } from '../lib/settings.js';
 import { pickAds } from '../lib/adserver.js';
+import { learn, odds, tagsIn, watchedPoints } from '../lib/taste.js';
 
 const LIFE = DAY;
 export function canSee(me, s) {
@@ -30,7 +31,7 @@ export function storyView(s, me) {
   const mine = s.user === me, p = s.place && one('SELECT id,name,logo,cover,verified,owner FROM places WHERE id=?', s.place);
   return { id: s.id, user: card(user(s.user)), kind: s.kind, media: media.info(s.media), fx: s.fx || undefined, overlay: s.overlay || undefined, caption: s.caption || undefined, audience: mine ? s.audience : undefined,
     place: p ? { id: p.id, name: p.name, logo: p.logo || p.cover, own: p.owner === s.user } : undefined, secs: s.secs, at: s.created_at, exp: s.expires_at || undefined, keep: !s.expires_at || undefined, public: s.audience === 'public' || undefined,
-    views: s.views, likes: s.likes, comments: s.comments, shares: s.shares, talk: !!s.comments_on, boosted: mine && s.boosted_until > now() ? s.boosted_until : undefined,
+    views: s.views, likes: s.likes, comments: s.comments, shares: s.shares, reposts: s.reposts, passed: s.audience === 'public' && !!one('SELECT 1 FROM reposts WHERE story=? AND user=?', s.id, me) || undefined, talk: !!s.comments_on, boosted: mine && s.boosted_until > now() ? s.boosted_until : undefined,
     liked: !!one('SELECT 1 FROM story_likes WHERE story=? AND user=?', s.id, me), seen: mine || !!one('SELECT 1 FROM story_views WHERE story=? AND user=?', s.id, me) };
 }
 const LIVE = "state='live' AND (expires_at IS NULL OR expires_at>?)";
@@ -45,7 +46,7 @@ POST('/api/stories', { flag: 'stories', limit: [40, 3600] }, (c) => {
   const id = tx(() => {
     const id = Number(run('INSERT INTO stories(user,kind,media,fx,overlay,caption,search,audience,place,secs,created_at,expires_at,comments_on) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
       c.me, f.kind, f.id, fxRule(c.user, b.fx), o?.id || null, caption, fold(caption), audience, place, f.kind === 'video' ? Math.max(1, f.secs || 1) : 6, t, keep ? null : t + LIFE, b.talk === false || prefs(c.user).story.comments === 'off' ? 0 : 1).lastInsertRowid);
-    media.link(f.id, 'story', id); if (o) media.link(o.id, 'story', id);
+    media.link(f.id, 'story', id); if (o) media.link(o.id, 'story', id); for (const [tag, word] of tagsIn(caption)) run('INSERT INTO story_tags(story,tag,word) VALUES(?,?,?)', id, tag, word);
     return id;
   });
   points(c.me, 1); count('story', 1, dayOf()); count(f.kind === 'video' ? 'video' : 'photo', 1, dayOf());
@@ -74,30 +75,47 @@ GET('/api/stories', { flag: 'stories' }, (c) => {
 });
 GET('/api/stories/of/:user', { flag: 'stories' }, (c) => {
   const id = int(c.params.user, 1, 1e12), rows = all(`SELECT * FROM stories WHERE user=? AND ${LIVE} ORDER BY id DESC LIMIT 100`, id, now()).filter((s) => canSee(c.me, s));
-  return { live: rows.filter((s) => s.expires_at).reverse().map((s) => storyView(s, c.me)), kept: rows.filter((s) => !s.expires_at).map((s) => storyView(s, c.me)) };
+  const passed = all(`SELECT s.* FROM reposts r JOIN stories s ON s.id=r.story WHERE r.user=? AND s.audience='public' AND s.state='live' AND (s.expires_at IS NULL OR s.expires_at>?) ORDER BY r.at DESC LIMIT 60`, id, now()).filter((s) => canSee(c.me, s));
+  return { live: rows.filter((s) => s.expires_at).reverse().map((s) => storyView(s, c.me)), kept: rows.filter((s) => !s.expires_at).map((s) => storyView(s, c.me)), passed: passed.map((s) => storyView(s, c.me)) };
 });
 
-// ---- explore: every visit is another mix. Chance decides the order, what the person has not watched yet comes first, and a boosted blink has
-// better odds. The mix hangs on the moment it began (the seed), so scrolling on goes through the same one and shows nothing twice.
+// ---- explore: whoever comes in finds what everybody is watching, what is new, and what chance picks, in turns: one of each, again and again. What the
+// person has not watched comes first. What they like, what others liked and a boosted blink have better odds (lib/taste.js). Every visit is another
+// mix; it hangs on the moment it began (the seed), so going on through it shows nothing twice.
 const dice = (id, seed) => { let h = Math.imul(id ^ (seed % 4294967296), 2654435761) ^ Math.floor(seed / 4294967296); h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function mix(me, seed) {
-  const rows = all(`SELECT id, user, boosted_until>?1 AS boost, EXISTS (SELECT 1 FROM story_views v WHERE v.story=stories.id AND v.user=?2 AND v.first_at<?1) AS known FROM stories
-      WHERE audience='public' AND state='live' AND (expires_at IS NULL OR expires_at>?3) AND created_at<=?1 ORDER BY id DESC LIMIT 4000`, seed, me, now());
-  for (const r of rows) { r.last = r.known || r.user === me ? 1 : 0; r.key = -Math.log(1 - dice(r.id, seed)) / (r.boost ? 5 : 1); }
-  rows.sort((a, b) => a.last - b.last || a.key - b.key);
-  for (let i = 1; i < rows.length; i++) if (rows[i].user === rows[i - 1].user) { const j = rows.findIndex((r, k) => k > i && k < i + 40 && r.user !== rows[i].user && r.last === rows[i].last); if (j > 0) rows.splice(i, 0, ...rows.splice(j, 1)); } // not the same person twice in a row
-  return rows.map((r) => r.id);
+  const likes = odds(me), rows = all(`SELECT s.id, s.user, s.kind, s.place, s.created_at AS at, s.views, s.boosted_until>?1 AS boost, s.likes*3 + s.comments*4 + s.shares*5 + s.reposts*5 AS warm, v.first_at<?1 AS known, v.hidden FROM stories s
+      LEFT JOIN story_views v ON v.story=s.id AND v.user=?2 WHERE s.audience='public' AND s.state='live' AND (s.expires_at IS NULL OR s.expires_at>?3) AND s.created_at<=?1 ORDER BY s.id DESC LIMIT 4000`, seed, me, now()).filter((r) => !r.hidden), out = [], by = new Map(); for (const r of all(`SELECT r.story, r.user FROM reposts r WHERE r.at<=?1 AND r.at>?1-86400000*3 AND r.user<>?2 AND (r.user IN (SELECT target FROM follows WHERE user=?2) OR r.user IN (SELECT CASE WHEN a=?2 THEN b ELSE a END FROM friends WHERE state='accepted' AND (a=?2 OR b=?2))) ORDER BY r.at`, seed, me)) by.set(r.story, r.user); // what my people passed on
+  for (const r of rows) {
+    const u = dice(r.id, seed), age = (seed - r.at) / HOUR; r.last = !!r.known || (r.user === me && age > 0.2); r.odds = likes(r) * (r.boost ? 5 : 1) * (by.has(r.id) ? 4 : 1);
+    r.luck = -Math.log(1 - u) / (r.odds * (1 + Math.min(1.5, r.warm / (r.views + 12)))); r.heat = ((r.warm + r.views * 0.2) / (age + 3)) * r.odds * (0.6 + u * 0.8); r.born = r.at + (u - 0.5) * 2 * HOUR; r.isNew = age < 6; r.isHot = r.warm >= 3 || r.views >= 10;
+  }
+  for (const last of [false, true]) {
+    const l = rows.filter((r) => r.last === last), ways = [['hot', l.filter((r) => r.isHot).sort((a, b) => b.heat - a.heat).slice(0, 40)], ['new', l.filter((r) => r.isNew).sort((a, b) => b.born - a.born)], ['', [...l].sort((a, b) => a.luck - b.luck)]], used = new Set();
+    for (let k = 0; used.size < l.length; k++) { // the same person does not come twice in a row where somebody else can
+      const [why, way] = ways[k % 3], before = out.at(-1)?.user; while (way.length && used.has(way[0].id)) way.shift(); if (!way.length) continue;
+      let n = way.findIndex((r, x) => x < 40 && !used.has(r.id) && r.user !== before); if (n < 0) { if (why) continue; n = 0; } const [r] = way.splice(n, 1); used.add(r.id); out.push({ id: r.id, user: r.user, why, by: by.get(r.id) });
+    }
+  }
+  return out;
 }
 GET('/api/explore', { flag: 'explore' }, (c) => {
-  const tab = oneOf(c.query.tab, ['public', 'friends'], 'public'), off = int(c.query.off, 0, 4000, 0), t = now(), s = String(c.query.q || '').trim(), seed = int(c.query.seed, t - 2 * DAY, t, t);
+  const tab = oneOf(c.query.tab, ['public', 'friends'], 'public'), tag = fold(c.query.tag || ''), off = int(c.query.off, 0, 4000, 0), t = now(), s = String(c.query.q || '').trim(), seed = int(c.query.seed, t - 2 * DAY, t, t);
   let rows;
-  if (tab === 'friends') { const fr = friendIds(c.me); rows = fr.length ? all(`SELECT * FROM stories WHERE user IN (${marks(fr)}) AND ${LIVE} ORDER BY id DESC LIMIT 24 OFFSET ?`, ...fr, t, off) : []; }
-  else if (!s) rows = mix(c.me, seed).slice(off, off + 24).map((id) => one('SELECT * FROM stories WHERE id=?', id));
-  else rows = all(`SELECT *, (likes*3 + comments*4 + shares*5 + views*0.2 + 1 + (boosted_until>?1)*60) / ((?1-created_at)/3600000.0 + 3) AS heat FROM stories
+  if (tab === 'friends') { const fr = friendIds(c.me), m = marks(fr); rows = fr.length ? all(`SELECT stories.*, (SELECT r.user FROM reposts r WHERE r.story=stories.id AND r.user IN (${m}) ORDER BY r.at DESC LIMIT 1) AS by FROM stories WHERE (user IN (${m}) OR (audience='public' AND user<>? AND id IN (SELECT story FROM reposts WHERE user IN (${m})))) AND ${LIVE} ORDER BY id DESC LIMIT 24 OFFSET ?`, ...fr, ...fr, c.me, ...fr, t, off) : []; } // theirs, and what they passed on
+  else if (tag) rows = all(`SELECT s.* FROM story_tags t JOIN stories s ON s.id=t.story WHERE t.tag=? AND s.audience='public' AND s.state='live' AND (s.expires_at IS NULL OR s.expires_at>?) ORDER BY s.id DESC LIMIT 24 OFFSET ?`, tag, t, off);
+  else if (!s) rows = mix(c.me, seed).slice(off, off + 24).map((r) => ({ ...one('SELECT * FROM stories WHERE id=?', r.id), why: r.why || undefined, by: r.by }));
+  else rows = all(`SELECT *, (likes*3 + comments*4 + shares*5 + reposts*5 + views*0.2 + 1 + (boosted_until>?1)*60) / ((?1-created_at)/3600000.0 + 3) AS heat FROM stories
       WHERE audience='public' AND state='live' AND (expires_at IS NULL OR expires_at>?1) AND (?2='' OR search LIKE ?3 ESCAPE '\\' OR user IN (SELECT id FROM users WHERE search LIKE ?3 ESCAPE '\\') OR place IN (SELECT id FROM places WHERE search LIKE ?3 ESCAPE '\\'))
       ORDER BY heat DESC, id DESC LIMIT 24 OFFSET ?4`, t, fold(s), like(s), off);
-  const list = rows.filter((x) => canSee(c.me, x)).map((x) => storyView(x, c.me));
-  return { list, more: rows.length === 24, next: off + rows.length, seed, ads: off === 0 && !s ? pickAds(c.user, ['featured', 'infeed'], 2) : [] };
+  const list = rows.filter((x) => canSee(c.me, x)).map((x) => ({ ...storyView(x, c.me), why: x.why, by: x.by && !blocked(c.me, x.by) ? card(user(x.by)) : undefined, near: x.user === c.me || areFriends(c.me, x.user) || follows(c.me, x.user) || undefined })); // near: nothing to add or follow any more
+  return { list, more: rows.length === 24, next: off + rows.length, seed, ads: off === 0 && !s && !tag ? pickAds(c.user, ['featured', 'infeed'], 2) : [] };
+});
+
+// the #words people use now
+GET('/api/tags', { flag: 'explore' }, (c) => {
+  const t = now(), q = fold(c.query.q || '').replace(/^#/, '');
+  return { list: all(`SELECT t.tag, MAX(t.word) word, COUNT(*) n, SUM(s.views) views FROM story_tags t JOIN stories s ON s.id=t.story WHERE s.audience='public' AND s.state='live' AND (s.expires_at IS NULL OR s.expires_at>?1) AND (?2='' OR t.tag LIKE ?3 ESCAPE '\\') GROUP BY t.tag ORDER BY n DESC, views DESC LIMIT 20`, t, q, like(q)) };
 });
 
 // ---- one story
@@ -110,10 +128,23 @@ POST('/api/stories/:id/view', { limit: [600, 60] }, (c) => {
   if (!had) { run('UPDATE stories SET views=views+1 WHERE id=?', s.id); count('view', 1, dayOf()); }
   return { ok: true };
 });
+POST('/api/stories/:id/watched', { limit: [600, 60] }, (c) => { // sent when the person goes on: how much of it they stayed for
+  const s = find(c), part = Math.max(0, Math.min(5, Number(c.body.part) || 0)), secs = Math.max(0, Math.min(600, Number(c.body.secs) || 0)); if (s.user === c.me) return { ok: true };
+  run('UPDATE story_views SET watched=MAX(COALESCE(watched,0),?) WHERE story=? AND user=?', part, s.id, c.me); learn(c.me, s, watchedPoints(part, secs)); return { ok: true };
+});
+POST('/api/stories/:id/repost', { limit: [60, 600] }, (c) => { // passed on to my own people: friends and whoever follows me see it with my name on it
+  const s = find(c); if (s.audience !== 'public') fail(403, 'closed', 'إعادة النشر للبلينكسات العامة'); if (s.user === c.me) bad('هذه بلينكستك'); const had = one('SELECT 1 FROM reposts WHERE story=? AND user=?', s.id, c.me);
+  if (had) run('DELETE FROM reposts WHERE story=? AND user=?', s.id, c.me); else { run('INSERT INTO reposts(story,user,at) VALUES(?,?,?)', s.id, c.me, now()); note(s.user, 'like', { actor: c.me, title: 'أعاد نشر بلينكس لك', link: `/s/${s.id}` }); }
+  run('UPDATE stories SET reposts=(SELECT COUNT(*) FROM reposts WHERE story=?1) WHERE id=?1', s.id); learn(c.me, s, had ? -2.5 : 2.5);
+  return { passed: !had, reposts: val('SELECT reposts FROM stories WHERE id=?', s.id) };
+});
+POST('/api/stories/:id/less', { limit: [120, 600] }, (c) => { // «not for me»: it does not come again, and the likes of it come less
+  const s = find(c), t = now(); if (s.user === c.me) bad('هذه بلينكستك'); run('INSERT INTO story_views(story,user,first_at,last_at,hidden) VALUES(?,?,?,?,1) ON CONFLICT(story,user) DO UPDATE SET hidden=1', s.id, c.me, t, t); learn(c.me, s, -5); return { ok: true };
+});
 POST('/api/stories/:id/like', { limit: [120, 60] }, (c) => {
   const s = find(c), had = one('SELECT 1 FROM story_likes WHERE story=? AND user=?', s.id, c.me);
   if (had) run('DELETE FROM story_likes WHERE story=? AND user=?', s.id, c.me); else { run('INSERT INTO story_likes(story,user,at) VALUES(?,?,?)', s.id, c.me, now()); note(s.user, 'like', { actor: c.me, title: 'أعجبه بلينكس لك', link: `/s/${s.id}` }); }
-  run('UPDATE stories SET likes=(SELECT COUNT(*) FROM story_likes WHERE story=?1) WHERE id=?1', s.id);
+  run('UPDATE stories SET likes=(SELECT COUNT(*) FROM story_likes WHERE story=?1) WHERE id=?1', s.id); learn(c.me, s, had ? -2 : 2);
   return { liked: !had, likes: val('SELECT likes FROM stories WHERE id=?', s.id) };
 });
 GET('/api/stories/:id/viewers', (c) => {
@@ -136,7 +167,7 @@ POST('/api/stories/:id/comments', { flag: 'comments', limit: [20, 60] }, (c) => 
   const s = find(c); mayTalk(c, s); if (s.audience !== 'public' && s.audience !== 'followers') fail(403, 'closed', 'التعليقات على البلينكسات العامة. رد على صاحبها برسالة.');
   const body = text(c.body.body, 300, { min: 1, name: 'التعليق' });
   const id = Number(run('INSERT INTO story_comments(story,user,body,priority,created_at) VALUES(?,?,?,?,?)', s.id, c.me, body, isPlus(c.user) ? 1 : 0, now()).lastInsertRowid);
-  run('UPDATE stories SET comments=comments+1 WHERE id=?', s.id); count('comment', 1, dayOf());
+  run('UPDATE stories SET comments=comments+1 WHERE id=?', s.id); count('comment', 1, dayOf()); learn(c.me, s, 2);
   note(s.user, 'comment', { actor: c.me, title: `علّق: ${body.slice(0, 60)}`, link: `/s/${s.id}` });
   return { comment: { id, user: card(c.user), body, at: now(), mine: true, top: isPlus(c.user) || undefined } };
 });

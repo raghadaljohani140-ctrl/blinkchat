@@ -178,7 +178,18 @@ CREATE TABLE audit(id INTEGER PRIMARY KEY AUTOINCREMENT, admin INTEGER, action T
 CREATE TABLE counters(day INTEGER NOT NULL, name TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(day,name));
 `;
 
-const STEPS = [V1];
+// what a person likes to watch (it fades with time), the #words of the blinks, how much of each was watched, and what was passed on to one's own people
+const V2 = `
+CREATE TABLE tastes(user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, what TEXT NOT NULL, score REAL NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(user,what)) WITHOUT ROWID;
+CREATE TABLE story_tags(story INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE, tag TEXT NOT NULL, word TEXT NOT NULL, PRIMARY KEY(story,tag)) WITHOUT ROWID;
+CREATE INDEX story_tags_tag ON story_tags(tag, story);
+CREATE TABLE reposts(story INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, at INTEGER NOT NULL, PRIMARY KEY(story,user)) WITHOUT ROWID;
+CREATE INDEX reposts_user ON reposts(user, at);
+ALTER TABLE stories ADD COLUMN reposts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE story_views ADD COLUMN watched REAL;
+ALTER TABLE story_views ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
+`;
+const STEPS = [V1, V2];
 export function migrate() {
   const at = val('PRAGMA user_version');
   if (at > STEPS.length) throw new Error(`the data was written by a newer version (schema ${at}); this one knows ${STEPS.length}`);
