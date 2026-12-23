@@ -32,6 +32,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/raghadaljohani140-ctrl/blink
 | `blinkchat update` | آخر نسخة من GitHub، ويرجع للنسخة السابقة لحاله إذا الجديدة ما اشتغلت |
 | `blinkchat code` | رمز إعداد جديد (قبل إنشاء حساب المالك) |
 | `blinkchat owner` | رمز دخول للمالك إذا نسي كلمة المرور أو ضاع جواله |
+| `blinkchat push-test` | إشعار تجريبي لجوال المالك، ومعه رد أبل كما هو (ولغيره: `blinkchat push-test اسم_المستخدم`) |
 | `blinkchat backup` | نسخة كاملة في ملف واحد: الحسابات والرسائل والصور |
 | `blinkchat restore FILE` | إرجاع نسخة |
 | `blinkchat calls on` / `off` | مرحّل للمكالمات بين شبكات ترفض الاتصال المباشر (يفتح المنافذ 3478 و49160-49259) |
@@ -40,6 +41,15 @@ bash <(curl -fsSL https://raw.githubusercontent.com/raghadaljohani140-ctrl/blink
 | `blinkchat uninstall` | إزالة التطبيق (البيانات تبقى، ومع `--purge` تنحذف) |
 
 قاعدة البيانات تنّسخ تلقائيًا كل يوم داخل التطبيق، وتقدر تنزّلها من لوحة الإدارة ← النسخ الاحتياطي. الصور والفيديو يدخلون فقط في `blinkchat backup`.
+
+## تطبيق الآيفون (TestFlight)
+
+مجلد `ios/`: تطبيق أصلي يفتح الموقع بملء الشاشة، ومعه إشعارات أبل والكاميرا والموقع. معرّفه `org.duckdns.blinkchat`.
+
+- أي تعديل داخل `ios/` يبني نسخة جديدة في GitHub Actions (TestFlight) ويرفعها لحاله، وتوصل صاحب الحساب في تطبيق TestFlight. ما ينشر شيئًا في App Store.
+- تعديلات الموقع نفسه ما تحتاج نسخة جديدة: يكفي `blinkchat update`.
+- الإشعارات تحتاج مفتاح أبل (APNs) من لوحة الإدارة ← إعدادات التطبيق ← «إشعارات الآيفون (أبل)».
+- أسرار المستودع المطلوبة للرفع: `ASC_KEY_ID` و`ASC_ISSUER_ID` و`ASC_KEY_P8` و`APPLE_TEAM_ID`.
 
 ## قبل ما تفتحه للناس
 
@@ -51,7 +61,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/raghadaljohani140-ctrl/blink
 
 ## غير موجود في هذه النسخة
 
-دفع بالبطاقة أو مدى أو Apple Pay، التحقق برسالة SMS، مكتبة موسيقى، عدسات وجه، ونسخة App Store.
+دفع بالبطاقة أو مدى أو Apple Pay، التحقق برسالة SMS، مكتبة موسيقى، عدسات وجه، والنشر في App Store.
 
 ## للمطورين
 
@@ -72,4 +82,5 @@ BLINK_THROWAWAY=1 bash tests/installer.sh                    # the installer on 
 | `server/` | the server: `routes/` (what the app may ask), `lib/` (the rules), `db.js`, `jobs.js`, `demo.js` |
 | `web/` | the app (`src/app`), the admin panel (`src/admin`), shared pieces, styles |
 | `public/` | the built site, served as it is |
+| `ios/` | the iPhone app, and how it is built, signed and sent to TestFlight |
 | `get.sh`, `server.sh` | the installer and the `blinkchat` command |

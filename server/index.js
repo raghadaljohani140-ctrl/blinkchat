@@ -11,6 +11,7 @@ import { closeAll } from './lib/live.js';
 import { makeBackup } from './lib/backup.js';
 import { clearHalfUploads } from './lib/media.js';
 import { owner } from './lib/people.js';
+import { pushTest } from './lib/push.js';
 import { log } from './lib/util.js';
 import { setupCode } from './routes/auth.js';
 import './routes/social.js';
@@ -63,7 +64,12 @@ if (cmd === 'owner-code') { // the owner forgot the password or lost the phone w
   run('UPDATE users SET totp=NULL, totp_on=0 WHERE id=?', o.id); console.log(`owner ${o.username}\ncode ${makeCode(o.id, 'reset', null, 60)}`); process.exit(0);
 }
 if (cmd === 'backup') { console.log(`backups/${(await makeBackup(load().keep.backups)).name}`); process.exit(0); }
-if (cmd) { console.error('setup-code | owner-code | backup'); process.exit(2); }
+if (cmd === 'push-test') { // to every phone of one person: the owner, if nobody is named
+  const n = String(process.argv[3] || '').replace(/^@/, '').toLowerCase(), u = n ? one('SELECT id,username FROM users WHERE ukey=?', n) : owner();
+  if (!u) { console.log(n ? `There is no account called ${n}.` : 'There is no owner account yet.'); process.exit(1); }
+  setInterval(() => {}, 1000); /* the line to Apple does not keep a process alive by itself */ const r = await pushTest(u.id); console.log(r.length ? r.map((x) => `${u.username}, ${x}`).join('\n') : `${u.username} has no phone with notifications on. Turn them on in the app: Settings, Notifications.`); process.exit(r.some((x) => x.endsWith(': sent')) ? 0 : 1);
+}
+if (cmd) { console.error('setup-code | owner-code | backup | push-test'); process.exit(2); }
 
 clearHalfUploads();
 const server = createServer();

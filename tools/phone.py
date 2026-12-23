@@ -33,7 +33,7 @@ def owner_tests(tok, app):
         print("made the internal group", asc.NAME)
     me = asc.call(tok, "users?filter[roles]=ACCOUNT_HOLDER&limit=1")["data"][0]["attributes"]
     for v in (me["username"], me.get("firstName"), me.get("lastName")):
-        if (v or "").strip():
+        if len((v or "").strip()) > 2:   # a mask of one letter would only spoil the log
             print("::add-mask::" + v.strip(), flush=True)
     inside = asc.call(tok, "betaGroups/%s/betaTesters?limit=200" % group).get("data", [])
     if any((t["attributes"].get("email") or "").lower() == me["username"].lower() for t in inside):

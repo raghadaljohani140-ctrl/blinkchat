@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cfg } from '../config.js';
 import { all, run } from '../db.js';
-import { sendApns } from './apns.js';
+import { lastApns, sendApns } from './apns.js';
 import { bad, log, now } from './util.js';
 
 const file = path.join(cfg.dataDir, 'vapid.json');
@@ -59,4 +59,13 @@ export async function push(user, msg) {
   const subs = all('SELECT * FROM push_subs WHERE user=?', user);
   const r = await Promise.all(subs.map((s) => deliver(s, msg)));
   return r.filter(Boolean).length;
+}
+// one notification to each of a person's phones, with each one's own answer (blinkchat push-test)
+export async function pushTest(user) {
+  const out = [];
+  for (const s of all('SELECT * FROM push_subs WHERE user=? ORDER BY created_at DESC', user)) {
+    const app = s.endpoint.startsWith('apns:'), ok = await deliver(s, { title: 'BLINKCHAT', body: 'التنبيهات شغالة على جهازك', link: '/', tag: 'test' });
+    out.push(`${app ? 'iPhone app' : `browser (${new URL(s.endpoint).hostname})`}: ${ok ? 'sent' : `not sent, ${(app && lastApns) || 'see: blinkchat logs'}`}`);
+  }
+  return out;
 }

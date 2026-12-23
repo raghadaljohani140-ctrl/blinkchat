@@ -5,6 +5,7 @@
 #   update            get the newest version from GitHub (goes back by itself if it does not start)
 #   code              a new setup code for /setup (only until the owner account exists)
 #   owner             a way back in for the owner who forgot the password or lost the phone
+#   push-test [NAME]  a notification to the owner's phones (or NAME's), with Apple's own answer
 #   logs              the last lines of its log
 #   backup            one file with everything: accounts, messages, photos -> /opt/blinkchat/backups
 #   restore FILE      put a backup back
@@ -337,11 +338,12 @@ case "${1:-status}" in
   update) cmd_update ;;
   code) cmd_code ;;
   owner) cmd_owner ;;
+  push-test) must_run; run_app push-test "${2:-}" ;;
   logs) docker logs --tail "${2:-60}" "$WEB" ;;
   backup) cmd_backup ;;
   restore) cmd_restore "${2:-}" ;;
   calls) cmd_calls "${2:-}" ;;
   web) installed; case "${2:-}" in on) change_caddy add ;; off) change_caddy remove ;; *) die "use:  blinkchat web on   or   blinkchat web off" ;; esac ;;
   uninstall) cmd_uninstall "${2:-}" ;;
-  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac
