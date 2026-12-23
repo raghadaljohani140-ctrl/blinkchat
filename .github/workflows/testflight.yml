@@ -10,7 +10,7 @@ permissions:
 concurrency: { group: testflight, cancel-in-progress: false }
 jobs:
   check:
-    runs-on: xcode-27
+    runs-on: macos-26   # from April 2027 Apple asks for xcode-27, which often had no free machine in December 2026
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
@@ -20,7 +20,7 @@ jobs:
         with: { name: screen, path: '${{ runner.temp }}/screen.png', if-no-files-found: ignore }
   send:
     needs: check
-    runs-on: xcode-27
+    runs-on: macos-26   # from April 2027 Apple asks for xcode-27, which often had no free machine in December 2026
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
