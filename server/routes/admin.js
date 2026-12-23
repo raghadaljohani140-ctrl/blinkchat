@@ -20,7 +20,7 @@ import { dropStory, storyView } from './stories.js';
 import { adView } from '../lib/adserver.js';
 import { callCount } from './chats.js';
 import { importOsm } from '../lib/osm.js';
-import { readKey } from '../lib/apns.js';
+import { checkKey, readKey } from '../lib/apns.js';
 import { demoState } from '../demo.js';
 
 export function audit(c, action, target = '', details = '') { run('INSERT INTO audit(admin,action,target,details,ip,created_at) VALUES(?,?,?,?,?,?)', c.me, action, String(target), String(details).slice(0, 500), c.ip, now()); }
@@ -266,14 +266,15 @@ const shown = () => { const s = structuredClone(S()); s.mail.key = s.mail.key ? 
 // each supervisor gets the groups he may change; the map is needed by every page that draws one
 const forWho = (u) => { const s = shown(); return Object.fromEntries(Object.keys(s).filter((g) => g === 'map' || (GROUPS[g] && can(u, GROUPS[g]))).map((g) => [g, s[g]])); };
 GET('/api/admin/settings', { admin: 'any' }, (c) => ({ settings: forWho(c.user), mailOn: mailOn() }));
-POST('/api/admin/settings/:group', { admin: 'any' }, (c) => {
+POST('/api/admin/settings/:group', { admin: 'any' }, async (c) => {
   const g = c.params.group; if (!GROUPS[g]) notFound(); if (!can(c.user, GROUPS[g])) denied(); const cur = S()[g], out = { ...cur }, d = DEFAULTS[g];
   for (const [k, v] of Object.entries(c.body)) { if (!(k in d)) continue; if (typeof d[k] === 'boolean') out[k] = !!v; else if (typeof d[k] === 'number') out[k] = num(v, k === 'lat' ? -85 : k === 'lng' ? -180 : 0, 1e6); else out[k] = text(v, 400); }
   if (['mail', 'apple'].includes(g) && /^••••/.test(out.key)) out.key = cur.key;
   if (g === 'apple') { out.keyId = out.keyId.replace(/\s/g, '').toUpperCase(); out.teamId = out.teamId.replace(/\s/g, '').toUpperCase(); if (out.key && !readKey(out.key)) bad('المفتاح غير صحيح. انسخ كل محتوى ملف ‎.p8 مع سطري BEGIN وEND.'); for (const [v, n] of [[out.keyId, 'Key ID'], [out.teamId, 'Team ID']]) if (v && !/^[A-Z0-9]{10}$/.test(v)) bad(`${n} يكون 10 خانات`); }
   if (g === 'names') { out.min = Math.min(8, Math.max(2, out.min)); out.max = Math.min(32, Math.max(12, out.max)); } if (g === 'signup') out.minAge = Math.min(21, Math.max(13, out.minAge)); if (g === 'map' && !/^https:\/\/[^\s"'<>]+\{z\}[^\s"'<>]*$/.test(out.tiles)) bad('رابط الخريطة غير صحيح'); if (g === 'pay') out.iban = out.iban.replace(/\s/g, '').toUpperCase(); if (g === 'pay' && out.iban && !/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(out.iban)) bad('رقم الآيبان غير صحيح'); if (g === 'ads') { out.cpm = Math.max(0.1, out.cpm); out.cap = Math.max(1, out.cap); } if (g === 'keep') { out.snapHours = Math.max(1, out.snapHours); out.snapDays = Math.max(1, out.snapDays); out.backups = Math.min(60, Math.max(2, out.backups)); }
+  let apple; if (g === 'apple' && out.key && out.keyId && out.teamId && JSON.stringify(out) !== JSON.stringify(cur)) { save(g, out); apple = await checkKey(); if (apple.say) { save(g, cur); bad(apple.say); } } // Apple itself says whether the key will do
   save(g, out); audit(c, 'settings.' + g, '', Object.keys(c.body).join(' ')); if (['flags', 'maintenance', 'plus', 'names', 'map', 'support', 'pay'].includes(g)) emitAll('config', {});
-  return { settings: forWho(c.user), mailOn: mailOn() };
+  return { settings: forWho(c.user), mailOn: mailOn(), apple: apple && { ok: apple.ok } };
 });
 POST('/api/admin/mail/test', { admin: 'settings', limit: [6, 600] }, async (c) => { const to = c.user.email; if (!to) bad('أضف إيميلك في حسابك أول'); const r = await sendMail(to, 'تجربة إيميل BLINKCHAT', ['إذا وصلتك هذه الرسالة فالإيميل شغال.']); if (!r.ok) fail(502, 'mail', r.message); return { ok: true, to }; });
 
