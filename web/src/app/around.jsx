@@ -37,12 +37,13 @@ export function Around({ here, live }) {
 }
 const NONE = [], TOP = 178, KM = 111;
 function OffersMap({ on, live, head }) { // on: the page has been looked at; before that it asks for nothing
-  const cfg = useConfig(), wd = weekday(today()), [day, setDay] = useState(wd), [kind, setKind] = useState(''), { geo, get } = useGeo(on && live, true), [sel, setSel] = useState(0), [more, setMore] = useState(NONE), map = useRef(), row = useRef(), view = useRef(null), hand = useRef(false), first = useRef(true);
+  const cfg = useConfig(), wd = weekday(today()), [day, setDay] = useState(wd), [kind, setKind] = useState(''), { geo, get } = useGeo(on && live, true), [sel, setSel] = useState(0), [more, setMore] = useState(null), map = useRef(), row = useRef(), view = useRef(null), hand = useRef(false), first = useRef(true);
   const url = `/api/offers?take=200${geo ? `&lat=${geo.lat.toFixed(4)}&lng=${geo.lng.toFixed(4)}` : ''}${day === wd ? '' : '&day=' + day}${kind ? '&kind=' + kind : ''}`, q = useLoad('around' + url, () => api(url), { skip: !on, every: live && 120e3 }), full = q.d?.full;
-  const list = useMemo(() => { const l = q.d?.list || NONE, has = new Set(l.map((o) => o.id)); return more.length ? [...l, ...more.filter((o) => !has.has(o.id))] : l; }, [q.d, more]), cur = list.find((o) => o.id === sel) || list[0], again = useRef(q); again.current = q;
-  const want = useRef(0); useEffect(() => bus.on('offers', () => again.current.reload()), []); useEffect(() => bus.on('newoffer', (o) => { want.current = o.id; setKind(''); setSel(o.id); setDay(o.on ? weekday(today()) : weekday(nextDay(o) ?? today())); }), []); // the one that was just written: its day is chosen, and the map goes there useEffect(() => { setMore(NONE); }, [day, kind]);
+  const list = useMemo(() => { const l = q.d?.list || NONE; if (more?.url !== url) return l; const has = new Set(l.map((o) => o.id)); return [...l, ...more.list.filter((o) => !has.has(o.id))]; }, [q.d, more, url]), cur = list.find((o) => o.id === sel) || list[0], again = useRef(q); again.current = q;
+  const want = useRef(0); useEffect(() => bus.on('offers', () => again.current.reload()), []); useEffect(() => bus.on('newoffer', (o) => { want.current = o.id; setKind(''); setSel(o.id); setDay(o.on ? weekday(today()) : weekday(nextDay(o) ?? today())); }), []); // the one that was just written: its day is chosen, and the map goes there
   // more offers than one answer holds: the others come for the part of the map that is looked at
-  const move = async (v) => { view.current = v; if (!full) return; const u = `${url}&n=${v.n}&s=${v.s}&e=${v.e}&w=${v.w}`; try { const r = await api(u); if (view.current === v) setMore(r.list); } catch { /* the first ones are there */ } };
+  const rest = async (v) => { if (!full || !v) return; try { const r = await api(`${url}&n=${v.n}&s=${v.s}&e=${v.e}&w=${v.w}`); if (view.current === v) setMore({ url, list: r.list }); } catch { /* the first ones are there */ } };
+  const move = (v) => { view.current = v; rest(v); }; useEffect(() => { rest(view.current); }, [q.d]);
   const show = (o, far) => { setSel(o.id); if (far) map.current?.go(o.place.lat, o.place.lng, Math.max(13, map.current.at().z)); };
   // the first look: where the person is, or as far away as the nearest offers are
   useEffect(() => { if (geo) { first.current = true; map.current?.go(geo.lat, geo.lng, 14); } }, [!!geo]);
