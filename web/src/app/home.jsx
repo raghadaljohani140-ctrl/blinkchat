@@ -19,7 +19,7 @@ const useNews = (set) => useEffect(() => { const a = bus.on('blink', (r) => set(
 export const Card = ({ s, seen, onClick }) => <button className="scard" onClick={onClick}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} />{s.kind === 'video' && <span className="dur"><PiPlayFill />{mmss(s.secs)}</span>}<span className="sc"><b>{s.caption || s.user.name}</b><small>{[s.caption && s.user.name, seen && s.views > 0 ? `${n(s.views)} مشاهدة` : ago(s.at)].filter(Boolean).join(' · ')}</small></span></button>;
 const one = (s) => ({ user: s.user, stories: [s] }), face = (l) => l.find((s) => !s.seen) || l.at(-1); // the picture that stands for somebody's stories: the first new one, or the last
 const Bubble = ({ u, of, seen, label, onClick }) => <button className="bubble" onClick={onClick}>{of ? <Tale s={of} size={62} seen={seen} /> : <span className="add"><PiPlusBold /></span>}<b>{label || u.name}</b></button>;
-const People = ({ list }) => list.map((g, i) => <Bubble key={g.user.id} u={g.user} of={face(g.stories)} seen={g.seen} onClick={() => go('story', { list: list.slice(i) })} />);
+export const People = ({ list }) => list.map((g, i) => <Bubble key={g.user.id} u={g.user} of={face(g.stories)} seen={g.seen} onClick={() => go('story', { list: list.slice(i) })} />);
 
 export function Explore({ live }) {
   const [tab, set] = useState('public'), q = useMix(tab), again = useRef(null), on = useRef(q), up = useRef(live); on.current = q; up.current = live; useNews(q.set);

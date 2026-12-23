@@ -218,4 +218,7 @@ export function migrate() {
   return { from: at, to: STEPS.length };
 }
 export const count = (name, n = 1, day) => run('INSERT INTO counters(day,name,n) VALUES(?,?,?) ON CONFLICT(day,name) DO UPDATE SET n=n+excluded.n', day, name, n);
+// columns that came later without a new version number: an earlier version of the app does not mind them, so the owner can always go back to it with today's data
+const MORE = { offers: { days: 'INTEGER NOT NULL DEFAULT 127', from_min: 'INTEGER', to_min: 'INTEGER', pin: "TEXT NOT NULL DEFAULT ''", kind: "TEXT NOT NULL DEFAULT ''" } }; // see lib/when.js
 migrate();
+for (const [t, cols] of Object.entries(MORE)) { const has = new Set(all(`PRAGMA table_info(${t})`).map((c) => c.name)); for (const [k, v] of Object.entries(cols)) if (!has.has(k)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${k} ${v}`); }

@@ -5,6 +5,7 @@
 @import './touch.css';
 @import './chat.css';
 @import './pages.css';
+@import './around.css';
 
 html, body { overscroll-behavior: none; } html { overflow: hidden; background: var(--bg); } html.whole { min-height: calc(100% + env(safe-area-inset-top)); } html:has(.page.on .cam, .page.on .feed, .layer .cam, .layer .stage-w), html:has(.page.on .cam, .page.on .feed, .layer .cam, .layer .stage-w) body { background: var(--night); } body { position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; } input, textarea, .tx, .legal, .advb, .payto, .keyc { user-select: text; -webkit-user-select: text; }
 #root { position: fixed; top: var(--top, 0px); left: 0; right: 0; height: var(--h, 100dvh); max-width: 520px; margin: 0 auto; overflow: hidden; background: var(--bg); } @media (min-width: 560px) { body { background: var(--lilac); } #root { box-shadow: 0 0 70px rgba(42, 15, 58, .25); } [data-theme=dark] body { background: #0c0412; } }

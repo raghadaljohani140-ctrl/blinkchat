@@ -7,10 +7,11 @@ import * as media from '../lib/media.js';
 import { note } from '../lib/notify.js';
 import { can } from '../lib/auth.js';
 import { S } from '../lib/settings.js';
+import { KIND, KINDS, WHOLE, daysText, onDay, onNow, pinOf, timed, today, weekday, whenText } from '../lib/when.js';
 import { canSee, storyView } from './stories.js';
 import { recount } from './auth.js';
 
-export const CATS = ['cafe', 'restaurant', 'fastfood', 'sweets', 'shop', 'mall', 'hotel', 'fuel', 'gym', 'health', 'beauty', 'park', 'landmark', 'mosque', 'service', 'other'];
+export const CATS = ['cafe', 'restaurant', 'fastfood', 'sweets', 'shop', 'mall', 'hotel', 'fuel', 'gym', 'health', 'beauty', 'park', 'landmark', 'mosque', 'service', 'rest', 'other'];
 
 // ---- BLINK MAP: friends
 GET('/api/map/friends', { flag: 'map' }, (c) => {
@@ -32,9 +33,10 @@ POST('/api/map/me', { flag: 'map', limit: [60, 600] }, (c) => {
 });
 
 // ---- BLINK PLACES
+const when = (o) => ({ days: o.days, from: o.from_min, to: o.to_min, starts: o.starts, ends: o.ends });
 export function placeCard(p, me, from) {
   return { id: p.id, name: p.name, category: p.category, city: p.city, lat: p.lat, lng: p.lng, cover: p.cover, logo: p.logo, stars: Math.round(p.stars * 10) / 10, ratings: p.ratings, verified: !!p.verified || undefined, featured: p.featured_until > now() || undefined, demo: !!p.demo || undefined, osm: p.source === 'osm' || undefined,
-    km: from ? Math.round(km(from, p) * 100) / 100 : undefined, saved: me ? !!one('SELECT 1 FROM place_saves WHERE place=? AND user=?', p.id, me) : undefined, state: p.state === 'live' ? undefined : p.state, offer: val("SELECT MAX(percent) FROM offers WHERE place=? AND state='live' AND starts<=? AND ends>=?", p.id, dayOf(), dayOf()) || undefined };
+    km: from ? Math.round(km(from, p) * 100) / 100 : undefined, saved: me ? !!one('SELECT 1 FROM place_saves WHERE place=? AND user=?', p.id, me) : undefined, state: p.state === 'live' ? undefined : p.state, offer: Math.max(0, ...all("SELECT * FROM offers WHERE place=? AND state='live' AND percent>0 AND starts<=? AND ends>=?", p.id, dayOf(), dayOf() - 1).filter((o) => onNow(when(o))).map((o) => o.percent)) || undefined };
 }
 const fromOf = (c) => (c.query.lat && c.query.lng ? point(c.query.lat, c.query.lng) : null);
 GET('/api/places', { flag: 'places' }, (c) => {
@@ -56,7 +58,8 @@ GET('/api/places', { flag: 'places' }, (c) => {
 GET('/api/places/box', { flag: 'map' }, (c) => {
   const n = num(c.query.n, -90, 90), s = num(c.query.s, -90, 90), e = num(c.query.e, -180, 180), w = num(c.query.w, -180, 180), cat = CATS.includes(c.query.cat) ? c.query.cat : '';
   const rows = all(`SELECT * FROM places WHERE state='live' AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? ${cat ? 'AND category=?' : ''} ORDER BY (featured_until>?) DESC, ratings DESC, id LIMIT 250`, s, n, w, e, ...(cat ? [cat] : []), now());
-  return { list: rows.map((p) => ({ id: p.id, name: p.name, category: p.category, lat: p.lat, lng: p.lng, featured: p.featured_until > now() || undefined, stars: Math.round(p.stars * 10) / 10 })), full: rows.length === 250 };
+  const d = dayOf(), best = new Map(); for (const o of all("SELECT o.* FROM offers o JOIN places p ON p.id=o.place WHERE o.state='live' AND p.state='live' AND o.starts<=? AND o.ends>=? AND p.lat BETWEEN ? AND ? AND p.lng BETWEEN ? AND ? ORDER BY o.percent, o.id LIMIT 3000", d, d - 1, s, n, w, e)) if (onNow(when(o))) best.set(o.place, pinOf(o));
+  return { list: rows.map((p) => ({ id: p.id, name: p.name, category: p.category, lat: p.lat, lng: p.lng, pin: best.get(p.id), featured: p.featured_until > now() || undefined, stars: Math.round(p.stars * 10) / 10 })), full: rows.length === 250 };
 });
 GET('/api/places/mine', (c) => {
   const L = (sql) => all(sql, c.me).map((p) => ({ ...placeCard(p, c.me), at: p.xat }));
@@ -91,7 +94,7 @@ POST('/api/places', { flag: 'places', limit: [20, 86400] }, (c) => {
 });
 export function findPlace(c, id = c.params.id) { const p = one('SELECT * FROM places WHERE id=?', int(id, 1, 1e12)); if (!p || (p.state !== 'live' && p.added_by !== c.me && p.owner !== c.me && !can(c.user, 'places'))) notFound('المكان غير موجود'); return p; }
 const reviewView = (r, me, p) => ({ id: r.id, user: card(user(r.user)), stars: r.stars, body: r.body, media: json(r.media, []).map(media.info).filter(Boolean), reply: r.reply || undefined, replyAt: r.reply_at || undefined, at: r.created_at, mine: r.user === me || undefined, canReply: p?.owner === me || undefined });
-export const offerView = (o) => ({ id: o.id, title: o.title, details: o.details, percent: o.percent, code: o.code, media: o.media, starts: o.starts, ends: o.ends, state: o.state === 'live' ? (o.ends < dayOf() ? 'ended' : o.starts > dayOf() ? 'soon' : 'live') : o.state });
+export const offerView = (o) => ({ id: o.id, title: o.title, details: o.details, percent: o.percent, code: o.code, media: o.media, ...when(o), pin: pinOf(o), kind: o.kind || undefined, on: o.state === 'live' && onNow(when(o)), fresh: o.created_at > now() - 7 * DAY || undefined, state: o.state === 'live' ? (o.ends < dayOf() ? 'ended' : o.starts > dayOf() ? 'soon' : 'live') : o.state });
 GET('/api/places/:id', { flag: 'places' }, (c) => {
   const p = findPlace(c), d = dayOf(), fr = new Set(friendIds(c.me));
   const visits = all('SELECT user, MAX(created_at) at FROM checkins WHERE place=? AND shared=1 GROUP BY user ORDER BY at DESC LIMIT 300', p.id).filter((v) => fr.has(v.user)).slice(0, 12).map((v) => ({ user: card(user(v.user)), at: v.at }));
@@ -101,7 +104,7 @@ GET('/api/places/:id', { flag: 'places' }, (c) => {
       photos: all('SELECT id,media FROM place_photos WHERE place=? ORDER BY id DESC LIMIT 60', p.id), followers: val('SELECT COUNT(*) FROM place_follows WHERE place=?', p.id), checkins: val('SELECT COUNT(*) FROM checkins WHERE place=?', p.id),
       following: !!one('SELECT 1 FROM place_follows WHERE place=? AND user=?', p.id, c.me), stars5: [5, 4, 3, 2, 1].map((n) => val("SELECT COUNT(*) FROM reviews WHERE place=? AND stars=? AND state='live'", p.id, n)) },
     reviews: all("SELECT * FROM reviews WHERE place=? AND state='live' ORDER BY (user=?) DESC, id DESC LIMIT 20", p.id, c.me).map((r) => reviewView(r, c.me, p)), mine: mine ? reviewView(mine, c.me) : null, stories, visits,
-    offers: all("SELECT * FROM offers WHERE place=? AND state='live' AND ends>=? ORDER BY starts", p.id, d).map(offerView) };
+    offers: all("SELECT * FROM offers WHERE place=? AND state='live' AND ends>=? ORDER BY starts", p.id, d - 1).filter((o) => (timed(when(o)) ? onNow(when(o)) : o.ends >= d)).map(offerView) }; // one with its own days and hours is there only then
 });
 GET('/api/places/:id/reviews', (c) => { const p = findPlace(c); return { list: all("SELECT * FROM reviews WHERE place=? AND state='live' AND id<? ORDER BY id DESC LIMIT 30", p.id, int(c.query.before, 1, 1e15, 1e15)).map((r) => reviewView(r, c.me, p)) }; });
 for (const [what, table] of [['save', 'place_saves'], ['follow', 'place_follows']]) POST(`/api/places/:id/${what}`, (c) => {
@@ -176,17 +179,31 @@ PATCH('/api/merchant/places/:id', (c) => {
 });
 POST('/api/merchant/doc', { limit: [10, 86400] }, (c) => { const m = needMerchant(c), f = media.take(c, c.body.media, ['image']); if (m.verified) bad('منشأتك موثقة'); media.relink(f.id, 'doc', c.me); run("UPDATE merchants SET doc=?, doc_state='pending', licence=CASE WHEN ?<>'' THEN ? ELSE licence END WHERE user=?", f.id, text(c.body.licence, 40), text(c.body.licence, 40), c.me); const o = owner(); if (o) emit(o.id, 'admin', { what: 'doc' }); return dash(c); });
 media.allow('doc', (u, ref) => ref === u.id || can(u, 'merchants'));
+// what the merchant wrote about an offer: its words, its pin, its kind, and when it is on
+function offerFields(b, old = {}) {
+  const starts = strDay(b.starts) ?? old.starts ?? dayOf(), ends = 'ends' in b || !old.id ? strDay(b.ends) : old.ends; if (ends === null || ends < starts || ends < dayOf()) bad('تاريخ نهاية العرض غير صحيح');
+  const at = (v) => (v === '' || v === null || v === undefined ? null : int(v, 0, 1439)), days = 'days' in b ? int(b.days, 0, WHOLE) : old.days ?? WHOLE; if (!days) bad('اختر يومًا واحدًا على الأقل');
+  let from = 'from' in b ? at(b.from) : old.from_min ?? null, to = 'to' in b ? at(b.to) : old.to_min ?? null; if (from !== null && to === null) to = 0; if (to !== null && from === null) from = 0; if (from === to) from = to = null; // the same hour twice, or none: the whole day
+  let some = false; for (let d = starts; d <= ends && d < starts + 7; d++) some ||= onDay({ days, starts, ends }, d); if (!some) bad('الأيام اللي اخترتها ما تجي بين تاريخ البداية والنهاية');
+  const x = (k, f) => (k in b || !old.id ? f() : old[k]);
+  return { title: x('title', () => text(b.title, 80, { min: 3, name: 'عنوان العرض' })), details: x('details', () => text(b.details, 400, { lines: true })), percent: x('percent', () => int(b.percent, 0, 95, 0)), code: x('code', () => text(b.code, 20)), pin: x('pin', () => text(b.pin, 8, { name: 'الكتابة على الدبوس' })), kind: x('kind', () => (KINDS.includes(b.kind) ? b.kind : '')), starts, ends, days, from_min: from, to_min: to };
+}
 POST('/api/merchant/offers', { limit: [40, 86400] }, (c) => {
   const m = needActive(c), pid = c.body.place ? int(c.body.place, 1, 1e12) : m.place, p = one('SELECT * FROM places WHERE id=? AND owner=?', pid, c.me); if (!p) notFound('المكان غير موجود');
-  const starts = strDay(c.body.starts) ?? dayOf(), ends = strDay(c.body.ends); if (ends === null || ends < starts || ends < dayOf()) bad('تاريخ نهاية العرض غير صحيح');
-  const x = media.take(c, c.body.media, ['image'], { optional: true });
-  const id = Number(run('INSERT INTO offers(place,title,details,percent,code,media,starts,ends,created_at) VALUES(?,?,?,?,?,?,?,?,?)', p.id, text(c.body.title, 80, { min: 3, name: 'عنوان العرض' }), text(c.body.details, 400, { lines: true }), int(c.body.percent, 0, 95, 0), text(c.body.code, 20), x?.id || null, starts, ends, now()).lastInsertRowid);
-  if (x) media.link(x.id, 'offer', id);
-  for (const f of all('SELECT user FROM place_follows WHERE place=? LIMIT 5000', p.id)) note(f.user, 'place', { title: `عرض جديد من ${p.name}`, body: text(c.body.title, 80), link: `/p/${p.id}`, silent: true });
+  const f = offerFields(c.body), x = media.take(c, c.body.media, ['image'], { optional: true });
+  const id = Number(run('INSERT INTO offers(place,title,details,percent,code,media,starts,ends,created_at) VALUES(?,?,?,?,?,?,?,?,?)', p.id, f.title, f.details, f.percent, f.code, x?.id || null, f.starts, f.ends, now()).lastInsertRowid);
+  setFields('offers', id, f); if (x) media.link(x.id, 'offer', id);
+  const w = when(f), body = timed(w) ? `${f.title}، ${f.from_min === null ? daysText(f.days) : whenText(w)}` : f.title; for (const u of all('SELECT user FROM place_follows WHERE place=? LIMIT 5000', p.id)) note(u.user, 'place', { title: `عرض جديد من ${p.name}`, body, link: `/p/${p.id}`, silent: true });
   return dash(c);
 });
+PATCH('/api/merchant/offers/:id', { limit: [120, 86400] }, (c) => { needActive(c); const o = one('SELECT o.* FROM offers o JOIN places p ON p.id=o.place WHERE o.id=? AND p.owner=?', int(c.params.id, 1, 1e12), c.me); if (!o) notFound(); setFields('offers', o.id, offerFields(c.body, o)); return dash(c); });
 DEL('/api/merchant/offers/:id', (c) => { const o = one('SELECT o.* FROM offers o JOIN places p ON p.id=o.place WHERE o.id=? AND p.owner=?', int(c.params.id, 1, 1e12), c.me); if (!o) notFound(); media.unlink('offer', o.id); run('DELETE FROM offers WHERE id=?', o.id); return dash(c); });
 GET('/api/offers', { flag: 'places' }, (c) => {
-  const from = fromOf(c), d = dayOf(), rows = all("SELECT o.*, p.id pid FROM offers o JOIN places p ON p.id=o.place WHERE o.state='live' AND p.state='live' AND o.starts<=? AND o.ends>=? ORDER BY o.percent DESC, o.id DESC LIMIT 100", d, d);
-  return { list: rows.map((o) => ({ ...offerView(o), place: placeCard(one('SELECT * FROM places WHERE id=?', o.pid), c.me, from) })).sort((a, b) => (from ? a.place.km - b.place.km : 0)) };
+  // without a day: what is on at this moment. day=0…6 (Sunday first): what is on that day, at whatever hour, for whoever plans ahead
+  const from = fromOf(c), q = c.query, w = q.day === undefined || q.day === '' ? null : int(q.day, 0, 6), t = today(), d = w === null ? t : t + ((w - weekday(t) + 7) % 7), kind = KINDS.includes(q.kind) ? q.kind : '', far = num(q.km, 0.2, 2000, 0), box = q.n !== undefined, most = int(q.take, 1, 200, box ? 200 : 100), a = [d, w === null ? d - 1 : d];
+  if (box) a.push(num(q.s, -90, 90), num(q.n, -90, 90), num(q.w, -180, 180), num(q.e, -180, 180));
+  let rows = all(`SELECT o.*, p.lat, p.lng, p.category cat FROM offers o JOIN places p ON p.id=o.place WHERE o.state='live' AND p.state='live' AND o.starts<=? AND o.ends>=? ${box ? 'AND p.lat BETWEEN ? AND ? AND p.lng BETWEEN ? AND ?' : ''} ORDER BY o.percent DESC, o.id DESC LIMIT 5000`, ...a)
+    .filter((o) => (w === null ? onNow(when(o)) : onDay(when(o), d))).map((o) => ({ ...o, kind: o.kind || KIND[o.cat] || 'other', d: from ? km(from, o) : 0 })).filter((o) => (!kind || o.kind === kind) && (!far || !from || o.d <= far));
+  if (from) rows.sort((x, y) => x.d - y.d); const full = rows.length > most; rows = rows.slice(0, most);
+  return { list: rows.map((o) => ({ ...offerView(o), place: placeCard(one('SELECT * FROM places WHERE id=?', o.place), c.me, from) })), full: full || undefined };
 });

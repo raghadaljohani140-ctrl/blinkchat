@@ -20,14 +20,16 @@ import { EditMe, Follows, Friends, LookMaker, Me, Memories, Stats, User, Crown }
 import { MapView } from './map.jsx';
 import { AddPlace, MyPlaces, Place, Places } from './places.jsx';
 import { Merchant, Offers, ShopReviews, Store } from './merchant.jsx';
+import { Around } from './around.jsx';
+import { AddOffer } from './addoffer.jsx';
 import { Plus } from './plus.jsx';
 import { Settings, pushOn, pushState } from './settings.jsx';
 import { Notes, Search } from './notes.jsx';
 import { CallView } from './call.jsx';
 import { Legal, legalTitle } from './legal.jsx';
 
-const SCREENS = { chat: Chat, chatinfo: ChatInfo, snap: SnapView, photo: Photo, story: StoryView, camera: Camera, me: Me, user: User, friends: Friends, follows: Follows, editme: EditMe, look: LookMaker, stats: Stats, memories: Memories, map: MapView, places: Places, place: Place, addplace: AddPlace, myplaces: MyPlaces, merchant: Merchant, store: Store, offers: Offers, shopreviews: ShopReviews, ad: AdView, adsmap: AdsMap, myads: MyAds, newad: NewAd, myad: MyAd, adreport: AdReport, topup: Topup, plus: Plus, settings: Settings, notes: Notes, search: Search, tag: Tag, liked: Liked, sound: SoundPage };
-const PAGES = { explore: memo(Explore), blinks: memo(Blinks), camera: Camera, chats: memo(Chats), ads: memo(Ads) };
+const SCREENS = { chat: Chat, chatinfo: ChatInfo, snap: SnapView, photo: Photo, story: StoryView, camera: Camera, me: Me, user: User, friends: Friends, follows: Follows, editme: EditMe, look: LookMaker, stats: Stats, memories: Memories, map: MapView, places: Places, place: Place, addplace: AddPlace, myplaces: MyPlaces, merchant: Merchant, store: Store, offers: Offers, addoffer: AddOffer, shopreviews: ShopReviews, ad: AdView, adsmap: AdsMap, myads: MyAds, newad: NewAd, myad: MyAd, adreport: AdReport, topup: Topup, plus: Plus, settings: Settings, notes: Notes, search: Search, tag: Tag, liked: Liked, sound: SoundPage };
+const PAGES = { explore: memo(Explore), blinks: memo(Blinks), camera: Camera, chats: memo(Chats), ads: memo(Around) };
 // a feature of PLUS was touched without a subscription
 oops.plus = (msg) => sheet((close) => <div className="plusask"><Crown s={110} /><h3>{msg || 'هذه الميزة ضمن BLINKCHAT PLUS'}</h3><Btn cls="gold wide" onClick={() => { close(); go('plus'); }}>شوف مزايا PLUS</Btn><Btn cls="soft wide" onClick={() => close()}>بعدين</Btn></div>);
 
@@ -48,7 +50,7 @@ function clock() {
 }
 
 function Tips() { // two gentle suggestions after sign-in: put the app on the home screen, and allow notifications
-  const [t, set] = useState(null), prompt = useRef(null); useEffect(() => { const h = (e) => { e.preventDefault(); prompt.current = e; }; addEventListener('beforeinstallprompt', h); const x = setTimeout(async () => { const off = keep.get('tips', {}); if (!standalone() && !off.home && (isIOS || prompt.current) && 'ontouchstart' in window) set('home'); else if (!off.push && (native || ('Notification' in window && Notification.permission === 'default')) && (!isIOS || standalone()) && !(await pushState())) set('push'); }, 9000); return () => { removeEventListener('beforeinstallprompt', h); clearTimeout(x); }; }, []); const { stack, tab: at } = nav.use(); if (!t || stack.length || at === 'camera' || at === 'explore') return null; const close = () => { keep.set('tips', { ...keep.get('tips', {}), [t]: 1 }); set(null); };
+  const [t, set] = useState(null), prompt = useRef(null); useEffect(() => { const h = (e) => { e.preventDefault(); prompt.current = e; }; addEventListener('beforeinstallprompt', h); const x = setTimeout(async () => { const off = keep.get('tips', {}); if (!standalone() && !off.home && (isIOS || prompt.current) && 'ontouchstart' in window) set('home'); else if (!off.push && (native || ('Notification' in window && Notification.permission === 'default')) && (!isIOS || standalone()) && !(await pushState())) set('push'); }, 9000); return () => { removeEventListener('beforeinstallprompt', h); clearTimeout(x); }; }, []); const { stack, tab: at } = nav.use(); if (!t || stack.length || ['camera', 'explore', 'ads'].includes(at)) return null; const close = () => { keep.set('tips', { ...keep.get('tips', {}), [t]: 1 }); set(null); };
   return <div className="tipbar">{t === 'home' ? <><PiDeviceMobileBold /><span><b>خلّ BLINKCHAT على شاشتك</b><small>{isIOS ? 'يفتح مثل التطبيقات وتوصلك التنبيهات' : 'يفتح أسرع وبدون متصفح'}</small></span><Btn cls="small gold" onClick={async () => { if (prompt.current) { prompt.current.prompt(); close(); } else sheet(() => <div className="report"><h3>إضافة للشاشة الرئيسية</h3><ol className="ol"><li>اضغط زر المشاركة <PiExportBold /> أسفل سفاري.</li><li>انزل واختر «إضافة إلى الشاشة الرئيسية» <PiPlusSquareBold />.</li><li>اضغط «إضافة»، وافتح التطبيق من الأيقونة.</li></ol></div>); }}>كيف؟</Btn></> : <><PiBellBold /><span><b>لا تفوتك رسائل أصدقائك</b><small>فعّل التنبيهات على هذا الجهاز</small></span><Btn cls="small gold" onClick={async () => { try { await pushOn(); toast('تفعّلت التنبيهات'); } catch (e) { oops(e); } close(); }}>تفعيل</Btn></>}<IconBtn label="إخفاء" onClick={close}><PiXBold /></IconBtn></div>;
 }
 function Sending() { const s = app.use((x) => x.sending); if (!s) return null; return <div className={cx('sendingbar', s.bad && 'bad')}>{s.bad ? <><span>ما انرسلت: {s.bad}</span><button onClick={s.again}>إعادة المحاولة</button><button aria-label="إلغاء" onClick={() => app.set({ sending: null })}><PiXBold /></button></> : <><span>جاري الإرسال {Math.round(s.p * 100)}%</span><i><u style={{ width: `${s.p * 100}%` }} /></i></>}</div>; }

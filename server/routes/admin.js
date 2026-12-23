@@ -15,6 +15,7 @@ import { backupPath, listBackups, makeBackup } from '../lib/backup.js';
 import { VERSION, cfg } from '../config.js';
 import { eraseUser, recount } from './auth.js';
 import { CATS, placeCard, placeFields, setFields } from './places.js';
+import { onNow, pinOf, whenText } from '../lib/when.js';
 import { planDays } from './ads.js';
 import { dropStory, storyView } from './stories.js';
 import { adView } from '../lib/adserver.js';
@@ -184,7 +185,7 @@ POST('/api/admin/places/import', { admin: 'places', limit: [12, 3600] }, async (
   const at = point(c.body.lat, c.body.lng), r = num(c.body.km, 0.5, 15, 3), cats = (Array.isArray(c.body.cats) ? c.body.cats : []).filter((x) => CATS.includes(x)); if (!cats.length) bad('اختر تصنيف واحد على الأقل');
   const out = await importOsm(at, r, cats, text(c.body.city, 40)); audit(c, 'place.import', `${at.lat},${at.lng}`, `${out.added} مكان`); return out;
 });
-GET('/api/admin/offers', { admin: 'places' }, () => ({ list: all('SELECT o.*, p.name place_name FROM offers o JOIN places p ON p.id=o.place ORDER BY o.id DESC LIMIT 200').map((o) => ({ id: o.id, title: o.title, details: o.details, percent: o.percent, code: o.code, starts: dayStr(o.starts), ends: dayStr(o.ends), state: o.state === 'live' && o.ends < dayOf() ? 'ended' : o.state, place: o.place_name, placeId: o.place })) }));
+GET('/api/admin/offers', { admin: 'places' }, () => ({ list: all('SELECT o.*, p.name place_name FROM offers o JOIN places p ON p.id=o.place ORDER BY o.id DESC LIMIT 200').map((o) => ({ id: o.id, title: o.title, details: o.details, percent: o.percent, code: o.code, starts: dayStr(o.starts), ends: dayStr(o.ends), pin: pinOf(o), when: whenText({ days: o.days, from: o.from_min, to: o.to_min }), on: o.state === 'live' && onNow({ days: o.days, from: o.from_min, to: o.to_min, starts: o.starts, ends: o.ends }), state: o.state === 'live' && o.ends < dayOf() ? 'ended' : o.state, place: o.place_name, placeId: o.place })) }));
 DEL('/api/admin/offers/:id', { admin: 'places' }, (c) => { const o = one('SELECT o.*, p.owner FROM offers o JOIN places p ON p.id=o.place WHERE o.id=?', int(c.params.id, 1, 1e12)); if (!o) notFound(); media.unlink('offer', o.id); run('DELETE FROM offers WHERE id=?', o.id); if (o.owner) note(o.owner, 'place', { title: `حذفت الإدارة عرض «${o.title}»`, body: text(c.body.why, 200), link: '/merchant' }); audit(c, 'offer.delete', o.id, o.title); return { ok: true }; });
 GET('/api/admin/reviews', { admin: 'places' }, (c) => { const p = page(c), n = int(c.query.stars, 0, 5, 0); return paged(all(`SELECT r.*, p.name place_name FROM reviews r JOIN places p ON p.id=r.place ${n ? 'WHERE r.stars=' + n : ''} ORDER BY r.id DESC LIMIT ? OFFSET ?`, p.size + 1, p.off).map((r) => ({ id: r.id, user: card(user(r.user)), stars: r.stars, body: r.body, media: json(r.media, []).map(media.info).filter(Boolean), at: r.created_at, place: r.place_name, placeId: r.place, reply: r.reply })), p.size); });
 DEL('/api/admin/reviews/:id', { admin: 'places' }, (c) => { const r = one('SELECT * FROM reviews WHERE id=?', int(c.params.id, 1, 1e12)); if (!r) notFound(); media.unlink('review', r.id); run('DELETE FROM reviews WHERE id=?', r.id); recount(r.place); note(r.user, 'system', { title: 'حذفت الإدارة تقييمك', body: text(c.body.why, 200) }); audit(c, 'review.delete', r.id, r.body); return { ok: true }; });
