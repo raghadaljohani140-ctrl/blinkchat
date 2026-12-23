@@ -9,6 +9,7 @@ import { push } from '../lib/push.js';
 import * as media from '../lib/media.js';
 import { convView, delivered, dm, dropMedia, extraPlays, listConvs, markRead, mayMessage, member, memberIds, openConv, otherOf, post, view } from '../lib/chat.js';
 import { S } from '../lib/settings.js';
+import { learn } from '../lib/taste.js';
 
 export const FX = ['', 'warm', 'cool', 'gold', 'rose', 'mono', 'film', 'vivid', 'dusk', 'desert', 'night', 'royal', 'pearl'];
 export const PLUS_FX = ['desert', 'night', 'royal', 'pearl'];
@@ -50,7 +51,7 @@ function compose(c, conv, b) {
   else if (kind === 'story') {
     const s = one("SELECT * FROM stories WHERE id=? AND state='live'", int(b.ref, 1, 1e12)); if (!s) notFound('البلينكس غير موجودة');
     if (s.audience !== 'public' && s.user !== c.me) denied('هذه البلينكس خاصة، ما تنرسل لغيرك');
-    run('UPDATE stories SET shares=shares+1 WHERE id=?', s.id); out.meta = { id: s.id, by: cardOf(s.user), caption: s.caption, video: s.kind === 'video' };
+    run('UPDATE stories SET shares=shares+1 WHERE id=?', s.id); learn(c.me, s, 2.5); out.meta = { id: s.id, by: cardOf(s.user), caption: s.caption, video: s.kind === 'video' };
   } else if (kind === 'game') { if (!S().flags.games) fail(503, 'off', 'الألعاب موقفة مؤقتًا'); out.meta = { g: 'xo', b: '.........', x: c.me, o: conv.kind === 'dm' ? otherOf(conv, c.me) : 0, turn: 'x', win: '' }; }
   return out;
 }

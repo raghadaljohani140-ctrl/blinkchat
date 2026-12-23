@@ -10,6 +10,7 @@ import { mailOn, sendMail } from '../lib/mail.js';
 import * as media from '../lib/media.js';
 import { unread } from '../lib/notify.js';
 import { publicKey } from '../lib/push.js';
+import { forgetTaste } from '../lib/taste.js';
 import { VERSION, cfg } from '../config.js';
 
 
@@ -234,6 +235,7 @@ DEL('/api/me/sessions/:id', (c) => {
 });
 
 // ---- take my data, or leave
+DEL('/api/me/taste', (c) => { forgetTaste(c.me); return { ok: true }; });
 GET('/api/me/export', { limit: [4, 3600] }, (c) => {
   const id = c.me, u = c.user;
   const data = {
@@ -247,6 +249,7 @@ GET('/api/me/export', { limit: [4, 3600] }, (c) => {
     visits: all('SELECT p.name place,c.created_at FROM checkins c JOIN places p ON p.id=c.place WHERE c.user=?', id),
     payments: all('SELECT kind,plan,amount,code,state,created_at FROM payments WHERE user=?', id),
     location: one('SELECT lat,lng,at FROM locations WHERE user=?', id) || null,
+    explore: all('SELECT what,score,at FROM tastes WHERE user=?', id).map((r) => ({ what: r.what.startsWith('u:') ? '@' + (user(+r.what.slice(2))?.username || '') : r.what, score: Math.round(r.score * 10) / 10 })), // what explore learnt from what was watched
     devices: all('SELECT created_at,used_at,ip,agent FROM sessions WHERE user=?', id),
   };
   const b = Buffer.from(JSON.stringify(data, null, 2));

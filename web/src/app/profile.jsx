@@ -8,6 +8,7 @@ import { Character, PARTS, firstLook, randomLook } from '../shared/character.jsx
 import { app, bus, loadChats, loadReqs, setMe, useMe } from './state.js';
 import { back, go } from './nav.jsx';
 import { Screen, Thumb, share } from './bits.jsx';
+import { Card } from './home.jsx';
 import { blockUser } from './chatinfo.jsx';
 import { reportSheet } from './report.jsx';
 import { openShare } from './share.jsx';
@@ -39,12 +40,13 @@ export function Me() {
       <div className="sechead"><h2><span>الأصدقاء والمتابعون</span></h2></div><div className="two"><button className="card duo" onClick={() => go('friends')}><PiUsers /><span><b>الأصدقاء</b><small>{n(c.friends)}</small></span>{reqs > 0 && <b className="bub">{reqs}</b>}</button><button className="card duo" onClick={() => go('follows', { kind: 'following' })}><PiUserPlus /><span><b>أتابعهم</b><small>{n(c.following)}</small></span></button></div>
       <button className="mapban" onClick={() => go('map')}><span className="mappin"><PiMapPin /></span><span><b>BLINK MAP</b><small>موقعي، أصدقائي، والأماكن القريبة</small></span><PiCaretLeft /></button>
       <div className="card list gap"><Row icon={<PiStorefront />} title={me.merchant ? 'حساب التاجر' : 'سجّل منشأتك مجانًا'} sub={me.merchant ? { pending: 'بانتظار اعتماد الإدارة', live: 'أدر متجرك وعروضك', rejected: 'الطلب مرفوض، عدّل وأعد الإرسال', stopped: 'موقوف' }[me.merchant.state] : 'أدر منشأتك وأعلن داخل التطبيق'} onClick={() => go('merchant')} /><Row icon={<PiMegaphone />} title="إعلاناتي" sub="أنشئ حملة وتابع نتائجها" onClick={() => go('myads')} />{me.admin && <Row icon={<PiShieldCheck />} title="لوحة الإدارة" sub="BLINKCHAT ADMIN" onClick={() => { location.href = '/admin'; }} />}</div></>
-      : <PublicTab me={me} kept={kept} live={live.filter((s) => s.public)} />}</div></div></div>;
+      : <PublicTab me={me} kept={kept} live={live.filter((s) => s.public)} passed={st.d?.passed} />}</div></div></div>;
 }
-function PublicTab({ me, kept, live }) {
+function PublicTab({ me, kept, live, passed }) {
   const young = me.birth && new Date().getFullYear() - +me.birth.slice(0, 4) < 18; return <><div className="card list gap"><Row icon={<PiGlobe />} title="ملفي ظاهر للجميع" sub={young ? 'لعمر 18 وأكبر' : 'يقدر أي شخص يتابعك ويشوف منشوراتك العامة'} on={me.open} onChange={(v) => saveMe({ open: v }, v ? 'صار ملفك عام' : 'صار ملفك خاص')} /><Row icon={<PiShareNetwork />} title="مشاركة ملفي" onClick={() => share(`/u/${me.username}`, 'أضفني في بلينك شات')} /><Row icon={<PiTShirt />} title="تعديل الملف" onClick={() => go('editme')} /></div>
-    <div className="tri">{[[<PiEye key="e" />, 'مشاهدات', me.counts.views], [<PiUsersThreeFill key="u" />, 'متابعون', me.counts.followers], [<PiPlayCircle key="p" />, 'منشورات', me.counts.stories]].map(([i, l, v]) => <span key={l} className="card">{i}<b>{n(v)}</b><small>{l}</small></span>)}</div><Posts u={me} list={[...live, ...kept]} mine /></>;
+    <div className="tri">{[[<PiEye key="e" />, 'مشاهدات', me.counts.views], [<PiUsersThreeFill key="u" />, 'متابعون', me.counts.followers], [<PiPlayCircle key="p" />, 'منشورات', me.counts.stories]].map(([i, l, v]) => <span key={l} className="card">{i}<b>{n(v)}</b><small>{l}</small></span>)}</div><Posts u={me} list={[...live, ...kept]} mine /><Passed list={passed} /></>;
 }
+const Passed = ({ list }) => (list?.length ? <><div className="sechead"><h2><span>أعاد نشرها</span></h2></div><div className="grid3">{list.map((s, i) => <Card key={s.id} s={s} onClick={() => go('story', { list: list.slice(i).map((x) => ({ user: x.user, stories: [x] })) })} />)}</div></> : null);
 const Posts = ({ u, list, mine }) => (list.length ? <div className="grid3 posts">{list.map((s, i) => <button key={s.id} onClick={() => go('story', { list: list.slice(i).map((x) => ({ user: u, stories: [x] })) })}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} /><span className="eyes"><PiHeart />{n(s.likes)}</span></button>)}</div> : <Empty icon={<PiPlayCircle />} title="ما فيه منشورات عامة" text={mine ? 'انشر بلينكس للجميع، وثبّتها عشان تبقى في ملفك.' : undefined} />);
 
 // ---- someone else
@@ -57,7 +59,7 @@ export function User({ name }) {
     <div className="meav"><Avatar u={u} s={112} ring={live.length ? 'story' : 'gold'} online={u.online} onClick={live.length ? () => go('story', { list: [{ user: u, stories: live }] }) : u.avatar ? () => go('photo', { m: { id: u.avatar, kind: 'image' } }) : undefined} /></div><div className="mename"><h1><Name u={u} /></h1><small className="ltr">{u.username}</small>{u.status && <em className="statusb">{u.status}</em>}{(u.online || u.seen > 0) && <small>{u.online ? 'متصل الآن' : `آخر ظهور ${ago(u.seen)}`}</small>}{u.bio && <p>{u.bio}</p>}{u.city && <small className="city"><PiMapPin />{u.city}</small>}</div>
     <div className="pad"><div className="acts"><FriendBtn u={u} onChange={rel} />{(r.friend === 'friends' || u.shop) && <Btn cls={r.friend === 'friends' ? '' : 'soft'} icon={<PiChatCircleDots />} onClick={() => tryIt(async () => { const x = await api('/api/chats', { user: u.id }); go('chat', { id: x.id }); })}>محادثة</Btn>}{u.open && <Btn cls="soft" icon={r.following ? <PiCheckBold /> : <PiBell />} onClick={() => tryIt(async () => { const x = await api('/api/follow/' + u.id, {}, r.following ? 'DELETE' : 'POST'); q.patch((d) => ({ user: { ...d.user, rel: x.rel, counts: { ...d.user.counts, followers: d.user.counts.followers + (r.following ? -1 : 1) } } })); })}>{r.following ? 'تتابعه' : 'متابعة'}</Btn>}</div>
     {r.friend === 'friends' && r.streak > 0 && <p className="streakline">🔥 {r.streak} يوم متتالي من اللقطات</p>}<div className="tri">{[['متابعون', u.counts.followers], u.counts.friends !== undefined && ['أصدقاء', u.counts.friends], ['نقاط BLINK', u.score], u.counts.views !== undefined && ['مشاهدات', u.counts.views]].filter(Boolean).map(([l, v]) => <span key={l} className="card"><b>{n(v)}</b><small>{l}</small></span>)}</div>{u.place && <div className="card list gap"><Row icon={<PiStorefront />} title={u.place.name} sub="صفحة المنشأة في BLINK PLACES" onClick={() => go('place', { id: u.place.id })} /></div>}
-    {!u.open && r.friend !== 'friends' ? <Empty icon={<PiShieldCheck />} title="هذا الحساب خاص" text="أضفه كصديق عشان تشوف بلينكساته." /> : st.d ? <Posts u={u} list={[...live.filter((s) => s.public), ...(st.d.kept || [])]} /> : <div className="center"><Spin /></div>}</div></div></div>;
+    {!u.open && r.friend !== 'friends' ? <Empty icon={<PiShieldCheck />} title="هذا الحساب خاص" text="أضفه كصديق عشان تشوف بلينكساته." /> : st.d ? <><Posts u={u} list={[...live.filter((s) => s.public), ...(st.d.kept || [])]} /><Passed list={st.d?.passed} /></> : <div className="center"><Spin /></div>}</div></div></div>;
 }
 
 // ---- friends

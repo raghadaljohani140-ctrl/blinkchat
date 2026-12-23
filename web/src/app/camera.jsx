@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { PiXBold, PiLightningFill, PiLightningSlashBold, PiCameraRotateBold, PiTimerBold, PiSlidersHorizontalBold, PiImagesBold, PiImagesSquareBold, PiCameraSlash, PiMagnifyingGlassBold, PiUsersThree, PiStar, PiBroadcast, PiGlobe, PiProhibit, PiMapPin, PiPushPin, PiGridNineBold } from 'react-icons/pi';
 import { api } from '../shared/api.js';
-import { Arrow, Avatar, Back, Btn, Chips, Empty, IconBtn, Row, Spin, forgetAll, oops, sheet, toast } from '../shared/ui.jsx';
+import { Arrow, Back, Btn, Chips, Empty, IconBtn, Row, Spin, forgetAll, oops, sheet, toast } from '../shared/ui.jsx';
 import { cx, mmss, native, uid } from '../shared/util.js';
 import { bitmap, choose, fitTall, send, size, small, toBlob, videoInfo } from '../shared/picture.js';
 import { H, W, appCam, appLens, webLens } from './lens.js';
