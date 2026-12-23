@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { PiUsersThree, PiCompass, PiCaretLeftBold, PiCaretDownBold, PiPlayFill, PiPlus, PiCamera, PiUserPlusBold, PiHash, PiHeart } from 'react-icons/pi';
-import { api } from '../shared/api.js';
-import { Btn, Empty, Seg, Spin, Wait, pick, useInfinite, useLoad } from '../shared/ui.jsx';
-import { ago, mmss, n } from '../shared/util.js';
-import { bus, me, useMe } from './state.js';
-import { go } from './nav.jsx';
+import { PiUsersThree, PiCompass, PiCaretLeftBold, PiCaretDownBold, PiPlayFill, PiPlus, PiCamera, PiUserPlusBold, PiHash, PiHeart, PiPencilSimple, PiTrash, PiDotsThreeBold, PiCameraFill, PiBookmarkSimple, PiBookmarkSimpleFill } from 'react-icons/pi';
+import { api, del, put } from '../shared/api.js';
+import { Btn, Empty, IconBtn, Seg, Spin, Wait, ask, pick, tryIt, useInfinite, useLoad } from '../shared/ui.jsx';
+import { ago, mmss, n, plural } from '../shared/util.js';
+import { app, bus, me, useMe } from './state.js';
+import { back, go, tab } from './nav.jsx';
+import { Bars, Cover } from './sounds.jsx';
+import { hear, silence } from './tune.js';
 import { Screen, TabHead, Tale, Thumb } from './bits.jsx';
 import { AdCard } from './adbits.jsx';
 import { Feed } from './feed.jsx';
@@ -30,6 +32,13 @@ export function Explore({ live }) {
 export function Tag({ word }) {
   const q = useInfinite((at) => api(`/api/explore?tag=${encodeURIComponent(word)}&off=${at}`), 'tag' + word); useNews(q.set);
   return <Screen title={'#' + word}><div className="pad">{q.first ? <div className="center"><Spin big /></div> : q.list.length ? <div className="grid2">{q.list.map((s, i) => <Card key={s.id} s={s} seen onClick={() => go('story', { list: q.list.slice(i).map(one) })} />)}</div> : <Empty icon={<PiHash />} title="ما فيه بلينكسات بهذا الوسم" text={`اكتب #${word} في تعليق بلينكستك وتظهر هنا.`} />}{q.end}</div></Screen>;
+}
+export function SoundPage({ id }) { // one sound: hear it, take it, and see who uses it
+  const q = useLoad('sound' + id, () => api('/api/sounds/' + id)), l = useInfinite((at) => api(`/api/explore?sound=${id}&off=${at}`), 'sndb' + id), [on, setOn] = useState(false), s = q.d?.sound; useNews(l.set); useEffect(() => () => silence(), []);
+  const flip = () => { if (on) silence(); else hear({ ...s, at: 0 }, { end: () => setOn(false) }); setOn(!on); }, use = () => { silence(); app.set({ tune: { ...s, at: 0 } }); tab('camera'); };
+  const more = () => pick([{ icon: <PiPencilSimple />, label: 'تغيير الاسم', do: async () => { const v = await ask('اسم الصوت', '', { field: true, value: s.title, max: 60, ok: 'حفظ' }); if (v?.trim()) tryIt(async () => { await put('/api/sounds/' + id, { title: v }); q.reload(); }, 'تغيّر الاسم'); } }, { icon: <PiTrash />, label: 'حذف الصوت', danger: true, do: async () => { if (await ask('حذف الصوت؟', 'ينشال من كل البلينكسات اللي تستخدمه.', { ok: 'حذف', danger: true })) if (await tryIt(() => del('/api/sounds/' + id), 'انحذف')) back(); } }]);
+  return <Screen title="الصوت" end={s?.mine && <IconBtn label="خيارات" onClick={more}><PiDotsThreeBold /></IconBtn>}><div className="pad"><Wait q={q}>{() => <div className="sndpage"><button className="playb" aria-label={on ? 'إيقاف' : 'تشغيل'} onClick={flip}><Cover s={s} size={132} />{on ? <Bars /> : <PiPlayFill />}</button><div><h2>{s.title}</h2>{s.user ? <button className="link" onClick={() => go('user', { name: s.user.username })}>{s.by}</button> : <span className="sub">{s.by}</span>}<p className="sub">{mmss(s.secs)}{s.uses ? ` · ${plural(s.uses, 'بلينكس واحدة', 'بلينكستين', 'بلينكسات', 'بلينكس')}` : ''}</p></div>
+    <div className="two"><Btn cls="gold" icon={<PiCameraFill />} onClick={use}>استخدم هذا الصوت</Btn><Btn cls="soft" icon={s.saved ? <PiBookmarkSimpleFill /> : <PiBookmarkSimple />} onClick={() => tryIt(async () => { await api(`/api/sounds/${id}/save`, {}); q.reload(); }, s.saved ? 'انشال من المحفوظة' : 'انحفظ')}>{s.saved ? 'محفوظ' : 'حفظ'}</Btn></div></div>}</Wait>{q.d && !l.first && (l.list.length ? <div className="grid2">{l.list.map((x, i) => <Card key={x.id} s={x} seen onClick={() => { silence(); setOn(false); go('story', { list: l.list.slice(i).map(one) }); }} />)}</div> : <p className="note mid">كن أول من يستخدمه</p>)}{l.end}</div></Screen>;
 }
 export function Liked() {
   const q = useLoad('liked', () => api('/api/stories/liked'));

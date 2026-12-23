@@ -11,6 +11,7 @@ import { can } from '../lib/auth.js';
 import { S } from '../lib/settings.js';
 import { pickAds } from '../lib/adserver.js';
 import { learn, odds, tagsIn, watchedPoints } from '../lib/taste.js';
+import { brief, find as findSound, partSound, useOf, used } from '../lib/sounds.js';
 
 const LIFE = DAY;
 export function canSee(me, s) {
@@ -25,11 +26,13 @@ export function canSee(me, s) {
 }
 // supervisors see public posts; a private one only when someone reported it (the report keeps its own copy)
 media.allow('story', (u, ref) => { const s = one('SELECT * FROM stories WHERE id=?', ref); return canSee(u.id, s) || (!!s && s.audience === 'public' && can(u, 'content')); });
+// a sound: open to all, my own, or under something that I may see
+media.allow('sound', (u, ref) => { const s = one('SELECT * FROM sounds WHERE id=?', ref); return !!s && (can(u, 'content') || s.owner === u.id || (s.state === 'live' && (!!s.open || all('SELECT * FROM stories WHERE sound=? LIMIT 200', s.id).some((x) => canSee(u.id, x))))); });
 media.allow('memory', (u, ref) => !!one('SELECT 1 FROM memories WHERE id=? AND user=?', ref, u.id));
 
 export function storyView(s, me) {
   const mine = s.user === me, p = s.place && one('SELECT id,name,logo,cover,verified,owner FROM places WHERE id=?', s.place);
-  return { id: s.id, user: card(user(s.user)), kind: s.kind, media: media.info(s.media), fx: s.fx || undefined, overlay: s.overlay || undefined, caption: s.caption || undefined, audience: mine ? s.audience : undefined,
+  return { id: s.id, user: card(user(s.user)), kind: s.kind, media: media.info(s.media), fx: s.fx || undefined, overlay: s.overlay || undefined, caption: s.caption || undefined, sound: brief(s.sound, s.sound_at, s.sound_in), audience: mine ? s.audience : undefined,
     place: p ? { id: p.id, name: p.name, logo: p.logo || p.cover, own: p.owner === s.user } : undefined, secs: s.secs, at: s.created_at, exp: s.expires_at || undefined, keep: !s.expires_at || undefined, public: s.audience === 'public' || undefined,
     views: s.views, likes: s.likes, comments: s.comments, shares: s.shares, reposts: s.reposts, passed: s.audience === 'public' && !!one('SELECT 1 FROM reposts WHERE story=? AND user=?', s.id, me) || undefined, talk: !!s.comments_on, boosted: mine && s.boosted_until > now() ? s.boosted_until : undefined,
     liked: !!one('SELECT 1 FROM story_likes WHERE story=? AND user=?', s.id, me), seen: mine || !!one('SELECT 1 FROM story_views WHERE story=? AND user=?', s.id, me) };
@@ -42,11 +45,11 @@ POST('/api/stories', { flag: 'stories', limit: [40, 3600] }, (c) => {
   if (audience === 'public' && !c.user.open) fail(403, 'closed', (ageFrom(c.user.birth) ?? 18) < 18 ? 'النشر العام لعمر 18 وأكبر' : 'فعّل الملف العام من الإعدادات عشان تنشر للجميع');
   let place = null;
   if (b.place) { const p = one("SELECT * FROM places WHERE id=? AND state='live'", int(b.place, 1, 1e12)); if (!p) notFound('المكان غير موجود'); place = p.id; }
-  const keep = !!b.keep && audience === 'public', t = now(), caption = text(b.caption, 200, { name: 'التعليق' });
+  const snd = useOf(c, b.sound), keep = !!b.keep && audience === 'public', t = now(), caption = text(b.caption, 200, { name: 'التعليق' });
   const id = tx(() => {
-    const id = Number(run('INSERT INTO stories(user,kind,media,fx,overlay,caption,search,audience,place,secs,created_at,expires_at,comments_on) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      c.me, f.kind, f.id, fxRule(c.user, b.fx), o?.id || null, caption, fold(caption), audience, place, f.kind === 'video' ? Math.max(1, f.secs || 1) : 6, t, keep ? null : t + LIFE, b.talk === false || prefs(c.user).story.comments === 'off' ? 0 : 1).lastInsertRowid);
-    media.link(f.id, 'story', id); if (o) media.link(o.id, 'story', id); for (const [tag, word] of tagsIn(caption)) run('INSERT INTO story_tags(story,tag,word) VALUES(?,?,?)', id, tag, word);
+    const id = Number(run('INSERT INTO stories(user,kind,media,fx,overlay,caption,search,audience,place,secs,created_at,expires_at,comments_on,sound,sound_at,sound_in) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      c.me, f.kind, f.id, fxRule(c.user, b.fx), o?.id || null, caption, fold(caption), audience, place, f.kind === 'video' ? Math.max(1, f.secs || 1) : snd ? 10 : 6, t, keep ? null : t + LIFE, b.talk === false || prefs(c.user).story.comments === 'off' ? 0 : 1, snd?.id ?? null, snd?.at || 0, f.kind === 'video' ? snd?.inside || 0 : 0).lastInsertRowid);
+    used(c, snd, audience === 'public'); media.link(f.id, 'story', id); if (o) media.link(o.id, 'story', id); for (const [tag, word] of tagsIn(caption)) run('INSERT INTO story_tags(story,tag,word) VALUES(?,?,?)', id, tag, word);
     return id;
   });
   points(c.me, 1); count('story', 1, dayOf()); count(f.kind === 'video' ? 'video' : 'photo', 1, dayOf());
@@ -107,12 +110,13 @@ GET('/api/explore', { flag: 'explore' }, (c) => {
   let rows;
   if (tab === 'friends') { const fr = friendIds(c.me), m = marks(fr); rows = fr.length ? all(`SELECT stories.*, (SELECT r.user FROM reposts r WHERE r.story=stories.id AND r.user IN (${m}) ORDER BY r.at DESC LIMIT 1) AS by FROM stories WHERE (user IN (${m}) OR (audience='public' AND user<>? AND id IN (SELECT story FROM reposts WHERE user IN (${m})))) AND ${LIVE} ORDER BY id DESC LIMIT 24 OFFSET ?`, ...fr, ...fr, c.me, ...fr, t, off) : []; } // theirs, and what they passed on
   else if (tag) rows = all(`SELECT s.* FROM story_tags t JOIN stories s ON s.id=t.story WHERE t.tag=? AND s.audience='public' AND s.state='live' AND (s.expires_at IS NULL OR s.expires_at>?) ORDER BY s.id DESC LIMIT 24 OFFSET ?`, tag, t, off);
+  else if (c.query.sound) rows = all(`SELECT * FROM stories WHERE sound=? AND audience='public' AND ${LIVE} ORDER BY id DESC LIMIT 24 OFFSET ?`, findSound(c.query.sound, c.me, c.user).id, t, off);
   else if (!s) rows = mix(c.me, seed).slice(off, off + 24).map((r) => ({ ...one('SELECT * FROM stories WHERE id=?', r.id), why: r.why || undefined, by: r.by }));
   else rows = all(`SELECT *, (likes*3 + comments*4 + shares*5 + reposts*5 + views*0.2 + 1 + (boosted_until>?1)*60) / ((?1-created_at)/3600000.0 + 3) AS heat FROM stories
       WHERE audience='public' AND state='live' AND (expires_at IS NULL OR expires_at>?1) AND (?2='' OR search LIKE ?3 ESCAPE '\\' OR user IN (SELECT id FROM users WHERE search LIKE ?3 ESCAPE '\\') OR place IN (SELECT id FROM places WHERE search LIKE ?3 ESCAPE '\\'))
       ORDER BY heat DESC, id DESC LIMIT 24 OFFSET ?4`, t, fold(s), like(s), off);
   const list = rows.filter((x) => canSee(c.me, x)).map((x) => ({ ...storyView(x, c.me), why: x.why, by: x.by && !blocked(c.me, x.by) ? card(user(x.by)) : undefined, near: x.user === c.me || areFriends(c.me, x.user) || follows(c.me, x.user) || undefined })); // near: nothing to add or follow any more
-  return { list, more: rows.length === 24, next: off + rows.length, seed, ads: off === 0 && !s && !tag ? pickAds(c.user, ['featured', 'infeed'], 2) : [] };
+  return { list, more: rows.length === 24, next: off + rows.length, seed, ads: off === 0 && !s && !tag && !c.query.sound ? pickAds(c.user, ['featured', 'infeed'], 2) : [] };
 });
 
 // the #words people use now
@@ -194,25 +198,25 @@ POST('/api/stories/:id/boost', (c) => {
 });
 export function dropStory(s, keepCopy = false) {
   if (keepCopy) toMemories(s);
-  media.unlink('story', s.id); run('DELETE FROM stories WHERE id=?', s.id);
+  media.unlink('story', s.id); run('DELETE FROM stories WHERE id=?', s.id); partSound(s.id);
 }
 DEL('/api/stories/:id', (c) => { const s = find(c); if (s.user !== c.me) denied(); dropStory(s); emit([c.me, ...friendIds(c.me)], 'story', { user: c.me }); return { ok: true }; });
 
 // ---- memories: my own photos, kept until I delete them, up to the space of my plan
 export const quota = (u) => (isPlus(u) ? S().plus.plusMb : S().plus.freeMb) * 1048576;
-function keepIn(uid, x) { const id = Number(run('INSERT INTO memories(user,kind,media,fx,overlay,caption,created_at) VALUES(?,?,?,?,?,?,?)', uid, x.kind, x.media, x.fx || '', x.overlay || null, x.caption || '', x.at || now()).lastInsertRowid); media.link(x.media, 'memory', id); if (x.overlay) media.link(x.overlay, 'memory', id); return id; }
+function keepIn(uid, x) { const id = Number(run('INSERT INTO memories(user,kind,media,fx,overlay,caption,created_at,sound,sound_at,sound_in) VALUES(?,?,?,?,?,?,?,?,?,?)', uid, x.kind, x.media, x.fx || '', x.overlay || null, x.caption || '', x.at || now(), x.sound || null, x.sound_at || 0, x.sound_in || 0).lastInsertRowid); media.link(x.media, 'memory', id); if (x.overlay) media.link(x.overlay, 'memory', id); return id; }
 function toMemories(s) {
   const u = user(s.user); if (!u || u.demo || !prefs(u).story.autosave || one('SELECT 1 FROM memories WHERE user=? AND media=?', s.user, s.media)) return;
   const size = one('SELECT size FROM media WHERE id=?', s.media)?.size; if (!size || media.usage(s.user) + size > quota(u)) return;
   keepIn(s.user, { ...s, at: s.created_at });
 }
-const memView = (m) => ({ id: m.id, kind: m.kind, media: media.info(m.media), fx: m.fx || undefined, overlay: m.overlay || undefined, caption: m.caption || undefined, at: m.created_at });
+const memView = (m) => ({ id: m.id, kind: m.kind, media: media.info(m.media), fx: m.fx || undefined, overlay: m.overlay || undefined, caption: m.caption || undefined, sound: brief(m.sound, m.sound_at, m.sound_in), at: m.created_at });
 GET('/api/memories', (c) => { const rows = all('SELECT * FROM memories WHERE user=? AND id<? ORDER BY created_at DESC, id DESC LIMIT 60', c.me, int(c.query.before, 1, 1e15, 1e15)); return { list: rows.map(memView), more: rows.length === 60, used: media.usage(c.me), quota: quota(c.user) }; });
 POST('/api/memories', { limit: [60, 600] }, (c) => {
   const f = media.take(c, c.body.media, ['image', 'video']), o = media.take(c, c.body.overlay, ['image'], { optional: true });
   if (media.usage(c.me) + f.size > quota(c.user)) fail(402, isPlus(c.user) ? 'full' : 'plus', isPlus(c.user) ? 'مساحة الذكريات ممتلئة، احذف القديم' : 'مساحة الذكريات ممتلئة. احذف القديم أو كبّرها مع PLUS.');
-  const had = one('SELECT * FROM memories WHERE user=? AND media=?', c.me, f.id); if (had) return { memory: memView(had) };
-  return { memory: memView(one('SELECT * FROM memories WHERE id=?', keepIn(c.me, { kind: f.kind, media: f.id, fx: fxRule(c.user, c.body.fx), overlay: o?.id, caption: text(c.body.caption, 200) }))) };
+  const snd = useOf(c, c.body.sound), had = one('SELECT * FROM memories WHERE user=? AND media=?', c.me, f.id); if (had) return { memory: memView(had) };
+  return { memory: memView(one('SELECT * FROM memories WHERE id=?', keepIn(c.me, { kind: f.kind, media: f.id, fx: fxRule(c.user, c.body.fx), overlay: o?.id, caption: text(c.body.caption, 200), sound: snd?.id, sound_at: snd?.at, sound_in: f.kind === 'video' ? snd?.inside : 0 }))) };
 });
 DEL('/api/memories/:id', (c) => { const m = one('SELECT * FROM memories WHERE id=? AND user=?', int(c.params.id, 1, 1e12), c.me); if (!m) notFound(); media.unlink('memory', m.id); run('DELETE FROM memories WHERE id=?', m.id); return { ok: true }; });
 // a memory can be sent or published again without uploading it twice

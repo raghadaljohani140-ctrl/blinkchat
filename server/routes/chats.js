@@ -10,6 +10,7 @@ import * as media from '../lib/media.js';
 import { convView, delivered, dm, dropMedia, extraPlays, listConvs, markRead, mayMessage, member, memberIds, openConv, otherOf, post, view } from '../lib/chat.js';
 import { S } from '../lib/settings.js';
 import { learn } from '../lib/taste.js';
+import { brief, useOf } from '../lib/sounds.js';
 
 export const FX = ['', 'warm', 'cool', 'gold', 'rose', 'mono', 'film', 'vivid', 'dusk', 'desert', 'night', 'royal', 'pearl'];
 export const PLUS_FX = ['desert', 'night', 'royal', 'pearl'];
@@ -141,7 +142,7 @@ POST('/api/messages/:id/save', (c) => {
 POST('/api/snaps', { flag: 'snaps', limit: [40, 60] }, (c) => {
   const b = c.body, f = media.take(c, b.media, ['image', 'video']), o = media.take(c, b.overlay, ['image'], { optional: true });
   const mode = oneOf(b.mode, ['once', 'replay', 'keep'], 'replay'); if (mode === 'keep' && !isPlus(c.user)) fail(402, 'plus', 'حفظ اللقطة في المحادثة ضمن BLINKCHAT PLUS');
-  const meta = { kind: f.kind, mode, secs: oneOf(Number(b.secs) || 0, [0, 3, 5, 10], 0), fx: fxRule(c.user, b.fx), overlay: o?.id || undefined };
+  const meta = { kind: f.kind, mode, secs: oneOf(Number(b.secs) || 0, [0, 3, 5, 10], 0), fx: fxRule(c.user, b.fx), overlay: o?.id || undefined }, snd = useOf(c, b.sound); if (snd) meta.sound = { id: snd.id, at: snd.at, in: f.kind === 'video' ? snd.inside : 0, media: snd.s.media };
   const list = [...targets(c)]; if (!list.length) bad('اختر من ترسل له');
   const out = [];
   for (const id of list) { const v = one('SELECT * FROM convs WHERE id=?', id); if (v.kind === 'dm') mayMessage(c.me, otherOf(v, c.me)); out.push(post(id, c.me, { kind: 'snap', mediaId: f.id, meta }).conv); }
@@ -159,8 +160,8 @@ POST('/api/snaps/:id/open', { limit: [120, 60] }, (c) => {
     const x = member(m.conv, c.me); if (x.read_id < m.id) markRead(one('SELECT * FROM convs WHERE id=?', m.conv), x, c.me, m.id);
     again(m);
   }
-  const f = media.info(m.media);
-  return { snap: { id: m.id, from: cardOf(m.sender), at: m.created_at, media: f, k: media.viewKey(f.id, c.me), fx: meta.fx || '', secs: meta.secs || 0, mode: meta.mode, overlay: meta.overlay ? { id: meta.overlay, k: media.viewKey(meta.overlay, c.me) } : null } };
+  const f = media.info(m.media), snd = meta.sound && brief(meta.sound.id, meta.sound.at, meta.sound.in);
+  return { snap: { sound: snd && { ...snd, k: media.viewKey(snd.media, c.me) }, id: m.id, from: cardOf(m.sender), at: m.created_at, media: f, k: media.viewKey(f.id, c.me), fx: meta.fx || '', secs: meta.secs || 0, mode: meta.mode, overlay: meta.overlay ? { id: meta.overlay, k: media.viewKey(meta.overlay, c.me) } : null } };
 });
 POST('/api/snaps/:id/save', (c) => {
   const m = openMsg(c); if (m.kind !== 'snap' || m.sender === c.me || !m.media) notFound();

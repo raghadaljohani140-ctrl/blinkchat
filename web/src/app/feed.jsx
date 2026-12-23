@@ -12,6 +12,7 @@ import { Shot, fxCss, wide } from './bits.jsx';
 import { openShare } from './share.jsx';
 import { openCta, sawAd } from './adbits.jsx';
 import { blinkMenu, likeStory, repost } from './acts.jsx';
+import { SoundTag } from './sounds.jsx';
 import { Talk } from './story.jsx';
 
 const loud = createStore({ on: !!native }); // one choice for all of them; a browser lets nothing sound before somebody asks for it
@@ -21,7 +22,7 @@ export const Words = ({ text }) => String(text || '').split(/(#[\p{L}\p{N}_]{2,3
 const Under = ({ m, fx }) => m?.thumb && <img className="under-pic" src={media(m.id, true)} alt="" draggable="false" style={{ filter: fxCss(fx) }} />; // the small picture is there at once, the real one comes over it
 
 const Blink = memo(function Blink({ s, on, drop }) {
-  const video = s.kind === 'video', mine = s.user.id === me()?.id, snd = loud.use((x) => x.on), [busy, setB] = useState(true), [still, setStill] = useState(false), [t, setT] = useState(0), [hearts, setH] = useState([]), w = useRef({}), last = useRef(0), tick = useRef(0);
+  const video = s.kind === 'video', heard = video || !!s.sound, mine = s.user.id === me()?.id, snd = loud.use((x) => x.on), [busy, setB] = useState(true), [still, setStill] = useState(false), [t, setT] = useState(0), [hearts, setH] = useState([]), w = useRef({}), last = useRef(0), tick = useRef(0);
   useEffect(() => { // it counts as watched after a moment; how much of it was watched is told when the person goes on
     if (!on) return undefined; const x = (w.current = { best: 0, rounds: 0, was: 0 }), t0 = performance.now(), k = setTimeout(() => { s.seen = true; if (!mine) api(`/api/stories/${s.id}/view`, {}).catch(() => {}); }, 900);
     return () => { clearTimeout(k); clearTimeout(tick.current); setStill(false); const secs = (performance.now() - t0) / 1000; if (!mine && secs > 0.35) api(`/api/stories/${s.id}/watched`, { secs, part: video ? x.rounds + x.best : secs / 5 }).catch(() => {}); };
@@ -29,16 +30,20 @@ const Blink = memo(function Blink({ s, on, drop }) {
   const time = (v) => { const x = w.current; if (v < x.was - 0.5) x.rounds++; x.was = v; x.best = Math.max(x.best, v); setT(v); };
   const talk = () => sheet(() => <Talk s={s} change={(p) => tell(s.id, p)} />, { tall: true }), menu = () => blinkMenu(s, { mine, change: (p) => tell(s.id, p), drop: () => drop(s.id), less: true });
   const love = (e) => { const r = e.currentTarget.getBoundingClientRect(), h = { k: uid(), x: e.clientX - r.left, y: e.clientY - r.top }; setH((l) => [...l.slice(-4), h]); setTimeout(() => setH((l) => l.filter((y) => y.k !== h.k)), 900); buzz(); if (!s.liked) likeStory(s); };
+<<<<<<< HEAD
   const tap = (e) => { if (e.timeStamp - last.current < 300) { last.current = 0; clearTimeout(tick.current); love(e); return; } last.current = e.timeStamp; clearTimeout(tick.current); if (video) tick.current = setTimeout(() => setStill((v) => !v), 300); }; // one tap stops it, two like it
+=======
+  const tap = (e) => { if (e.timeStamp - last.current < 300) { last.current = 0; clearTimeout(tick.current); love(e); return; } last.current = e.timeStamp; clearTimeout(tick.current); if (heard) tick.current = setTimeout(() => setStill((v) => !v), 300); }; // one tap stops it, two like it
+>>>>>>> 30b01c30d404495ce8306efd769f1b8983fe005e
   const hold = useHold(menu, tap), follow = () => tryIt(async () => { await api(`/api/follow/${s.user.id}`, {}); bus.emit('near', s.user.id); }, `تتابع ${s.user.name} الحين`);
-  return <div className="stage-w fb"><div className="stage"><Under m={s.media} fx={s.fx} /><Shot m={s.media} fx={s.fx} overlay={s.overlay} cover={!wide(s.media)} play={on && !still} loop muted={!snd} onReady={() => setB(false)} onTime={time} />
+  return <div className="stage-w fb"><div className="stage"><Under m={s.media} fx={s.fx} /><Shot m={s.media} fx={s.fx} overlay={s.overlay} sound={s.sound} cover={!wide(s.media)} play={on && !still} loop muted={!snd} onReady={() => setB(false)} onTime={time} />
     <div className="f-shade" /><div className="fz" {...hold} />{busy && on && <span className="f-wait"><Spin big /></span>}{still && <span className="f-still"><PiPlayFill /></span>}{hearts.map((h) => <PiHeartFill key={h.k} className="f-love" style={{ left: h.x, top: h.y }} />)}
     <div className="f-side"><span className="f-who"><Avatar u={s.user} s={46} ring="gold" onClick={() => go('user', { name: s.user.username })} />{!s.near && !mine && <button className="f-add" aria-label={`متابعة ${s.user.name}`} onClick={follow}><PiPlusBold /></button>}</span>
       <button aria-label="إعجاب" onClick={() => likeStory(s)}><PiHeartFill className={cx(s.liked && 'red pop')} /><small>{n(s.likes)}</small></button>{s.talk && s.public && <button aria-label="التعليقات" onClick={talk}><PiChatCircleFill /><small>{n(s.comments)}</small></button>}
       {s.public && <button aria-label="إعادة نشر" aria-pressed={!!s.passed} className={cx(s.passed && 'on')} onClick={() => repost(s)}>{s.passed ? <span className="twice"><PiRepeatBold /><PiCheckBold /></span> : <PiRepeatBold />}<small>{n(s.reposts)}</small></button>}{s.public && <button aria-label="إرسال" onClick={() => openShare({ kind: 'story', ref: s.id, url: `/s/${s.id}`, text: s.caption })}><PiShareFatFill /><small>{n(s.shares)}</small></button>}
-      {video && <button aria-label={snd ? 'كتم الصوت' : 'تشغيل الصوت'} onClick={() => loud.set({ on: !snd })}>{snd ? <PiSpeakerHighFill /> : <PiSpeakerSlashFill />}</button>}<button aria-label="خيارات" onClick={menu}><PiDotsThreeBold /></button></div>
+      {heard && <button aria-label={snd ? 'كتم الصوت' : 'تشغيل الصوت'} onClick={() => loud.set({ on: !snd })}>{snd ? <PiSpeakerHighFill /> : <PiSpeakerSlashFill />}</button>}<button aria-label="خيارات" onClick={menu}><PiDotsThreeBold /></button></div>
     <div className="f-cap">{s.by ? <span className="f-why"><PiRepeatBold />{s.by.id === s.user.id ? 'أعاد نشرها' : `أعاد نشرها ${s.by.name}`}</span> : s.why === 'hot' ? <span className="f-why hot"><PiFireFill />ترند</span> : s.why === 'new' ? <span className="f-why"><PiSparkleFill />جديد</span> : null}
-      <button className="f-name" onClick={() => go('user', { name: s.user.username })}><b><Name u={s.user} /></b><small>{ago(s.at)}</small></button>{s.caption && <p><Words text={s.caption} /></p>}{s.place && <button className="place" onClick={() => go('place', { id: s.place.id })}><PiMapPinFill />{s.place.name}</button>}{mine && <small className="f-eyes"><PiEyeFill />{n(s.views)}</small>}</div>
+      <button className="f-name" onClick={() => go('user', { name: s.user.username })}><b><Name u={s.user} /></b><small>{ago(s.at)}</small></button>{s.caption && <p><Words text={s.caption} /></p>}<SoundTag s={s.sound} />{s.place && <button className="place" onClick={() => go('place', { id: s.place.id })}><PiMapPinFill />{s.place.name}</button>}{mine && <small className="f-eyes"><PiEyeFill />{n(s.views)}</small>}</div>
     {video && <i className="f-bar"><u style={{ transform: `scaleX(${t})` }} /></i>}</div></div>;
 });
 const AdBlink = memo(function AdBlink({ a, on }) {

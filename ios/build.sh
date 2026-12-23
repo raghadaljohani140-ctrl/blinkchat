@@ -8,7 +8,7 @@ project() { # the ready-made tool: Homebrew compiles it on Intel Macs, which tak
   if ! command -v xcodegen >/dev/null; then
     if curl -fsSL --retry 3 -m 120 https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o "$T/xg.zip" && unzip -qo "$T/xg.zip" -d "$T/xg" && "$T/xg/xcodegen/bin/xcodegen" --version; then export PATH="$T/xg/xcodegen/bin:$PATH"; else brew install xcodegen; fi
   fi
-  local x; x="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)"; if [ -n "$x" ] && ! xcodebuild -version | grep -q '^Xcode 2[67]'; then export DEVELOPER_DIR="$x/Contents/Developer"; fi
+  local x; x="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)"; if [ -n "$x" ] && ! [[ "$(xcodebuild -version)" == "Xcode 2"[67]* ]]; then export DEVELOPER_DIR="$x/Contents/Developer"; fi
   xcodebuild -version; xcodegen generate
 }
 
@@ -24,10 +24,11 @@ if [ "${1:-}" = fingers ]; then # real fingers on a virtual iPhone
   X=(-project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Debug -destination "platform=iOS Simulator,id=$dev" -derivedDataPath "$T/dd" CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO)
   xcodebuild "${X[@]}" -quiet build-for-testing; xcrun simctl bootstatus "$dev" >/dev/null; date "+%T built and up"
   O="$T/trial"; mkdir -p "$O"; xcrun simctl install "$dev" "$T/dd/Build/Products/Debug-iphonesimulator/BLINKCHAT.app"; for p in photos-add location microphone; do xcrun simctl privacy "$dev" grant "$p" "$ID" || true; done
+  cp Fingers/sample.mp4 "$(xcrun simctl get_app_container "$dev" "$ID" data)/tmp/sample.mov" || true
   (cd .. && exec node --disable-warning=ExperimentalWarning ios/trial.mjs "$dev" "$O" > "$O/server.log" 2>&1) & srv=$!; for _ in $(seq 1 60); do [ -s "$O/ready.json" ] && break; sleep 1; done
   TEST_RUNNER_BLINK_URL="$(node -p "require('$O/ready.json').url")" TEST_RUNNER_BLINK_COOKIE="$(node -p "require('$O/ready.json').cookie")" TEST_RUNNER_BLINK_JS="$(cat Fingers/watch.js)" \
-    xcodebuild "${X[@]}" test-without-building > "$O/test.log" 2>&1 || true
-  kill "$srv" 2>/dev/null || true; sleep 2; grep -E "STEP|KEYB|error:|Test Case|failed" "$O/test.log" | cut -c1-400 || tail -40 "$O/test.log"; tail -5 "$O/server.log"; echo "== notes"; grep "^SAY" "$O/notes.log" | cut -c1-900 || true; grep -v "^SAY" "$O/notes.log" | cut -c1-1200 | tail -90 || true
+    xcodebuild "${X[@]}" -only-testing:"Fingers/Fingers/test${2:-A}" test-without-building > "$O/test.log" 2>&1 || true
+  kill "$srv" 2>/dev/null || true; sleep 2; grep -E "STEP|KEYB|error:|Test Case|failed" "$O/test.log" | cut -c1-400 || tail -40 "$O/test.log"; tail -5 "$O/server.log"; echo "== notes"; grep "^SAY" "$O/notes.log" | cut -c1-900 || true; grep -v "^SAY" "$O/notes.log" | cut -c1-1200 | tail -130 || true; for f in "$O"/film-*.mp4; do [ -s "$f" ] || continue; echo "::group::picture $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo; echo "::endgroup::"; done
   for f in "$O"/*.jpg; do sips -Z 800 -s formatOptions 40 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo; echo "::endgroup::"; done; exit 0
 fi
 

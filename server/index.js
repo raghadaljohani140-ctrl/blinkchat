@@ -17,12 +17,14 @@ import { setupCode } from './routes/auth.js';
 import './routes/social.js';
 import './routes/chats.js';
 import './routes/stories.js';
+import './routes/sounds.js';
+import { plant } from './lib/sounds.js';
 import './routes/places.js';
 import './routes/ads.js';
 import './routes/admin.js';
 import { startJobs } from './jobs.js';
 
-load();
+load(); plant();
 const PUB = path.join(ROOT, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff': 'font/woff', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.ico': 'image/x-icon' };
 const files = new Map();

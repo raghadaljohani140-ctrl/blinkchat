@@ -9,7 +9,7 @@ export const PREFS = {
   notify: { messages: true, snaps: true, stories: true, friends: true, likes: true, comments: true, ads: true, news: true, preview: true },
   sound: { ring: 'classic', note: 'blink' },
   camera: { mirror: true, keep: false, mode: 'replay', secs: 0 },
-  story: { autosave: true, comments: 'everyone' },
+  story: { autosave: true, comments: 'everyone', sound: true },
   ads: { personal: true },
 };
 const CHOICES = {
@@ -54,6 +54,7 @@ export const cardOf = (id) => card(user(id));
 export const pair = (x, y) => (x < y ? [x, y] : [y, x]);
 export const friendRow = (x, y) => one('SELECT * FROM friends WHERE a=? AND b=?', ...pair(x, y));
 export const areFriends = (x, y) => friendRow(x, y)?.state === 'accepted';
+export const blockedIds = (me) => all('SELECT CASE WHEN user=?1 THEN target ELSE user END id FROM blocks WHERE user=?1 OR target=?1', me).map((r) => r.id);
 export const blocked = (x, y) => !!one('SELECT 1 FROM blocks WHERE (user=? AND target=?) OR (user=? AND target=?)', x, y, y, x);
 export const follows = (x, y) => !!one('SELECT 1 FROM follows WHERE user=? AND target=?', x, y);
 export const friendIds = (me) => all("SELECT CASE WHEN a=?1 THEN b ELSE a END id FROM friends WHERE (a=?1 OR b=?1) AND state='accepted'", me).map((r) => r.id);

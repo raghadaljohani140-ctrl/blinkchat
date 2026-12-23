@@ -79,7 +79,7 @@ export function post(conv, sender, { kind = 'text', body = '', mediaId = null, m
   const m = tx(() => {
     const id = Number(run('INSERT INTO messages(conv,sender,kind,body,media,meta,reply_to,cid,created_at) VALUES(?,?,?,?,?,?,?,?,?)', conv, sender, kind, body, mediaId, JSON.stringify(meta), replyTo, cid, at).lastInsertRowid);
     if (mediaId) media.link(mediaId, 'msg', id);
-    if (meta.overlay) media.link(meta.overlay, 'msg', id);
+    if (meta.overlay) media.link(meta.overlay, 'msg', id); if (meta.sound) media.link(meta.sound.media, 'msg', id);
     run('UPDATE convs SET last_id=?, last_at=? WHERE id=?', id, at, conv);
     run('UPDATE members SET read_id=?, got_id=? WHERE conv=? AND user=?', id, id, conv, sender);
     return one('SELECT * FROM messages WHERE id=?', id);
@@ -150,7 +150,7 @@ export function markRead(c, m, me, upto) {
   emit(me, 'myread', { conv: c.id, id });
 }
 export function dropMedia(m) {
-  for (const id of [m.media, json(m.meta, {}).overlay]) if (id) media.unlinkOne(id, 'msg', m.id);
+  const x = json(m.meta, {}); for (const id of [m.media, x.overlay, x.sound?.media]) if (id) media.unlinkOne(id, 'msg', m.id);
 }
 export function expire(keep) {
   const t = now(); let n = 0;

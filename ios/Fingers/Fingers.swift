@@ -1,30 +1,41 @@
 import XCTest
 
 final class Fingers: XCTestCase {
-    func testMoves() throws {
-        let e = ProcessInfo.processInfo.environment, app = XCUIApplication()
-        app.launchEnvironment = ["BLINK_URL": e["BLINK_URL"] ?? "", "BLINK_COOKIE": e["BLINK_COOKIE"] ?? "", "BLINK_JS": e["BLINK_JS"] ?? ""]
-        app.launch(); let web = app.webViews.firstMatch; XCTAssertTrue(web.waitForExistence(timeout: 90)); sleep(9)
-        let f = DateFormatter(); f.dateFormat = "HH:mm:ss.SSS"; f.timeZone = TimeZone(identifier: "UTC"); continueAfterFailure = true
-        func step(_ s: String) { print("STEP \(f.string(from: Date())) \(s)") }
-        func note(_ n: String) { var r = URLRequest(url: URL(string: (e["BLINK_URL"] ?? "") + "__shot/" + n)!); r.timeoutInterval = 40; let d = DispatchSemaphore(value: 0); URLSession.shared.dataTask(with: r) { _, _, _ in d.signal() }.resume(); _ = d.wait(timeout: .now() + 40) }
-        func at(_ x: Double, _ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
-        func drag(_ a: (Double, Double), _ b: (Double, Double), _ v: Double = 700, hold: Double = 0) { at(a.0, a.1).press(forDuration: 0.03, thenDragTo: at(b.0, b.1), withVelocity: XCUIGestureVelocity(rawValue: v), thenHoldForDuration: hold) }
-        func pic(_ n: String) { note("pic-" + n); usleep(1_600_000) }
-        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        step("from the very edge: camera to chats"); drag((0.004, 0.45), (0.8, 0.45), 900); sleep(3); pic("edge-chats")
-        step("notifications on"); let on = web.buttons["تفعيل"].firstMatch
-        if on.waitForExistence(timeout: 14) { on.tap(); sleep(3); let ok = board.alerts.buttons.element(boundBy: 1); if ok.waitForExistence(timeout: 8) { pic("ask"); ok.tap() } else { step("NO ALERT") } } else { step("NO TIP") }; sleep(4)
-        step("a chat, from the very edge back"); at(0.6, 0.3).tap(); sleep(3); drag((0.996, 0.5), (0.3, 0.5), 700); sleep(3); pic("edge-back")
-        step("a chat, the keyboard"); at(0.6, 0.3).tap(); sleep(3); let box = web.textViews.firstMatch; if box.waitForExistence(timeout: 6) { box.tap() }; sleep(4); pic("keyboard"); drag((0.9, 0.3), (0.2, 0.3), 1000); sleep(3)
-        step("to the camera"); drag((0.9, 0.6), (0.1, 0.6), 1400); sleep(4)
-        step("a video"); let shutter = web.buttons["التقاط"].firstMatch; if shutter.waitForExistence(timeout: 10) { shutter.press(forDuration: 2.2) } else { step("NO SHUTTER") }; sleep(6); pic("video")
-        step("scissors"); web.buttons["قص"].firstMatch.tap(); sleep(6); pic("strip"); let y = 0.795
-        drag((0.075, y), (0.32, y), 160, hold: 0.4); sleep(2); drag((0.925, y), (0.75, y), 160, hold: 0.4); sleep(2); web.buttons["السرعة"].firstMatch.tap(); sleep(1); web.buttons["كتم الصوت"].firstMatch.tap(); sleep(2); pic("cut")
-        step("sent as a story"); web.buttons["قصة"].firstMatch.tap(); sleep(14); pic("story-sent"); note("story")
-        step("home, and a call comes"); XCUIDevice.shared.press(.home); sleep(4); note("call"); sleep(4); pic("ring"); 
-        let banner = board.staticTexts["مكالمة فيديو واردة"].firstMatch; if banner.waitForExistence(timeout: 12) { step("THE CALL SHOWS"); banner.press(forDuration: 1.6); sleep(3); pic("ring-actions"); let yes = board.buttons["رد"].firstMatch; if yes.waitForExistence(timeout: 6) { yes.tap() } else { step("NO ANSWER BUTTON") } } else { step("NO BANNER"); pic("nobanner") }
-        sleep(12); pic("answered"); note("calls")
-        step("done"); sleep(2)
+    private let e = ProcessInfo.processInfo.environment, app = XCUIApplication(), board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    private func step(_ s: String) { let f = DateFormatter(); f.dateFormat = "HH:mm:ss.SSS"; f.timeZone = TimeZone(identifier: "UTC"); print("STEP \(f.string(from: Date())) \(s)") }
+    @discardableResult private func get(_ path: String, _ secs: Double = 40) -> String {
+        var c = URLComponents(string: (e["BLINK_URL"] ?? "") + path)!; if let q = path.split(separator: "?").dropFirst().first { c = URLComponents(string: (e["BLINK_URL"] ?? "") + path.split(separator: "?")[0])!; c.queryItems = [URLQueryItem(name: "l", value: String(q))] }
+        var r = URLRequest(url: c.url!); r.timeoutInterval = secs; let d = DispatchSemaphore(value: 0); var out = ""
+        URLSession.shared.dataTask(with: r) { b, _, _ in out = b.flatMap { String(data: $0, encoding: .utf8) } ?? ""; d.signal() }.resume(); _ = d.wait(timeout: .now() + secs); return out
+    }
+    private func note(_ n: String) { get("__shot/" + n) }
+    private func pic(_ n: String) { note("pic-" + n); usleep(1_300_000) }
+    // the finger is put on the screen itself: asking the app for its elements takes a minute on this machine, so the page says where things are
+    private func at(_ x: Double, _ y: Double) -> XCUICoordinate { board.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+    private func drag(_ a: (Double, Double), _ b: (Double, Double), _ v: Double = 700, hold: Double = 0) { at(a.0, a.1).press(forDuration: 0.03, thenDragTo: at(b.0, b.1), withVelocity: XCUIGestureVelocity(rawValue: v), thenHoldForDuration: hold) }
+    private func whereIs(_ label: String, _ secs: Int = 14) -> (Double, Double)? { for _ in 0..<secs * 2 { let p = get("__where?" + label, 5).split(separator: " ").compactMap { Double($0) }; if p.count == 2 { return (p[0], p[1]) }; usleep(500_000) }; step("NOT THERE: " + label); return nil }
+    @discardableResult private func tap(_ label: String, _ secs: Int = 14) -> Bool { guard let p = whereIs(label, secs) else { return false }; at(p.0, p.1).tap(); return true }
+    private func start() { continueAfterFailure = true; app.launchEnvironment = ["BLINK_URL": e["BLINK_URL"] ?? "", "BLINK_COOKIE": e["BLINK_COOKIE"] ?? "", "BLINK_JS": e["BLINK_JS"] ?? ""]; app.launch(); _ = whereIs("الكاميرا", 90); sleep(5); step("open, the board is \(board.frame)") }
+
+    func testA() throws {
+        start()
+        step("from the very edge: camera to chats"); drag((0.004, 0.45), (0.8, 0.45), 900); sleep(3)
+        step("a chat, the keyboard without its bar"); at(0.6, 0.3).tap(); sleep(3); tap("أرسل دردشة..."); sleep(4); pic("a1-keyboard"); step("and away from the very edge"); at(0.5, 0.2).tap(); sleep(2); drag((0.996, 0.3), (0.3, 0.3), 700); sleep(3); pic("a2-back")
+        step("to the camera, a photo"); drag((0.9, 0.5), (0.1, 0.5), 1400); sleep(3); tap("التقاط"); sleep(4); pic("a3-photo")
+        step("a touch on the picture"); at(0.45, 0.36).tap(); sleep(4); pic("a4-touch"); step("letters"); for x in [0.15, 0.45, 0.65, 0.35] { at(x, 0.735).tap(); usleep(300_000) }; sleep(1); pic("a5-words"); tap("رقعة"); sleep(1); at(0.55, 0.735).tap(); sleep(1); pic("a6-look"); tap("تم"); sleep(3); pic("a7-done")
+        step("a sound"); tap("إضافة صوت"); sleep(3); pic("a8-list"); tap("تشغيل ليلة خليجية"); sleep(3); pic("a9-heard"); tap("استخدم"); sleep(4); pic("a10-bar"); step("push the wave"); drag((0.6, 0.80), (0.3, 0.80), 300, hold: 0.2); sleep(3); pic("a11-part")
+        step("sent"); at(0.5, 0.35).tap(); sleep(1); if !tap("قصة للعام", 3) { tap("قصة", 5) }; sleep(9); note("story"); step("in Explore"); tap("اكسبلور"); sleep(8); pic("a12-explore"); step("done"); sleep(1)
+    }
+    func testB() throws {
+        start()
+        step("a video"); if let p = whereIs("التقاط") { at(p.0, p.1).press(forDuration: 2.2) }; sleep(6); pic("b1-video")
+        step("scissors"); tap("قص"); sleep(6); let y = 0.795; drag((0.075, y), (0.32, y), 160, hold: 0.4); sleep(2); drag((0.925, y), (0.75, y), 160, hold: 0.4); sleep(2); pic("b2-strip")
+        step("a sound under it"); tap("إضافة صوت"); sleep(3); tap("تشغيل ليلة خليجية"); sleep(2); tap("استخدم"); sleep(5); pic("b3-sound")
+        step("sent"); at(0.5, 0.35).tap(); sleep(1); if !tap("قصة للعام", 3) { tap("قصة", 5) }; sleep(16); note("story"); pic("b4-sent")
+        step("another, with its own voice"); if let p = whereIs("التقاط") { at(p.0, p.1).press(forDuration: 2.2) }; sleep(6); if !tap("قصة للعام", 3) { tap("قصة", 5) }; sleep(16); note("story")
+        step("notifications"); tap("المحادثات"); sleep(3); if tap("تفعيل", 10) { sleep(3); let ok = board.alerts.buttons.element(boundBy: 1); if ok.waitForExistence(timeout: 10) { ok.tap() } else { step("NO ALERT") } }; sleep(4)
+        step("home, and a call comes"); XCUIDevice.shared.press(.home); sleep(4); note("call"); sleep(3); pic("b5-ring")
+        let banner = board.staticTexts["مكالمة فيديو واردة"].firstMatch; if banner.waitForExistence(timeout: 12) { step("THE CALL SHOWS"); banner.press(forDuration: 1.6); sleep(3); pic("b6-actions"); let yes = board.buttons["رد"].firstMatch; if yes.waitForExistence(timeout: 6) { yes.tap(); step("ANSWERED") } else { step("NO ANSWER BUTTON") } } else { step("NO BANNER") }
+        sleep(12); pic("b7-answered"); note("calls"); step("done"); sleep(1)
     }
 }
