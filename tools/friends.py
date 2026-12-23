@@ -19,7 +19,8 @@ ABOUT = ("بلينك شات: صوّر وأرسل لأصدقائك لقطات ت�
          "هذه نسخة تجريبية: جرّب كل شي، وأي خطأ يطلع لك صوّر الشاشة وأرسلها من TestFlight.")
 ABOUT_EN = ("BLINKCHAT: take photos and videos that disappear, chat and call your friends, and watch what people post in Explore. The app is in Arabic. "
             "This is a test version: if something goes wrong, take a screenshot and send it from TestFlight.")
-NEWS = "جرّب التصوير والكتابة على الصورة والأصوات، والمحادثات والمكالمات، واكسبلور. أي شي ما يضبط أو شكله غلط: لقطة شاشة، ثم «إرسال ملاحظات»."
+NEWS = ("شكل جديد للتطبيق كله، وقسم «حولك»: عروض المحلات القريبة على الخريطة بأيامها وساعاتها. جرّب التصوير والمحادثات والمكالمات واكسبلور. "
+        "أي شي ما يضبط أو شكله غلط: لقطة شاشة، ثم «إرسال ملاحظات».")
 NOTES = ("BLINKCHAT is an Arabic (right-to-left) social app: photos and videos that disappear, chat, voice and video calls, public posts in Explore. "
          "The screens are in Arabic. Please sign in with the account given here. Reporting and blocking: hold a post, a comment or a message, or open a "
          "profile and touch the three dots. Deleting the account: profile, settings, account. The camera, microphone and notifications are asked for when "
