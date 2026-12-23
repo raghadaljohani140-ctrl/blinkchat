@@ -21,22 +21,22 @@ final class Fingers: XCTestCase {
         start()
         step("from the very edge: camera to chats"); drag((0.004, 0.45), (0.8, 0.45), 900); sleep(3)
         step("a chat, the keyboard without its bar"); at(0.6, 0.3).tap(); sleep(3); tap("أرسل دردشة..."); sleep(4); pic("a1-keyboard"); step("and away from the very edge"); at(0.5, 0.2).tap(); sleep(2); drag((0.996, 0.3), (0.3, 0.3), 700); sleep(3); pic("a2-back")
-        step("to the camera, a photo"); drag((0.9, 0.5), (0.1, 0.5), 1400); sleep(3); tap("التقاط"); sleep(4); pic("a3-photo")
-        step("a touch on the picture"); at(0.45, 0.36).tap(); sleep(4); pic("a4-touch"); step("letters"); for x in [0.15, 0.45, 0.65, 0.35] { at(x, 0.735).tap(); usleep(300_000) }; sleep(1); pic("a5-words"); tap("رقعة"); sleep(1); at(0.55, 0.735).tap(); sleep(1); pic("a6-look"); tap("تم"); sleep(3); pic("a7-done")
-        step("a sound"); tap("إضافة صوت"); sleep(3); pic("a8-list"); tap("تشغيل ليلة خليجية"); sleep(3); pic("a9-heard"); tap("استخدم"); sleep(4); pic("a10-bar"); step("push the wave"); drag((0.6, 0.80), (0.3, 0.80), 300, hold: 0.2); sleep(3); pic("a11-part")
-        step("sent"); at(0.5, 0.35).tap(); sleep(1); if !tap("قصة للعام", 3) { tap("قصة", 5) }; sleep(9); note("story"); step("in Explore"); tap("اكسبلور"); sleep(8); pic("a12-explore"); step("done"); sleep(1)
+        step("to the camera, a photo"); drag((0.9, 0.5), (0.1, 0.5), 1400); sleep(3); tap("التقاط"); _ = whereIs("نص", 40); sleep(2); pic("a3-photo")
+        step("a touch on the picture"); at(0.45, 0.36).tap(); _ = whereIs("تم", 30); sleep(3); pic("a4-touch"); step("letters"); for x in [0.15, 0.45, 0.65, 0.35] { at(x, 0.735).tap(); usleep(300_000) }; sleep(1); pic("a5-words"); tap("رقعة"); sleep(1); at(0.55, 0.735).tap(); sleep(1); pic("a6-look"); tap("تم"); sleep(3); pic("a7-done")
+        step("a sound"); tap("إضافة صوت"); _ = whereIs("تشغيل ليلة خليجية", 30); sleep(1); pic("a8-list"); tap("تشغيل ليلة خليجية"); _ = whereIs("استخدم", 30); sleep(2); pic("a9-heard"); tap("استخدم"); _ = whereIs("تغيير الصوت", 30); sleep(3); pic("a10-bar"); step("push the wave"); drag((0.6, 0.80), (0.3, 0.80), 300, hold: 0.2); sleep(3); pic("a11-part")
+        step("sent"); at(0.5, 0.35).tap(); sleep(1); tap("قصة للعام", 10); _ = whereIs("التقاط", 60); sleep(9); note("story"); step("in Explore"); tap("اكسبلور"); sleep(8); pic("a12-explore"); step("done"); sleep(1)
     }
+    private func film() { tap("فيديو"); sleep(1); tap("تسجيل"); sleep(3); tap("تسجيل"); if whereIs("قص", 40) == nil { step("NO VIDEO") }; sleep(2) }
     func testB() throws {
         start()
-        step("a video"); if let p = whereIs("التقاط") { at(p.0, p.1).press(forDuration: 2.2) }; sleep(6); pic("b1-video")
+        step("a video"); film(); pic("b1-video")
         step("scissors"); tap("قص"); sleep(6); let y = 0.795; drag((0.075, y), (0.32, y), 160, hold: 0.4); sleep(2); drag((0.925, y), (0.75, y), 160, hold: 0.4); sleep(2); pic("b2-strip")
-        step("a sound under it"); tap("إضافة صوت"); sleep(3); tap("تشغيل ليلة خليجية"); sleep(2); tap("استخدم"); sleep(5); pic("b3-sound")
-        step("sent"); at(0.5, 0.35).tap(); sleep(1); if !tap("قصة للعام", 3) { tap("قصة", 5) }; sleep(16); note("story"); pic("b4-sent")
-        step("another, with its own voice"); if let p = whereIs("التقاط") { at(p.0, p.1).press(forDuration: 2.2) }; sleep(6); if !tap("قصة للعام", 3) { tap("قصة", 5) }; sleep(16); note("story")
-        step("notifications"); tap("المحادثات"); sleep(3); if tap("تفعيل", 10) { sleep(3); let ok = board.alerts.buttons.element(boundBy: 1); if ok.waitForExistence(timeout: 10) { ok.tap() } else { step("NO ALERT") } }; sleep(4)
+        step("a sound under it"); tap("إضافة صوت"); tap("تشغيل ليلة خليجية", 30); tap("استخدم", 30); _ = whereIs("تغيير الصوت", 30); sleep(4); pic("b3-sound")
+        step("sent"); at(0.5, 0.35).tap(); sleep(2); tap("قصة للعام", 10); _ = whereIs("تسجيل", 60); sleep(14); note("story"); pic("b4-sent")
+        step("another, with its own voice"); film(); tap("قصة للعام", 10); _ = whereIs("تسجيل", 60); sleep(14); note("story")
+        step("notifications"); tap("المحادثات"); sleep(3); if tap("تفعيل", 30) { sleep(3); let ok = board.alerts.buttons.element(boundBy: 1); if ok.waitForExistence(timeout: 20) { ok.tap() } else { step("NO ALERT") } }; sleep(5)
         step("home, and a call comes"); XCUIDevice.shared.press(.home); sleep(4); note("call"); sleep(3); pic("b5-ring")
         let banner = board.staticTexts["مكالمة فيديو واردة"].firstMatch; if banner.waitForExistence(timeout: 12) { step("THE CALL SHOWS"); banner.press(forDuration: 1.6); sleep(3); pic("b6-actions"); let yes = board.buttons["رد"].firstMatch; if yes.waitForExistence(timeout: 6) { yes.tap(); step("ANSWERED") } else { step("NO ANSWER BUTTON") } } else { step("NO BANNER") }
         sleep(12); pic("b7-answered"); note("calls"); step("done"); sleep(1)
     }
 }
-// second go

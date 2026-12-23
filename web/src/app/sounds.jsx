@@ -9,6 +9,7 @@ import { choose } from '../shared/picture.js';
 import { RecTime, startRec } from './rec.jsx';
 import { fromPhone, hear, keepSound, silence } from './tune.js';
 import { go } from './nav.jsx';
+import { appCam } from './lens.js';
 
 export const KINDS = { chill: 'رايق', happy: 'فرح', hype: 'حماس', arabic: 'عربي', beat: 'إيقاع', soft: 'هادي', cinema: 'سينمائي', nature: 'طبيعة', fx: 'مؤثرات' };
 const HUES = { chill: ['#6a5acd', '#2b1b5a'], happy: ['#ffb02e', '#e0533c'], hype: ['#ff2e63', '#2a0a3a'], arabic: ['#d59a33', '#7a0114'], beat: ['#e07a2f', '#5a1a0a'], soft: ['#6fa8dc', '#27406b'], cinema: ['#5a6272', '#12151c'], nature: ['#48b07a', '#12503f'], fx: ['#28c3d4', '#175a8c'] };
@@ -32,7 +33,7 @@ function Sounds({ close }) {
 function Record({ back, use }) { // the voice, straight into a sound
   const [r, setR] = useState(null), [got, setG] = useState(null), [play, setP] = useState(false), a = useRef(null), live = useRef(null), MAX = 60; live.current = r;
   useEffect(() => () => { a.current?.pause(); live.current?.stop(); }, []); useEffect(() => { if (!r) return undefined; const t = setInterval(() => { if (Date.now() - r.t0 >= MAX * 1000) end(); }, 200); return () => clearInterval(t); }, [r]);
-  const start = async () => { a.current?.pause(); setP(false); setG(null); try { setR(await startRec(() => {}, MAX)); buzz('firm'); } catch { toast('اسمح للتطبيق باستخدام المايك', 'bad'); } }, end = async () => { const x = live.current; if (!x) return; live.current = null; setR(null); buzz('firm'); const o = await x.stop(); if (o.secs < 0.6) { toast('التسجيل قصير', 'bad'); return; } a.current = new Audio(URL.createObjectURL(o.blob)); a.current.onended = () => setP(false); setG({ ...o, wave: o.wave.map((v) => Math.round(v * 99)) }); };
+  const start = async () => { a.current?.pause(); setP(false); setG(null); appCam?.('close'); try { setR(await startRec(() => {}, MAX)); buzz('firm'); } catch { toast('اسمح للتطبيق باستخدام المايك', 'bad'); } }, end = async () => { const x = live.current; if (!x) return; live.current = null; setR(null); buzz('firm'); const o = await x.stop(); if (o.secs < 0.6) { toast('التسجيل قصير', 'bad'); return; } a.current = new Audio(URL.createObjectURL(o.blob)); a.current.onended = () => setP(false); setG({ ...o, wave: o.wave.map((v) => Math.round(v * 99)) }); };
   const flip = () => { if (play) { a.current.pause(); setP(false); } else { a.current.currentTime = 0; a.current.play().catch(() => {}); setP(true); } };
   return <div className="snd-rec"><h3>سجّل صوتك</h3><div className="snd-wave">{r ? <RecTime r={r} /> : got ? <button className="rect" onClick={flip}>{play ? <PiPauseFill /> : <PiPlayFill />}<b>{mmss(got.secs)}</b><span className="wavef">{got.wave.slice(0, 34).map((v, i) => <i key={i} className="on" style={{ height: `${14 + v * 0.86}%` }} />)}</span></button> : <p>كلام، ضحكة، أو أي صوت. لين دقيقة.</p>}</div>
     <button className={cx('recbtn', r && 'on')} aria-label={r ? 'إيقاف التسجيل' : 'ابدأ التسجيل'} onClick={r ? end : start}>{r ? <PiStopFill /> : got ? <PiArrowClockwiseBold /> : <PiMicrophoneBold />}</button><small>{r ? 'اضغط للإيقاف' : got ? 'سجّل من جديد' : 'اضغط وابدأ'}</small>
