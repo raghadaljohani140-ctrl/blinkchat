@@ -1,7 +1,7 @@
 // The steps that the app walks through on the simulator; whatever goes wrong comes back as text (see Trial in WebViewController.swift)
 const out = {}, $ = (q) => document.querySelector(q), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), shot = (n) => fetch('/__shot/' + n).then((r) => r.text());
 const until = async (f, what, ms = 20000) => { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) throw new Error('waited in vain for ' + what); await sleep(60); } };
-const press = async (e, ms = 60) => { const r = e.getBoundingClientRect(), o = { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }; e.dispatchEvent(new PointerEvent('pointerdown', o)); await sleep(ms); e.dispatchEvent(new PointerEvent('pointerup', o)); if (ms < 200) e.click(); };
+const press = async (e, ms = 0) => { const r = e.getBoundingClientRect(), o = { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }; e.dispatchEvent(new PointerEvent('pointerdown', o)); if (ms) await sleep(ms); e.dispatchEvent(new PointerEvent('pointerup', o)); };
 const by = (l) => document.querySelector(`[aria-label="${l}"]`); window.onerror = (m) => { out.error = String(m); };
 try {
   await shot('0-start');

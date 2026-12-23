@@ -102,7 +102,7 @@ final class Camera: NSObject {
     private func wake(_ secs: Double = 4) {
         guard allowed else { return }
         let to = saved.string(forKey: "cam.side") ?? "user"
-        queue.async { if self.aim(self.side.isEmpty ? to : self.side) { self.run() } }
+        queue.async { if self.aim(self.side.isEmpty ? to : self.side) { self.hear(); self.run() } }
         sleep(after: secs)                                                  // unless the page opens it meanwhile
     }
 
@@ -126,11 +126,12 @@ final class Camera: NSObject {
             if turning { UIView.transition(with: self.view, duration: 0.38, options: [.transitionFlipFromLeft, .allowUserInteraction], animations: nil) }
             self.queue.async {
                 guard self.aim(to) else { self.answer(done, ["err": "none"]); return }
+                self.hear()
                 self.run()
                 guard let d = self.eye?.device, self.session.isRunning else { self.answer(done, ["err": "none"]); return }
                 self.answer(done, ["ok": true, "min": Double(d.minAvailableVideoZoomFactor / self.base), "max": min(Double(d.maxAvailableVideoZoomFactor / self.base), to == "user" ? 4 : 10)])
             }
-            self.permit(.audio) { if $0 { self.queue.async { self.hear() } } }      // asked right after the camera, so the first video has sound
+            self.permit(.audio) { if $0 { self.queue.async { self.hear() } } }      // asked once, right after the camera, so the first video has sound
             #endif
         }
     }
@@ -267,7 +268,7 @@ final class Camera: NSObject {
 
     private func lamp(_ on: Bool) { change { d in if d.hasTorch && d.isTorchModeSupported(on ? .on : .off) { d.torchMode = on ? .on : .off } } }
 
-    @objc private func front() { if !view.isHidden { queue.async { self.run() } } }
+    @objc private func front() { if !view.isHidden { queue.async { self.sound(true); self.run() } } }
     @objc private func behind() { if view.isHidden { rest?.cancel(); queue.async { self.halt() } } }
     @objc private func broke(_ n: Notification) {
         print("BLINK camera:", (n.userInfo?[AVCaptureSessionErrorKey] as? NSError)?.code ?? 0)
@@ -405,7 +406,13 @@ final class Camera: NSObject {
         var r = about
         if about["err"] == nil { r["size"] = 0 }
         if !about.isEmpty, let u = file, let n = (try? FileManager.default.attributesOfItem(atPath: u.path))?[.size] as? Int { r["size"] = n }
-        if unwanted { unwanted = false; drop(); if let d = stopDone { stopDone = nil; answer(d, ["size": 0]) }; return }
+        if unwanted {
+            unwanted = false
+            drop()
+            if let d = stopDone { stopDone = nil; answer(d, ["size": 0]) }
+            DispatchQueue.main.async { if self.view.isHidden { self.sleep(after: 0.3) } }
+            return
+        }
         if let d = stopDone { stopDone = nil; answer(d, r) } else { clip = r; answer(tell, ["t": "end"]) }
     }
 

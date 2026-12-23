@@ -20,6 +20,7 @@ export function Camera({ to, place, memory, active, tabbed }) {
   const took = async (s, fx = '') => { const x = { ...s, id: uid(), fx, src: url(s.blob), poster: s.thumb && url(s.thumb) }; if (x.kind === 'image') { const i = new Image(); i.src = x.src; await i.decode().catch(() => {}); } setShot(x); setSt('edit'); };
   const again = () => { setShot(null); setReady(null); setSt('live'); drop(); }, refit = async () => { const fill = !shot.fill, base = fitTall(shot.pic, W, H, fill), src = url(await toBlob(base, 'image/jpeg', 0.92)); setShot((x) => ({ ...x, fill, base, src })); };
   useEffect(() => { if (memory) (async () => { try { await took(await fromFile(await (await fetch(`/media/${memory.media.id}`)).blob())); } catch (e) { oops(e); back(); } })(); }, []);
+  const calling = app.use((s) => !!s.call); useEffect(() => { if (calling && appCam) appCam('close'); }, [calling]); useEffect(() => () => { if (appCam) appCam('close'); }, []); // a call needs the camera for itself
   useEffect(() => { if (tabbed) nav.set({ bare: !!shot }); }, [!!shot]); // no bottom bar while a shot is being edited
   const leave = () => { if (tabbed) again(); else back(); }, sent = { caption: '', keep: false, place: place?.id, mode: me.prefs.camera.mode, secs: me.prefs.camera.secs, memory: me.prefs.camera.keep }; // straight from the editor, with the usual choices
   const direct = to?.key ? async (r) => { queue({ ...sent, r, ...split([to.key]), audience: '' }); leave(); } : null, story = config.flags.stories ? async (r) => { queue({ ...sent, r, ...split([]), audience: open_(me, place ? 'public' : me.prefs.privacy.story) }); leave(); } : null;
@@ -47,19 +48,19 @@ function Live({ active, took, story, tabbed }) {
     if (!on) { lens.close(); clearInterval(tick.current); rec.current = ''; setSecs(0); setOk(false); return undefined; } start(); if (mine) return undefined; // the app looks after its own camera when it goes to the background
     const h = () => { if (document.hidden) { lens.close(); setOk(false); } else start(); }; document.addEventListener('visibilitychange', h); return () => document.removeEventListener('visibilitychange', h);
   }, [side, on, lens]);
-  useEffect(() => () => { clearInterval(tick.current); lens.close(20); }, [lens]);
+  const warm = useRef(0); useEffect(() => () => { clearInterval(tick.current); lens.close(warm.current); }, [lens]); // after a shot the camera stays warm for a while: most people come right back to it
 
   useEffect(() => { if (mode === 'video' && !mine && ok) lens.open(side, true).catch(() => {}); }, [mode]); // the browser needs its microphone before the recording
 
   const wait = async () => { for (let i = timer; i > 0; i--) { setCount(i); await sleep(1000); } setCount(0); };
-  const snap = async () => { if (!ok || count || work.current) return; work.current = true; try { if (timer) await wait(); const s = await lens.photo({ flash, mirror: me.prefs.camera.mirror }); if (s) await took(s, fx); } catch (e) { oops(e); } finally { work.current = false; } };
+  const snap = async () => { if (!ok || count || work.current) return; work.current = true; try { if (timer) await wait(); const s = await lens.photo({ flash, mirror: me.prefs.camera.mirror }); if (s) { warm.current = 20; await took(s, fx); } } catch (e) { oops(e); } finally { work.current = false; } };
   const record = async () => {
     if (rec.current || !ok || count || work.current) return; rec.current = 'wait'; try { if (timer) await wait(); await lens.rec({ flash, secs: MAX }); } catch (e) { rec.current = ''; oops(e); return; }
     const let_go = rec.current === 'stop'; rec.current = 'on'; if (let_go) { finish(); return; } const t0 = performance.now(); setSecs(0.01); tick.current = setInterval(() => { const x = (performance.now() - t0) / 1000; setSecs(Math.min(MAX, x)); if (x >= MAX) finish(); }, 100);
   };
   const finish = async () => {
     if (rec.current === 'wait') { rec.current = 'stop'; return; } if (rec.current !== 'on') return; rec.current = 'end'; clearInterval(tick.current); setBusy(true); let s = null, fine = true;
-    try { s = await lens.stop(); if (s) await took(s, fx); } catch (e) { fine = false; oops(e); } finally { rec.current = ''; setSecs(0); setBusy(false); } if (!s && fine && mode !== 'video') snap(); // hardly held at all: it was meant as a photo
+    try { s = await lens.stop(); if (s) { warm.current = 20; await took(s, fx); } } catch (e) { fine = false; oops(e); } finally { rec.current = ''; setSecs(0); setBusy(false); } if (!s && fine && mode !== 'video') snap(); // hardly held at all: it was meant as a photo
   };
   const zoomTo = (z) => { const { min, max } = lim.current; if (max <= min) return; const x = Math.min(max, Math.max(min, z)); zoom.current = x; lens.zoom(x); setZl(x); clearTimeout(zt.current); zt.current = setTimeout(() => setZl(0), 900); };
   const flip = () => { if (!rec.current && !work.current) setSide((x) => (x === 'user' ? 'environment' : 'user')); };

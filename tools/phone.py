@@ -50,10 +50,10 @@ def owner_tests(tok, app):
 
 
 def ready(app):
-    """Waits for Apple's preparation of the newest build."""
-    end, said = time.time() + WAIT, None
+    """Waits for Apple's preparation of the newest build, or of the one named in BUILD."""
+    end, said, one = time.time() + WAIT, None, os.environ.get("BUILD", "").strip()
     while True:
-        r = asc.call(asc.token(), "builds?filter[app]=%s&sort=-uploadedDate&limit=1&include=buildBetaDetail" % app)
+        r = asc.call(asc.token(), "builds?filter[app]=%s&sort=-uploadedDate&limit=1&include=buildBetaDetail%s" % (app, "&filter[version]=" + one if one else ""))
         b = (r.get("data") or [None])[0]
         state = b["attributes"].get("processingState") if b else "not listed yet"
         test = next((x["attributes"].get("internalBuildState") for x in r.get("included", []) if x["type"] == "buildBetaDetails"), None)
