@@ -27,7 +27,7 @@ if [ "${1:-}" = fingers ]; then # real fingers on a virtual iPhone
   (cd .. && exec node --disable-warning=ExperimentalWarning ios/trial.mjs "$dev" "$O" > "$O/server.log" 2>&1) & srv=$!; for _ in $(seq 1 60); do [ -s "$O/ready.json" ] && break; sleep 1; done
   TEST_RUNNER_BLINK_URL="$(node -p "require('$O/ready.json').url")" TEST_RUNNER_BLINK_COOKIE="$(node -p "require('$O/ready.json').cookie")" TEST_RUNNER_BLINK_JS="$(cat Fingers/watch.js)" \
     xcodebuild "${X[@]}" test-without-building > "$O/test.log" 2>&1 || true
-  kill "$srv" 2>/dev/null || true; grep -E "STEP|error:|Test Case|failed" "$O/test.log" | cut -c1-400 || tail -40 "$O/test.log"; echo "== notes"; cut -c1-2600 "$O/notes.log" || true
+  kill "$srv" 2>/dev/null || true; sleep 2; grep -E "STEP|KEYB|error:|Test Case|failed" "$O/test.log" | cut -c1-400 || tail -40 "$O/test.log"; tail -5 "$O/server.log"; echo "== notes"; cut -c1-2600 "$O/notes.log" || true
   for f in "$O"/*.jpg; do sips -Z 800 -s formatOptions 40 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo; echo "::endgroup::"; done; exit 0
 fi
 
