@@ -28,7 +28,7 @@ let t1; const soon = (fn, ms = 120) => { clearTimeout(t1); t1 = setTimeout(fn, m
 export async function loadChats() { try { const r = await api('/api/chats'); app.set({ chats: r.list }); keep.set('chats', r.list.slice(0, 40)); badge(); } catch (e) { if (e.code === 'off') app.set({ chats: [] }); } }
 export const unreadChats = (l) => (l || []).filter((c) => (c.unread || c.snaps) && !c.muted).length;
 function badge() { const c = unreadChats(app.get().chats); try { if (c) navigator.setAppBadge?.(c); else navigator.clearAppBadge?.(); } catch { /* not supported */ } }
-export async function loadReqs() { try { const r = await api('/api/friends'); app.set({ reqs: r.got.length, pals: r.friends.length }); bus.emit('friends', r); } catch { /* shown on its own page */ } }
+export async function loadReqs() { try { const r = await api('/api/friends'); app.set({ reqs: r.got.length, pals: r.friends.length, faces: r.friends.slice(0, 3) }); bus.emit('friends', r); } catch { /* shown on its own page */ } }
 
 async function loadTales() { try { app.set({ tales: (await api('/api/stories/new')).at }); } catch { /* the section itself says what is wrong */ } }
 bus.on('seen', () => { if (me()) loadTales(); });

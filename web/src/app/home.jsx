@@ -31,7 +31,7 @@ const DAYS3 = 3 * 864e5, byPerson = (list) => { // the newest person first; insi
 const Parts = ({ k }) => k > 1 && <span className="parts" aria-label={plural(k, 'بلينكس واحدة', 'بلينكستين', 'بلينكسات', 'بلينكس')}>{Array.from({ length: Math.min(k, 9) }, (_, i) => <i key={i} />)}</span>;
 const Tile = ({ g, slim, onClick }) => { const s = g.face || face(g.stories); return <button className={cx('scard', slim && 'slim')} onClick={onClick}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} /><Parts k={g.k ?? g.stories.length} /><span className="sc"><b>{g.user.name}</b>{!slim && s.caption && <small>{s.caption}</small>}</span></button>; };
 const Ranked = ({ s, i, slim, onClick }) => <button className={cx('scard ranked', slim && 'slim')} onClick={onClick}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} />{s.views > 0 && <em>{i + 1}</em>}<span className="sc"><b>{s.caption || s.user.name}</b>{s.views > 0 && <small><PiEyeBold />{n(s.views)}</small>}</span></button>;
-const Yours = () => <button className="scard yours" onClick={() => go('camera', { to: 'story' })}><Face /><b>دورك الحين</b><span className="go"><PiCameraFill />صوّر</span></button>; // closes a row that would end with a hole
+export const Yours = ({ slim }) => <button className={cx('scard yours', slim && 'slim')} onClick={() => go('camera', { to: 'story' })}><Face />{!slim && <b>دورك الحين</b>}<span className="go"><PiCameraFill />صوّر</span></button>; // closes a row that would end with a hole
 
 export function Explore({ live }) {
   const [tab, set] = useState('public'), q = useMix(tab), again = useRef(null), on = useRef(q), up = useRef(live); on.current = q; up.current = live; useNews(q.set);
