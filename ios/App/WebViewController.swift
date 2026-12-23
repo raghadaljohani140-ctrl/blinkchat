@@ -83,7 +83,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     override func viewDidLoad() {
         super.viewDidLoad()
         #if DEBUG
-        Trial.begin(web) { self.begin() }
+        Trial.begin(web) { [weak self] in self?.begin() }
         #else
         begin()
         #endif
@@ -231,12 +231,15 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 /// For trying the app on a simulator (ios/build.sh check): another address, a signed-in session, and steps to walk through. Never in the real app.
 @MainActor enum Trial {
     static let env = ProcessInfo.processInfo.environment
-    static func begin(_ web: WKWebView, _ go: @escaping () -> Void) {
+    static func begin(_ web: WKWebView, _ go: @escaping @MainActor @Sendable () -> Void) {
         guard let c = env["BLINK_COOKIE"]?.split(separator: "=", maxSplits: 1).map(String.init), c.count == 2, let host = WebViewController.start.host,
               let k = HTTPCookie(properties: [.name: c[0], .value: c[1], .domain: host, .path: "/", .expires: Date().addingTimeInterval(86400)]) else { go(); return }
         web.configuration.websiteDataStore.httpCookieStore.setCookie(k, completionHandler: go)
-        guard let js = env["BLINK_JS"] else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + (Double(env["BLINK_WAIT"] ?? "") ?? 8)) {
+        if let js = env["BLINK_JS"] { walk(web, js, 0) }
+    }
+    private static func walk(_ web: WKWebView, _ js: String, _ n: Int) {    // once the page is there
+        web.evaluateJavaScript("!!window.BLINK_APP && !!document.querySelector('#root > *')") { v, _ in
+            guard v as? Bool == true || n > 90 else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { walk(web, js, n + 1) }; return }
             web.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { r in
                 switch r { case .success(let v): print("TRIAL ok:", v); case .failure(let e): print("TRIAL failed:", e) }
                 fflush(stdout)

@@ -8,6 +8,7 @@ project() { # the ready-made tool: Homebrew compiles it on Intel Macs, which tak
   if ! command -v xcodegen >/dev/null; then
     if curl -fsSL --retry 3 -m 120 https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o "$T/xg.zip" && unzip -qo "$T/xg.zip" -d "$T/xg" && "$T/xg/xcodegen/bin/xcodegen" --version; then export PATH="$T/xg/xcodegen/bin:$PATH"; else brew install xcodegen; fi
   fi
+  local x; x="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)"; if [ -n "$x" ] && ! xcodebuild -version | grep -q '^Xcode 2[67]'; then export DEVELOPER_DIR="$x/Contents/Developer"; fi
   xcodebuild -version; xcodegen generate
 }
 
@@ -28,12 +29,12 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
   (cd .. && node --disable-warning=ExperimentalWarning ios/trial.mjs "$dev" "$O") & srv=$!; trap 'kill "$srv" 2>/dev/null || true' EXIT
   for _ in $(seq 1 60); do [ -s "$O/ready.json" ] && break; sleep 1; done
   walk() { # NAME JS SECONDS: opens the app, runs the steps in its page, waits for their answer
-    SIMCTL_CHILD_BLINK_URL="$(node -p "require('$O/ready.json').url")" SIMCTL_CHILD_BLINK_COOKIE="$(node -p "require('$O/ready.json').cookie")" SIMCTL_CHILD_BLINK_JS="$2" SIMCTL_CHILD_BLINK_WAIT=6 \
+    SIMCTL_CHILD_BLINK_URL="$(node -p "require('$O/ready.json').url")" SIMCTL_CHILD_BLINK_COOKIE="$(node -p "require('$O/ready.json').cookie")" SIMCTL_CHILD_BLINK_JS="$2" \
       xcrun simctl launch --terminate-running-process --console-pty "$dev" "$ID" > "$O/$1.log" 2>&1 & local l=$!
     for _ in $(seq 1 "$3"); do grep -q '^TRIAL' "$O/$1.log" 2>/dev/null && break; kill -0 "$l" 2>/dev/null || break; sleep 1; done; date "+%T $1"; grep -E '^(TRIAL|BLINK)|rror' "$O/$1.log" | cut -c1-1500 || true; kill "$l" 2>/dev/null || true
   }
   walk steps "$(cat trial.js)" 240
-  walk again "await fetch('/__shot/a-second-start'); return JSON.stringify({ lens: document.documentElement.className, path: location.pathname, ms: Math.round(performance.now()) });" 60
+  walk again "const ms = Math.round(performance.now()), was = document.documentElement.className; await new Promise((r) => setTimeout(r, 1500)); await fetch('/__shot/a-second-start'); return JSON.stringify({ was, ms, lens: document.documentElement.className, path: location.pathname, tab: !!document.querySelector('.tabbar.dark') });" 90
   for f in "$O"/*.jpg; do sips -Z 900 -s formatOptions 45 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" -b 4000; echo "::endgroup::"; done   # only demo content: this log is public
   grep -q '"done":true' "$O/steps.log" || { echo "::error::the app did not get through its steps"; exit 1; }; echo "it went through every step"; exit 0
 fi

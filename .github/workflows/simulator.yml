@@ -15,7 +15,8 @@ jobs:
       - uses: actions/checkout@v5
       - run: bash ios/build.sh compile
   app:
-    runs-on: macos-26-intel
+    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-15] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5

@@ -4,6 +4,7 @@ const until = async (f, what, ms = 20000) => { const t = Date.now(); for (;;) { 
 const press = async (e, ms = 60) => { const r = e.getBoundingClientRect(), o = { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }; e.dispatchEvent(new PointerEvent('pointerdown', o)); await sleep(ms); e.dispatchEvent(new PointerEvent('pointerup', o)); if (ms < 200) e.click(); };
 const by = (l) => document.querySelector(`[aria-label="${l}"]`); window.onerror = (m) => { out.error = String(m); };
 try {
+  await shot('0-start');
   out.app = Object.keys(window.BLINK_APP).join(','); out.path = location.pathname; out.size = [innerWidth, innerHeight, screen.height].join('x'); out.sat = getComputedStyle(document.documentElement).getPropertyValue('--h');
   const go = await until(() => $('.shutter:not([disabled])'), 'the shutter'); out.lens = document.documentElement.className; const b = $('.cam .stage').getBoundingClientRect(); out.stage = [b.x, b.y, b.width, b.height].map(Math.round).join(','); await sleep(500); await shot('1-camera');
   by('فلاتر').click(); await sleep(300); [...document.querySelectorAll('.cam .chip')].find((x) => /أسود/.test(x.textContent)).click(); await sleep(600); await shot('2-filter'); [...document.querySelectorAll('.cam .chip')][0].click(); by('فلاتر').click();
