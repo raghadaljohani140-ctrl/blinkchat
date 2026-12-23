@@ -70,4 +70,14 @@ final class Fingers: XCTestCase {
         step("a call"); tap("المحادثات"); sleep(3); at(0.6, 0.27).tap(); sleep(3); pic("d9-chat"); if tap("مكالمة فيديو") { sleep(4); let b = board.alerts.buttons; for n in ["Allow", "OK", "السماح", "موافق"] where b[n].exists { b[n].tap(); sleep(2) }; pic("d10-call"); tap("إنهاء"); sleep(2) }
         step("done"); sleep(1)
     }
+
+    // writing: the send button beside the keyboard, in a chat and under a blink
+    private func letters() { for x in [0.15, 0.45, 0.65, 0.35] { at(x, 0.735).tap(); usleep(300_000) }; sleep(1) }
+    @discardableResult private func press(_ l: String) -> Bool { if let p = whereIs(l) { step("«\(l)» at \(p.0) \(p.1)"); at(p.0, p.1).tap(); return true }; return false }
+    func testE() throws {
+        start(); step("a chat"); tap("المحادثات"); sleep(3); at(0.6, 0.27).tap(); sleep(3); press("أرسل دردشة..."); sleep(4); letters(); pic("e1-chat"); press("إرسال"); sleep(2); pic("e2-sent"); letters(); press("إرسال"); sleep(2); pic("e3-again")
+        step("back"); at(0.5, 0.25).tap(); sleep(2); press("رجوع"); sleep(2); step("Explore"); tap("اكسبلور"); sleep(5); pic("e4-explore"); press("التعليقات"); sleep(3); press("اكتب تعليق"); sleep(4); letters(); pic("e5-words"); press("إرسال"); sleep(3); pic("e6-sent")
+        letters(); press("إرسال"); sleep(3); pic("e7-again"); step("an answer"); if press("رد") { sleep(2); letters(); press("إرسال"); sleep(3); pic("e8-answer") }; step("a heart on it"); press("إعجاب"); sleep(2); pic("e9-heart")
+        step("done"); sleep(1)
+    }
 }
