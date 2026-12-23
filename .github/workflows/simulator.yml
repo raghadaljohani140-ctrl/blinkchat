@@ -7,7 +7,7 @@ permissions:
 concurrency: { group: 'simulator-${{ github.ref }}', cancel-in-progress: true }
 jobs:
   fingers:
-    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-26, macos-15], what: [fingers A, fingers B] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15, macos-26-intel], what: [fingers C] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:

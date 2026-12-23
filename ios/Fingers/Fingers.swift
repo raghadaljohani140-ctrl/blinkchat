@@ -39,4 +39,23 @@ final class Fingers: XCTestCase {
         let banner = board.staticTexts["مكالمة فيديو واردة"].firstMatch; if banner.waitForExistence(timeout: 12) { step("THE CALL SHOWS"); banner.press(forDuration: 1.6); sleep(3); pic("b6-actions"); let yes = board.buttons["رد"].firstMatch; if yes.waitForExistence(timeout: 6) { yes.tap(); step("ANSWERED") } else { step("NO ANSWER BUTTON") } } else { step("NO BANNER") }
         sleep(12); pic("b7-answered"); note("calls"); step("done"); sleep(1)
     }
+
+    // the web app on the home screen, put there through Safari: its page is measured, and pictures are taken of every way to fill the screen
+    private func any(_ a: XCUIApplication, _ names: [String], _ secs: Double = 8) -> XCUIElement? {
+        let end = Date().addingTimeInterval(secs); while Date() < end { for n in names { for q in [a.buttons, a.cells, a.staticTexts, a.otherElements, a.menuItems] { let x = q[n].firstMatch; if x.exists { return x } } }; usleep(400_000) }; return nil
+    }
+    private func tree(_ a: XCUIApplication, _ n: String) { print("TREE \(n)"); for l in a.debugDescription.split(separator: "\n") where l.contains("label:") || l.contains("identifier:") { print("TREE " + l.trimmingCharacters(in: .whitespaces).prefix(170)) } }
+    func testC() throws {
+        continueAfterFailure = true; let web = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari"); web.launch(); sleep(5); web.open(URL(string: e["BLINK_URL"] ?? "")!); step("Safari"); sleep(12); pic("c0-safari")
+        for n in ["Continue", "Close", "Not Now"] { if let x = any(web, [n], 1) { x.tap(); sleep(1) } }
+        if let s = any(web, ["ShareButton"], 3) { s.tap() } else if let m = any(web, ["MoreMenuButton", "More", "PageFormatMenuButton"], 6) { m.tap(); sleep(2); if let s = any(web, ["ShareButton", "Share", "Share…"], 6) { s.tap() } else { tree(web, "menu") } } else { tree(web, "safari") }
+        sleep(4); pic("c1-share"); var add = any(web, ["Add to Home Screen"], 3)
+        if add == nil, let v = any(web, ["View More", "More"], 3) { v.tap(); sleep(2); add = any(web, ["Add to Home Screen"], 3) }
+        if add == nil { tree(web, "share"); web.swipeUp(); sleep(2); add = any(web, ["Add to Home Screen"], 4) }
+        guard let a = add else { step("NO ADD"); tree(web, "after"); pic("c1-none"); return }
+        if !a.isHittable { web.swipeUp(); sleep(2) }; a.tap(); sleep(4); pic("c2-add"); if let ok = any(web, ["Add"], 8) { ok.tap() } else { tree(web, "add") }; sleep(5); pic("c3-home")
+        let icon = board.icons["BlinkWeb"].firstMatch; if !icon.waitForExistence(timeout: 10) { XCUIDevice.shared.press(.home); sleep(2); board.swipeLeft(); sleep(2) }
+        if icon.waitForExistence(timeout: 8) { step("opened from the home screen"); icon.tap() } else { step("NO ICON"); tree(board, "board"); return }
+        for _ in 0..<60 { if get("__done", 5) == "yes" { break }; sleep(2) }; step("done")
+    }
 }
