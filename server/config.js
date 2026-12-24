@@ -14,7 +14,7 @@ export const cfg = {
   // the public address is always https; only a local run without https turns this off
   cookieSecure: env.COOKIE_SECURE !== '0',
   maxImage: 12 * 1024 * 1024,
-  maxVideo: Number(env.MAX_VIDEO_MB || 60) * 1024 * 1024,
+  maxVideo: Number(env.MAX_VIDEO_MB || 140) * 1024 * 1024,
   maxAudio: 10 * 1024 * 1024,
   // uploads stop while less than this is free, and one account may send only so much in a day (see lib/media.js)
   minFree: Number(env.MIN_FREE_MB || 1500) * 1024 * 1024,

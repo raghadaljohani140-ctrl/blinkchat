@@ -3,7 +3,8 @@ import { PiStarFill, PiShareNetworkBold, PiMapPinBold, PiPhoneBold, PiBookmarkSi
 import { api, del, media } from '../shared/api.js';
 import { Area, Avatar, Back, Btn, Chips, Empty, Field, IconBtn, In, Meter, Name, Pick, Row, Seg, Spin, Stars, Wait, ask, oops, pick, sheet, toast, tryIt, useInfinite, useLoad } from '../shared/ui.jsx';
 import { CAT1, CATS, CITIES, ago, copy, cx, date, dist, fromDay, n, plural } from '../shared/util.js';
-import { choose, sendImage, sendVideo } from '../shared/picture.js';
+import { choose, sendImage } from '../shared/picture.js';
+import { sendFilm } from './cut.jsx';
 import { StreetMap } from '../shared/map.jsx';
 import { bus, useConfig, useMe } from './state.js';
 import { back, go } from './nav.jsx';
@@ -47,7 +48,7 @@ export function Review({ r, reload, onReply }) {
   return <article className="review"><header><Avatar u={r.user} s={40} onClick={() => go('user', { name: r.user.username })} /><span><b><Name u={r.user} /></b><small>{ago(r.at)}{r.place ? ` · ${r.place}` : ''}</small></span><Stars value={r.stars} size={14} /><IconBtn label="خيارات" onClick={act}><PiDotsThreeBold /></IconBtn></header>{r.body && <p>{r.body}</p>}{r.media.length > 0 && <div className="hs rm">{r.media.map((m) => <button key={m.id} onClick={() => go('photo', { m })}><Thumb m={m} />{m.kind === 'video' && <PiPlayFill className="playic" />}</button>)}</div>}{r.reply && <div className="replyb"><b>رد المكان</b><p>{r.reply}</p></div>}{(r.canReply || onReply) && <button className="link" onClick={reply}>{r.reply ? 'تعديل الرد' : 'رد على التقييم'}</button>}</article>;
 }
 function ReviewBox({ p, mine, stars, close, done }) {
-  const [s, set] = useState(stars), [b, setB] = useState(mine?.body || ''), [ms, setM] = useState(mine?.media || []), [busy, setBusy] = useState(false); const add = async () => { const fs = await choose('image/*,video/*', true); setBusy(true); for (const f of fs.slice(0, 4 - ms.length)) await tryIt(async () => { const m = await (f.type.startsWith('video/') ? sendVideo(f) : sendImage(f)); setM((x) => [...x, m]); }); setBusy(false); };
+  const [s, set] = useState(stars), [b, setB] = useState(mine?.body || ''), [ms, setM] = useState(mine?.media || []), [busy, setBusy] = useState(false); const add = async () => { const fs = await choose('image/*,video/*', true); setBusy(true); for (const f of fs.slice(0, 4 - ms.length)) await tryIt(async () => { const m = await (f.type.startsWith('video/') ? sendFilm(f) : sendImage(f)); setM((x) => [...x, m]); }); setBusy(false); };
   return <div className="report"><h3>{p.name}</h3><div className="midstars"><Stars value={s} size={38} onChange={set} /></div><Area value={b} onText={setB} rows={4} maxLength={800} placeholder="اكتب رأيك وملاحظاتك..." /><div className="hs rm">{ms.map((m) => <button key={m.id} aria-label="إزالة" onClick={() => setM(ms.filter((x) => x.id !== m.id))}><Thumb m={m} /><PiXBold className="rmx" /></button>)}{busy && <Spin />}</div><Btn cls="soft" icon={<PiCameraBold />} disabled={ms.length > 3 || busy} onClick={add}>إضافة صور</Btn><Btn cls="wide" disabled={busy} onClick={async () => { if (await tryIt(() => api(`/api/places/${p.id}/review`, { stars: s, body: b, media: ms.map((m) => m.id) }), 'شكرًا، انتشر تقييمك')) { close(); done(); } }}>إرسال التقييم</Btn></div>;
 }
 export function PlaceForm({ f, put, at, setAt, noName, extra }) { // the fields shared by "add a place" and the merchant's own store

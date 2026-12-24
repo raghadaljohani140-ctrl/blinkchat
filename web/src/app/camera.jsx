@@ -4,11 +4,11 @@ import { PiXBold, PiLightningFill, PiLightningSlashBold, PiCameraRotateBold, PiT
 import { api } from '../shared/api.js';
 import { Arrow, Back, Btn, Chips, Empty, IconBtn, Row, Spin, forgetAll, oops, sheet, toast } from '../shared/ui.jsx';
 import { cx, mmss, native, uid } from '../shared/util.js';
-import { bitmap, choose, fitTall, send, size, small, toBlob, videoInfo } from '../shared/picture.js';
+import { bitmap, choose, fitTall, send, size, small, toBlob } from '../shared/picture.js';
 import { H, W, appCam, appLens, webLens } from './lens.js';
 import { FX, Mine, fxCss } from './bits.jsx';
 import { Editor } from './editor.jsx';
-import { canCut, cut } from './cut.jsx';
+import { MOST, readFilm } from './cut.jsx';
 import { app, bus, loadChats, useConfig, useMe } from './state.js';
 import { back, go, nav, tab } from './nav.jsx';
 import { PeoplePick, split } from './share.jsx';
@@ -32,14 +32,11 @@ export function Camera({ to, place, memory, active, tabbed }) {
 }
 // from the phone's photos: a tall picture fills the screen, a wide or square one is shown whole (the editor has a button for the other way)
 async function fromFile(f) {
-  if (f.type.startsWith('video/') || /\.(mov|mp4|m4v)$/i.test(f.name || '')) { // the iPhone app takes a long or a heavy one too: a minute of it is chosen, and the phone writes it anew. What the page cannot read, the phone often can
-    const most = canCut ? 400 : 60; if (f.size > most * 1048576) throw new Error(`الفيديو كبير (الحد ${most} ميجا)`); let i; try { i = await videoInfo(f, canCut ? 7000 : undefined); } catch (e) { if (!canCut) throw e; return { kind: 'video', ...(await cut(f, { from: 0, to: 60, speed: 1, mute: false })) }; }
-    if (i.secs > (canCut ? 600 : 60)) throw new Error(canCut ? 'الفيديو طويل (الحد 10 دقائق)' : 'الفيديو طويل (الحد 60 ثانية)'); return { kind: 'video', blob: f, ...i };
-  }
+  if (f.type.startsWith('video/') || /\.(mov|mp4|m4v)$/i.test(f.name || '')) return { kind: 'video', ...(await readFilm(f)) };
   const pic = await bitmap(f), [w, h] = size(pic), fill = w / h < 0.8, base = fitTall(pic, W, H, fill); return { kind: 'image', base, blob: await toBlob(base, 'image/jpeg', 0.92), fill, pic: Math.abs(w / h - W / H) > 0.02 ? pic : null };
 }
 
-const MAX = 30, HOLD = 230, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const MAX = MOST, HOLD = 230, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 function Live({ active, took, story, tabbed }) {
   const me = useMe(), tune = app.use((s) => s.tune), unread = app.use((s) => s.unread || s.reqs), calling = app.use((s) => !!s.call), on = active && !calling, box = useRef(), v = useRef();
   const [mine, setMine] = useState(!!appCam), [vk, setVk] = useState(0), [side, setSide] = useState('user'), [ok, setOk] = useState(false), [err, bad] = useState(null), [mode, setMode] = useState(story ? 'story' : 'photo'); // mine: the app's own camera

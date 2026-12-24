@@ -3,7 +3,8 @@ import { PiCameraFill, PiSmileyBold, PiImageBold, PiGameControllerBold, PiWavefo
 import { api, del, media } from '../shared/api.js';
 import { Arrow, Avatar, Back, IconBtn, Name, Spin, ask, keyed, oops, pick, sheet, toast, tryIt, useHold, Empty, Btn, useEsc } from '../shared/ui.jsx';
 import { CAT1, ago, clock, copy, cx, date, mmss, uid, ymd } from '../shared/util.js';
-import { choose, send as sendFile, sendImage, sendVideo } from '../shared/picture.js';
+import { choose, send as sendFile, sendImage } from '../shared/picture.js';
+import { sendFilm } from './cut.jsx';
 import { bus, loadChats, setOpenConv, useMe } from './state.js';
 import { RecTime, startRec } from './rec.jsx';
 import { back, go } from './nav.jsx';
@@ -98,7 +99,7 @@ function Composer({ id, conv, reply, name, clear, post }) {
   const send = useRef(); useEffect(() => { const b = box.current, on = (e) => { if (/^insert(LineBreak|Paragraph)$/.test(e.inputType) && matchMedia('(pointer: coarse)').matches) { e.preventDefault(); send.current(); } }; b?.addEventListener('beforeinput', on); return () => b?.removeEventListener('beforeinput', on); }, [rec]); // some keyboards tell of their return key only this way
   const ping = (voice) => { if (Date.now() - last.current < 3000) return; last.current = Date.now(); api(`/api/chats/${id}/typing`, { voice }).catch(() => {}); }, go_ = () => { const body = (box.current?.value ?? t).trim(); if (!body) return; box.current?.focus(); set(''); post({ body, reply: reply?.id, show: reply ? { reply: { id: reply.id, from: reply.from, text: reply.body || '...' } } : {} }); };
   send.current = go_;
-  const files = async () => { const fs = await choose(us ? 'image/*' : 'image/*,video/*', true); for (const f of fs.slice(0, 10)) { const v = f.type.startsWith('video/'); post({ kind: v ? 'video' : 'image', show: { local: v ? '' : URL.createObjectURL(f) }, prepare: async () => ({ media: (await (v ? sendVideo(f) : sendImage(f))).id }) }); } };
+  const files = async () => { const fs = await choose(us ? 'image/*' : 'image/*,video/*', true); for (const f of fs.slice(0, 10)) { const v = f.type.startsWith('video/'); post({ kind: v ? 'video' : 'image', show: { local: v ? '' : URL.createObjectURL(f) }, prepare: async () => ({ media: (await (v ? sendFilm(f) : sendImage(f))).id }) }); } };
   const voice = async () => { try { const r = await startRec(() => ping(true)); setRec(r); } catch { toast('اسمح للتطبيق باستخدام المايك', 'bad'); } }, endVoice = async (ok) => { const r = rec; setRec(null); const o = await r.stop(); if (!ok || o.secs < 0.6) return; post({ kind: 'voice', wave: o.wave, show: { meta: { wave: o.wave }, secs: o.secs }, prepare: async () => ({ media: (await sendFile(o.blob, 'audio', { secs: o.secs })).id }) }); };
   return <footer className="composer">{reply && <div className="replying"><span><b>رد على {name}</b><small>{reply.body || 'رسالة'}</small></span><IconBtn label="إلغاء الرد" onClick={clear}><PiXBold /></IconBtn></div>}{emo && <div className="emobar">{EMOJI.map((e) => <button key={e} {...keyed(() => { set((x) => x + e); box.current?.focus(); })}>{e}</button>)}</div>}
     {rec ? <div className="recbar"><IconBtn label="حذف التسجيل" onClick={() => endVoice(false)}><PiTrashBold /></IconBtn><RecTime r={rec} /><IconBtn label="إرسال" cls="fill" onClick={() => endVoice(true)}><Arrow /></IconBtn></div>
