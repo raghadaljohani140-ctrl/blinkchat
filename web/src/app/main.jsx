@@ -48,6 +48,11 @@ function clock() {
   const lit = (e) => { if (/^(IMG|VIDEO|CANVAS)$/.test(e.tagName)) return 0; const s = getComputedStyle(e), m = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)/.exec(s.backgroundImage.includes('gradient') ? s.backgroundImage : s.backgroundColor); return m && (m[4] === undefined || +m[4] > 0.6) ? +m[1] * 0.3 + +m[2] * 0.59 + +m[3] * 0.11 : null; };
   let v = null; for (const e of document.elementsFromPoint(window.innerWidth * 0.3, 6)) { v = lit(e); if (v !== null) break; } native.bar(v === null || v < 140);
 }
+// Pages that begin with a picture under the clock: once it has gone up, a strip in the colour of the page stands behind the clock, and its own colour is chosen again
+let soon = 0; document.addEventListener('scroll', ({ target: b }) => {
+  if (!b.classList?.contains('sky')) return; const past = b.scrollTop > b.firstElementChild.offsetHeight - 70; if (past === b.parentElement.classList.contains('past')) return;
+  b.parentElement.classList.toggle('past', past); if (native?.bar) { clearTimeout(soon); soon = setTimeout(clock, 60); }
+}, { capture: true, passive: true });
 
 function Tips() { // two gentle suggestions after sign-in: put the app on the home screen, and allow notifications
   const [t, set] = useState(null), prompt = useRef(null); useEffect(() => { const h = (e) => { e.preventDefault(); prompt.current = e; }; addEventListener('beforeinstallprompt', h); const x = setTimeout(async () => { const off = keep.get('tips', {}); if (!standalone() && !off.home && (isIOS || prompt.current) && 'ontouchstart' in window) set('home'); else if (!off.push && (native || ('Notification' in window && Notification.permission === 'default')) && (!isIOS || standalone()) && !(await pushState())) set('push'); }, 9000); return () => { removeEventListener('beforeinstallprompt', h); clearTimeout(x); }; }, []); const { stack, tab: at } = nav.use(); if (!t || stack.length || ['camera', 'explore', 'ads'].includes(at)) return null; const close = () => { keep.set('tips', { ...keep.get('tips', {}), [t]: 1 }); set(null); };
