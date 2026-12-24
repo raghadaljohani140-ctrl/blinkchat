@@ -1,7 +1,7 @@
 // how wide the same words are in the letters that every iPhone and Mac has: used to find the size of words in a picture
 import CoreText
 import Foundation
-let words = ["دردشة", "الدردشات غير المقروءة", "الألعاب", "شغِّل الوصول لجهات الاتصال للعثور على الأصدقاء", "My AI", "دردشة جديدة", "Team Snapchat", "2 من اللقطات والدردشات الجديدة", "حدد \"وصول كامل\" للعثور على", "افتح الإعدادات", "الخريطة", "الكاميرا", "القصص", "منصّة الأضواء", "الأصدقاء", "اكتشف", "المدينة", "الأكثر زيارة", "يُريد سناب شات استخدام موقعك", "يستخدم سناب شات الموقع الدقيق للميزات", "سماح", "إنشاء Bitmoji", "استخدم الكاميرا لإنشاء صورة رمزية تشبهك فورًا", "استمرار", "Team", "Snapchat", "إرسال إلى", "قصة", "قصة برعاية شركات", "MoElshehri", "Bennour", "M"]
+let words = ["السلا", "ا", "ل", "السلام", "السلام عليكم", "أ ب ج", "أ", "Hello day"]
 for f in ["GeezaPro", "GeezaPro-Bold", "AvenirNext-Regular", "AvenirNext-Medium", "AvenirNext-DemiBold", "AvenirNext-Bold", ".SFArabic-Bold", ".SFArabic-Semibold"] {
   let font = CTFontCreateWithName(f as CFString, 100, nil)
   print("FONT", f, CTFontCopyPostScriptName(font), CTFontGetAscent(font), CTFontGetDescent(font), CTFontGetLeading(font), CTFontGetCapHeight(font), CTFontGetXHeight(font), separator: "|")
