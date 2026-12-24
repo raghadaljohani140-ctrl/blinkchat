@@ -39,10 +39,10 @@ GET('/api/people/suggest', (c) => {
 });
 
 export function profile(u, me) {
-  const r = rel(me, u.id), n = counts(u.id), mine = u.id === me, seeAll = mine || r.friend === 'friends', open = !!u.open || seeAll;
+  const r = rel(me, u.id), n = counts(u.id), mine = u.id === me, seeAll = mine || r.friend === 'friends', open = !!u.open || seeAll, fans = mine || prefs(u).privacy.count ? n.followers : undefined; // whoever wants to keeps the number of followers to themselves
   const shop = u.account === 'merchant' ? one("SELECT id,name FROM places WHERE owner=? AND state='live' ORDER BY id LIMIT 1", u.id) : null;
   return { ...card(u), bio: open ? u.bio : '', status: seeAll ? u.status : '', cover: open ? u.cover : null, open, score: u.score, city: open ? u.city : '', ...seenFor(u, me), rel: r, place: shop || undefined,
-    counts: open ? { friends: seeAll ? n.friends : undefined, followers: n.followers, stories: n.stories, views: n.views } : { followers: n.followers } };
+    counts: open ? { friends: seeAll ? n.friends : undefined, followers: fans, stories: n.stories, views: n.views } : { followers: fans } };
 }
 GET('/api/people/:id', (c) => {
   const key = String(c.params.id).toLowerCase();

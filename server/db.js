@@ -225,5 +225,11 @@ for (const [t, cols] of Object.entries(MORE)) { const has = new Set(all(`PRAGMA 
 db.exec('CREATE TABLE IF NOT EXISTS sound_uses(sound INTEGER NOT NULL REFERENCES sounds(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, at INTEGER NOT NULL, PRIMARY KEY(sound,user)) WITHOUT ROWID'); // who has put a sound under a public blink
 // heavy files on their way to the store (lib/store.js): what waits, what is to be deleted there, and what of it still lies here
 db.exec('CREATE TABLE IF NOT EXISTS store_todo(id TEXT PRIMARY KEY, at INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID; CREATE TABLE IF NOT EXISTS store_gone(id TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID; CREATE TABLE IF NOT EXISTS store_here(id TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID;');
+// the ten most watched people (lib/ten.js): how often each was watched on each day, and who held which place when the day ended. It begins with what is known
+// of the clips that are still there; the days in a row are counted from the day it came
+if (!val("SELECT 1 FROM sqlite_master WHERE name='ten_views'")) {
+  db.exec('BEGIN; CREATE TABLE ten_views(day INTEGER NOT NULL, user INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(day,user)) WITHOUT ROWID; CREATE TABLE ten_held(day INTEGER NOT NULL, place INTEGER NOT NULL, user INTEGER NOT NULL, days INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(day,place)) WITHOUT ROWID;');
+  run("INSERT INTO ten_views(day,user,n) SELECT (v.first_at+10800000)/86400000, s.user, COUNT(*) FROM story_views v JOIN stories s ON s.id=v.story WHERE s.audience='public' AND v.hidden=0 AND v.user<>s.user GROUP BY 1,2"); run('INSERT INTO ten_held(day,place,user,days,n) VALUES(?,0,0,0,0)', Math.floor((Date.now() + 10800000) / 86400000) - 1); db.exec('COMMIT');
+}
 // looked through every minute (lib/chat.js, expire) and every hour: without these the whole table of messages, or of friends, would be read each time
 db.exec("CREATE INDEX IF NOT EXISTS messages_snap ON messages(created_at) WHERE kind='snap' AND media IS NOT NULL; CREATE INDEX IF NOT EXISTS friends_run ON friends(streak_day) WHERE streak>0; CREATE INDEX IF NOT EXISTS story_views_user ON story_views(user, story); CREATE INDEX IF NOT EXISTS media_away ON media(away) WHERE away=1;")

@@ -5,7 +5,7 @@ import { online } from './live.js';
 
 export const PREFS = {
   theme: 'light', accent: 'maroon', saver: false, mapIcon: '',
-  privacy: { location: 'ghost', people: [], story: 'friends', hide: [], contact: 'friends', seen: 'friends', find: true, activity: true },
+  privacy: { location: 'ghost', people: [], story: 'friends', hide: [], contact: 'friends', seen: 'friends', find: true, activity: true, count: true },
   notify: { messages: true, snaps: true, streaks: true, stories: true, friends: true, likes: true, comments: true, ads: true, news: true, preview: true },
   sound: { ring: 'classic', note: 'blink' },
   camera: { mirror: true, keep: false, mode: 'replay', secs: 0 },

@@ -14,6 +14,7 @@ import { learn, odds, tagsIn, watchedPoints } from '../lib/taste.js';
 import { brief, find as findSound, isOpen, partSound, useOf, used } from '../lib/sounds.js';
 import * as talk from '../lib/talk.js';
 import { mostWatched, pool, stale, trend } from '../lib/pool.js';
+import { ten, watched } from '../lib/ten.js';
 
 const LIFE = DAY;
 export function canSee(me, s) {
@@ -84,7 +85,7 @@ GET('/api/stories', { flag: 'stories' }, (c) => {
   const mineToo = `(user IN (SELECT target FROM follows WHERE user=?1) OR place IN (SELECT place FROM place_follows WHERE user=?1) OR user IN (SELECT CASE WHEN a=?1 THEN b ELSE a END FROM friends WHERE (a=?1 OR b=?1) AND state='accepted'))`; // whom I follow, the places too, and my friends
   const latest = all(`SELECT * FROM stories WHERE ${mineToo} AND user<>?1 AND state='live' AND (expires_at IS NULL OR expires_at>?2) AND created_at>?3 ORDER BY id DESC LIMIT 80`, me, t, day).filter((s) => canSee(me, s)).slice(0, 40).map((s) => ({ ...storyView(s, me), friend: f.has(s.user) || undefined }));
   const top = []; for (const id of mostWatched(t)) { const s = one('SELECT * FROM stories WHERE id=?', id); if (s && canSee(me, s)) top.push(storyView(s, me)); if (top.length === 12) break; }
-  return { mine, friends, subs, latest, top, ads: between(c.user, 24), gap: gapOf() };
+  return { mine, friends, subs, latest, top, ten: ten(t).map((x) => (blocked(me, x.user) ? { place: x.place } : { place: x.place, days: x.days, user: card(user(x.user)) })), ads: between(c.user, 24), gap: gapOf() };
 });
 GET('/api/stories/trend', { flag: 'stories' }, (c) => { // everything public, the most watched first, page after page
   const l = trend(now()), kind = oneOf(c.query.kind, ['image', 'video'], ''), no = new Set(all('SELECT story FROM story_views WHERE user=? AND hidden=1', c.me).map((v) => v.story)), list = []; let i = int(c.query.off, 0, 1e6, 0);
@@ -165,7 +166,7 @@ POST('/api/stories/:id/view', { limit: [600, 60] }, (c) => {
   const s = find(c); if (s.user === c.me) return { ok: true }; const t = now();
   const had = one('SELECT 1 FROM story_views WHERE story=? AND user=?', s.id, c.me);
   run('INSERT INTO story_views(story,user,first_at,last_at) VALUES(?,?,?,?) ON CONFLICT(story,user) DO UPDATE SET last_at=excluded.last_at, times=times+1', s.id, c.me, t, t);
-  if (!had) { run('UPDATE stories SET views=views+1 WHERE id=?', s.id); count('view', 1, dayOf()); }
+  if (!had) { run('UPDATE stories SET views=views+1 WHERE id=?', s.id); count('view', 1, dayOf()); if (s.audience === 'public') watched(s.user); }
   return { ok: true };
 });
 POST('/api/stories/:id/watched', { limit: [600, 60] }, (c) => { // sent when the person goes on: how much of it they stayed for

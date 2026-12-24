@@ -11,6 +11,7 @@ import { freeSound, takeSound } from './acts.jsx';
 import { Screen, TabHead, Tale, Thumb } from './bits.jsx';
 import { Feed, useMix } from './feed.jsx';
 import { Wall } from './wall.jsx';
+import { Ten } from './ten.jsx';
 
 const Head = ({ title, more, onMore, down }) => <div className="sechead"><h2>{title}</h2>{more && <button onClick={onMore}>{more}{down ? <PiCaretDownBold /> : <PiCaretLeftBold />}</button>}</div>;
 // whatever changes about a blink somewhere is true in this list too, and so is whom I follow
@@ -74,5 +75,6 @@ export function Blinks({ here, live }) {
     {d.subs.length > 0 && <><Head title="أتابعهم" more={d.subs.length > 3 ? 'عرض الكل' : null} onMore={() => go('story', { list: d.subs })} /><div className="hs slims">{d.subs.map((g, i) => <Tile key={g.user.id} g={g} slim onClick={() => go('story', { list: d.subs.slice(i) })} />)}</div></>}
     {!d.latest.length && !d.friends.length && (!none ? <button className="invite" onClick={() => go('friends', { tab: 'add' })}><PiUserPlusBold /><span><b>أضف أصدقاءك</b><small>وكل ما نشروا شي تشوفه هنا</small></span><PiCaretLeftBold /></button>
       : <Empty icon={<PiPlayFill />} title="بلينكسات أصدقائك تظهر هنا" text="أضف أصدقاءك، وكل ما نشروا شي تشوفه لمدة 24 ساعة."><Btn cls="small" icon={<PiUserPlusBold />} onClick={() => go('friends', { tab: 'add' })}>إضافة أصدقاء</Btn></Empty>)}
+    {(d.ten?.length > 0 || !none) && <><Head title="توب 10" /><Ten list={d.ten || []} /></>}
     {(!none || f !== 'all') && <Head title="الترند" more={KINDS[f]} down onMore={kind} />}{none ? f !== 'all' && <p className="hint">ما فيه بلينكسات من هذا النوع.</p> : !items.length ? <div className="center"><Spin big /></div> : <Wall key={f} items={items} live={live} tail={items.length % 2 > 0 && !t.more && <Yours key="yours" />} />}{!mine && t.end}</>}</Wait></div></>;
 }
