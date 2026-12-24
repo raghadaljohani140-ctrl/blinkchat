@@ -22,7 +22,7 @@ export function canSee(me, s) {
   const o = user(s.user); if (!o || o.state !== 'active' || blocked(me, s.user)) return false;
   if (s.audience === 'public') return true;
   if (prefs(o).privacy.hide.includes(me)) return false;
-  if (s.audience === 'followers') return areFriends(me, s.user) || follows(me, s.user);
+  if (s.audience === 'followers') return areFriends(me, s.user) || follows(me, s.user) || (!!s.wide && !!o.open); // «عام»: it goes to them, and whoever opens the page of an open account finds it there. Until 24 December 2026 it was called «المتابعون» and was for these alone, so what went out then stays so (wide = 0)
   if (s.audience === 'best') return isBest(s.user, me);
   return areFriends(me, s.user);
 }
@@ -35,7 +35,7 @@ media.allow('memory', (u, ref) => !!one('SELECT 1 FROM memories WHERE id=? AND u
 export function storyView(s, me) {
   const mine = s.user === me, p = s.place && one('SELECT id,name,logo,cover,verified,owner FROM places WHERE id=?', s.place);
   return { id: s.id, user: card(user(s.user)), kind: s.kind, media: media.info(s.media), fx: s.fx || undefined, overlay: s.overlay || undefined, caption: s.caption || undefined, sound: brief(s.sound, s.sound_at, s.sound_in), audience: mine ? s.audience : undefined,
-    place: p ? { id: p.id, name: p.name, logo: p.logo || p.cover, own: p.owner === s.user } : undefined, secs: s.secs, at: s.created_at, exp: s.expires_at || undefined, keep: !s.expires_at || undefined, public: s.audience === 'public' || undefined,
+    place: p ? { id: p.id, name: p.name, logo: p.logo || p.cover, own: p.owner === s.user } : undefined, secs: s.secs, at: s.created_at, exp: s.expires_at || undefined, keep: !s.expires_at || undefined, public: s.audience === 'public' || undefined, wide: s.audience === 'followers' || undefined,
     views: s.views, likes: s.likes, comments: s.comments, shares: s.shares, reposts: s.reposts, passed: s.audience === 'public' && !!one('SELECT 1 FROM reposts WHERE story=? AND user=?', s.id, me) || undefined, talk: !!s.comments_on, news: (s.comments > 0 && !!s.comments_on && s.audience === 'public' && talk.fresh(s.id, me)) || undefined, boosted: mine && s.boosted_until > now() ? s.boosted_until : undefined,
     liked: !!one('SELECT 1 FROM story_likes WHERE story=? AND user=?', s.id, me), seen: mine || !!one('SELECT 1 FROM story_views WHERE story=? AND user=?', s.id, me) };
 }
@@ -56,8 +56,8 @@ POST('/api/stories', { flag: 'stories', limit: [40, 3600] }, (c) => {
   if (b.place) { const p = one("SELECT * FROM places WHERE id=? AND state='live'", int(b.place, 1, 1e12)); if (!p) notFound('المكان غير موجود'); place = p.id; }
   const snd = useOf(c, b.sound), keep = !!b.keep && audience === 'public', t = now(), caption = text(b.caption, 200, { name: 'التعليق', open: true });
   const id = tx(() => {
-    const id = Number(run('INSERT INTO stories(user,kind,media,fx,overlay,caption,search,audience,place,secs,created_at,expires_at,comments_on,sound,sound_at,sound_in) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      c.me, f.kind, f.id, fxRule(c.user, b.fx), o?.id || null, caption, fold(caption), audience, place, f.kind === 'video' ? Math.max(1, f.secs || 1) : snd ? 10 : 6, t, keep ? null : t + LIFE, b.talk === false || prefs(c.user).story.comments === 'off' ? 0 : 1, snd?.id ?? null, snd?.at || 0, f.kind === 'video' ? snd?.inside || 0 : 0).lastInsertRowid);
+    const id = Number(run('INSERT INTO stories(user,kind,media,fx,overlay,caption,search,audience,place,secs,created_at,expires_at,comments_on,sound,sound_at,sound_in,wide) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      c.me, f.kind, f.id, fxRule(c.user, b.fx), o?.id || null, caption, fold(caption), audience, place, f.kind === 'video' ? Math.max(1, f.secs || 1) : snd ? 10 : 6, t, keep ? null : t + LIFE, b.talk === false || prefs(c.user).story.comments === 'off' ? 0 : 1, snd?.id ?? null, snd?.at || 0, f.kind === 'video' ? snd?.inside || 0 : 0, audience === 'followers' ? 1 : 0).lastInsertRowid);
     stale(); used(c, snd, audience === 'public', b.voice); media.link(f.id, 'story', id); if (o) media.link(o.id, 'story', id); for (const [tag, word] of tagsIn(caption)) run('INSERT INTO story_tags(story,tag,word) VALUES(?,?,?)', id, tag, word);
     return id;
   });
@@ -228,7 +228,7 @@ DEL('/api/comments/:id', (c) => {
 PATCH('/api/stories/:id', (c) => {
   const s = find(c); if (s.user !== c.me) denied(); stale();
   if ('talk' in c.body) run('UPDATE stories SET comments_on=? WHERE id=?', c.body.talk ? 1 : 0, s.id);
-  if ('audience' in c.body) { const a = oneOf(c.body.audience, ['friends', 'best', 'followers', 'public']); if (a === 'public' && !c.user.open) fail(403, 'closed', 'فعّل الملف العام أول'); run('UPDATE stories SET audience=? WHERE id=?', a, s.id); }
+  if ('audience' in c.body) { const a = oneOf(c.body.audience, ['friends', 'best', 'followers', 'public']); if (a === 'public' && !c.user.open) fail(403, 'closed', 'فعّل الملف العام أول'); run('UPDATE stories SET audience=?, wide=? WHERE id=?', a, a === 'followers' ? 1 : 0, s.id); }
   if ('keep' in c.body) { if (c.body.keep && s.audience !== 'public') bad('الإبقاء الدائم للبلينكسات العامة'); run('UPDATE stories SET expires_at=? WHERE id=?', c.body.keep ? null : Math.max(now() + HOUR, s.created_at + LIFE), s.id); }
   return { story: storyView(one('SELECT * FROM stories WHERE id=?', s.id), c.me) };
 });

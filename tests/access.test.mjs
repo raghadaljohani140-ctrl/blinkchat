@@ -34,6 +34,7 @@ test('a supervisor reaches his own section only, and sees no money or keys elsew
   for (const u of ['me', 'overview', 'overview?days=30', 'stats', 'waiting', 'settings', 'tickets']) { const q = await s.raw('GET', '/api/admin/' + u), t = await q.text(); assert.ok(!/SA0380000000608010167519|very-secret|xkeysib|••••/.test(t), u); if (/overview|stats/.test(u) && q.status === 200) assert.ok(!/"(revenue|income|paid|money)":\s*[1-9]/.test(t), u); }
 });
 test("a stranger who knows every number still cannot open or change another member's things", async () => {
+  await v.ok(v.patch('/api/me', { open: false })); // a closed page: on an open one anybody may find what is «عام»
   // everything the victim owns
   const conv = (await v.get('/api/chats')).list.find((c) => c.user?.id === f.id).id, pic = await v.upload(jpeg()), snapf = await v.upload(jpeg()), stf = await v.upload(jpeg()), memf = await v.upload(jpeg()), draft = await v.upload(jpeg());
   const m1 = (await v.ok(v.post(`/api/chats/${conv}/messages`, { body: 'سر بيننا' }))).msg, m2 = (await v.ok(v.post(`/api/chats/${conv}/messages`, { kind: 'image', media: pic.id }))).msg; await v.ok(v.post('/api/snaps', { media: snapf.id, users: [f.id] })); const snap = (await f.get(`/api/chats/${conv}`)).list.at(-1).id;
