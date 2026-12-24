@@ -8,7 +8,7 @@ import { FX, fxCss, wide } from './bits.jsx';
 import { H, W } from './lens.js';
 import { MOST, Strip, canCut, cut, hand, heavy, isCut, letGo } from './cut.jsx';
 import { SoundBar, pickSound } from './sounds.jsx';
-import { soundUrl, useTune } from './tune.js';
+import { soundFile, useTune } from './tune.js';
 import { COLORS, Writer, Written, layout, paint, ready, strip } from './type.jsx';
 import { useMe } from './state.js';
 
@@ -49,7 +49,7 @@ export function Editor({ shot, tune: first, onBack, onNext, onStory, open, onFit
     await ready(items); const has = strokes.length || items.length;
     const whose = tune && { mine: tune.mine, open: tune.open, kept: tune.kept };
     if (shot.kind === 'image') { const c = canvas(W, H), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(shot.base, 0, 0); if (fx) bake(x, W, H, FX[fx][1]); draw(x, strokes, items); return { kind: 'image', blob: await toBlob(c), canvas: c, w: W, h: H, sound: tune ? { id: tune.id, at: tune.at, ...whose } : undefined }; }
-    let overlay = null; if (has) { const c = canvas(W, H); draw(c.getContext('2d'), strokes, items); overlay = await toBlob(c, 'image/png'); } const own = { blob: shot.blob, w: shot.w, h: shot.h, secs: shot.secs, thumb: shot.thumb }, song = async () => (tune ? { at: tune.at, blob: await (await fetch(soundUrl(tune))).blob() } : null); let r = own, inside = 0; // the phone mixes the sound into the video itself; a browser plays it beside
+    let overlay = null; if (has) { const c = canvas(W, H); draw(c.getContext('2d'), strokes, items); overlay = await toBlob(c, 'image/png'); } const own = { blob: shot.blob, w: shot.w, h: shot.h, secs: shot.secs, thumb: shot.thumb }, song = async () => (tune ? { at: tune.at, blob: await (await fetch(soundFile(tune))).blob() } : null); let r = own, inside = 0; // the phone mixes the sound into the video itself; a browser plays it beside
     if (canCut && (tune || heavy(shot.blob) || isCut(how, shot.secs))) { try { r = await cut(shot.blob, how, await song(), setPart); inside = tune ? 1 : 0; } catch (e) { if (!tune || heavy(shot.blob) || isCut({ ...how, mute: false }, shot.secs)) throw e; } } // it would not mix: then beside it as well
     return { kind: 'video', ...r, fx, overlay, hush: how.mute, sound: tune ? { id: tune.id, at: tune.at, in: inside || (how.mute ? 0 : 2), ...whose } : undefined };
   };

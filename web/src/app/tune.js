@@ -6,7 +6,7 @@ import { canCut, voiceOf } from './cut.jsx';
 
 let a = null, boss = null, held = false; const player = () => { if (!a) { a = new Audio(); a.preload = 'auto'; } return a; };
 document.addEventListener('visibilitychange', () => { if (!a) return; if (document.hidden) { held = !a.paused; a.pause(); } else if (held && boss) a.play().catch(() => {}); }); // nothing goes on sounding from a page that is out of sight
-export const soundUrl = (s) => media(s.media) + (s.k ? `?k=${s.k}` : '');
+export const soundUrl = (s) => media(s.media) + (s.k ? `?k=${s.k}` : ''), soundFile = (s) => `/media/${s.media}` + (s.k ? `?k=${s.k}` : ''); // the second one is for reading it into the page: always through our own server, for a store at another address (R2) lets a page play a file and not read it
 // s: { media, at, secs, k? }. It goes round between «at» and its end until stop(); end: called instead of going round
 export function hear(s, { muted = false, end } = {}) {
   const p = player(), my = (boss = {}), from = Math.max(0, s.at || 0), url = new URL(soundUrl(s), location.href).href, mine = () => boss === my, go = () => { if (mine()) p.play().catch(() => {}); }, seek = (t) => { if (mine()) try { p.currentTime = t; } catch { /* not known yet: the address says where to begin */ } };

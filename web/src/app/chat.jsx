@@ -8,7 +8,7 @@ import { sendFilm } from './cut.jsx';
 import { bus, loadChats, setOpenConv, useMe } from './state.js';
 import { usePeek } from './peek.js';
 import { RecTime, startRec } from './rec.jsx';
-import { back, go } from './nav.jsx';
+import { back, go, openLink } from './nav.jsx';
 import { Shot, Thumb, wide } from './bits.jsx';
 import { State } from './chats.jsx';
 import { reportSheet } from './report.jsx';
@@ -70,7 +70,8 @@ function Body({ m, mine, me, group }) {
     case 'story': return <><button className="cardm" onClick={() => go('story', { id: x.id })}><Avatar u={x.by} s={46} ring="story" /><span><b>{x.reply ? (mine ? `رديت على بلينكس ${x.by.name}` : 'رد على بلينكستك') : `بلينكس من ${x.by.name}`}</b><small>{x.caption || 'اضغط للمشاهدة'}</small></span></button>{m.body && <p className="tx" dir="auto">{m.body}</p>}</>;
     default: return null; }
 }
-function link(s) { return s.split(/(https?:\/\/[^\s<>"']+)/g).map((t, i) => (i % 2 ? <a key={i} href={t} target="_blank" rel="noopener noreferrer" className="ltr" onClick={(e) => e.stopPropagation()}>{t}</a> : t)); }
+const ours = (t) => { try { const u = new URL(t); return u.host === location.host && /^\/(u|s|p|sound)\//.test(u.pathname) && u.pathname; } catch { return false; } }; // a person, a blink, a place or a sound of ours opens right here
+function link(s) { return s.split(/(https?:\/\/[^\s<>"']+)/g).map((t, i) => (i % 2 ? <a key={i} href={t} target="_blank" rel="noopener noreferrer" className="ltr" onClick={(e) => { e.stopPropagation(); const p = ours(t); if (p && openLink(p)) e.preventDefault(); }}>{t}</a> : t)); }
 function SnapBar({ m, mine, group }) {
   const s = m.snap, op = mine ? s.opened.length > 0 : !s.isNew, title = m.pending ? 'جاري الإرسال' : mine ? (op ? (group ? `فتحها ${s.opened.length}` : s.opened[0].shot ? 'انصوّرت الشاشة 📸' : s.opened[0].saved ? 'انحفظت' : s.opened[0].again ? 'تم الفتح والإعادة' : 'تم الفتح') : 'تم الإرسال') : s.isNew ? 'لقطة جديدة' : s.missed ? 'انتهت اللقطة' : s.saved ? 'محفوظة' : 'تم الاستلام', sub = mine ? (op ? clock(s.opened.at(-1).at) : s.canPlay ? 'اضغط لمشاهدتها' : clock(m.at)) : s.isNew ? 'اضغط للمشاهدة' : s.missed ? 'ما انفتحت في وقتها' : s.canSave ? 'الضغط مطولًا للحفظ أو إعادة التشغيل' : s.left > 0 ? 'الضغط مطولًا لإعادة التشغيل' : clock(m.at);
   return <div className={cx('snapbar', !mine && s.isNew && 'new', op && 'done')}><span><b>{title}</b><small>{sub}</small></span><State mine={mine} open={op} kind="on" s={26} /></div>;

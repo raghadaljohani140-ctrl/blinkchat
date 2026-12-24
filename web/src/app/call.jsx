@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PiPhoneFill, PiMicrophoneFill, PiMicrophoneSlashFill, PiVideoCameraFill, PiVideoCameraSlashFill, PiCameraRotateFill } from 'react-icons/pi';
 import { api } from '../shared/api.js';
 import { Avatar, oops, toast } from '../shared/ui.jsx';
-import { cx, mmss } from '../shared/util.js';
+import { cx, mmss, native } from '../shared/util.js';
 import { app, bus, me, ring } from './state.js';
 import { tab } from './nav.jsx';
 
@@ -14,7 +14,7 @@ async function mic(video) { try { return await navigator.mediaDevices.getUserMed
 function clean() { stopRing(); stopRing = () => {}; local?.getTracks().forEach((t) => t.stop()); local = null; pc?.close(); pc = null; queueIce = []; }
 function finish(msg) { clean(); if (cur()) { set({ st: 'over', msg }); setTimeout(() => { if (cur()?.st === 'over') app.set({ call: null }); }, 1500); } }
 function peer(ice) {
-  pc = new RTCPeerConnection({ iceServers: ice }); pc.onicecandidate = (e) => e.candidate && say('ice', e.candidate.toJSON()).catch(() => {}); const remote = new MediaStream(), voice = new MediaStream(); pc.ontrack = (e) => { (e.track.kind === 'audio' ? voice : remote).addTrack(e.track); set({ remote, voice, tick: Date.now() }); };
+  pc = new RTCPeerConnection({ iceServers: ice }); pc.onicecandidate = (e) => e.candidate && say('ice', e.candidate.toJSON()).catch(() => {}); pc.ontrack = (e) => set({ [e.track.kind === 'audio' ? 'voice' : 'remote']: new MediaStream([e.track]), tick: Date.now() });
   pc.onconnectionstatechange = () => { const s = pc?.connectionState; if (s === 'connected') { stopRing(); set({ st: 'on', since: cur()?.since || Date.now() }); } if (s === 'failed') { toast('ما قدرنا نوصل الجهازين ببعض على هذه الشبكة', 'bad'); hang(); } if (s === 'disconnected') set({ st: 'weak' }); };
   local.getTracks().forEach((t) => pc.addTrack(t, local)); eye(local); return pc;
 }
@@ -47,11 +47,14 @@ bus.on('ringing', async ({ id, yes }) => {
   } catch (e) { oops(e); }
 });
 bus.on('open', () => { if (!cur()) api('/api/calls/waiting').then((r) => r.call && incoming(r.call)).catch(() => {}); });
+// A video call keeps the screen lit; a voice call lets it go dark, and goes on
+let lamp = null; async function lit(on) { if (native) { native.awake?.(on); return; } try { if (!on) { const l = lamp; lamp = null; await l?.release(); } else if (!lamp || lamp.released) lamp = await navigator.wakeLock?.request('screen'); } catch { /* not on this device */ } }
 const Vid = ({ s, cls, muted }) => { const r = useRef(); useEffect(() => { if (r.current && r.current.srcObject !== s) { r.current.srcObject = s; r.current.play?.().catch(() => {}); } }); return <video ref={r} className={cls} playsInline autoPlay muted={muted} />; };
 const Voice = ({ s }) => { const r = useRef(); useEffect(() => { if (r.current && r.current.srcObject !== s) { r.current.srcObject = s; r.current.play?.().catch(() => {}); } }); return <audio ref={r} autoPlay />; };
 const Key = ({ I, label, cls, onClick }) => <button className={cls} onClick={onClick}><span><I /></span><small>{label}</small></button>;
 export function CallView() {
-  const c = app.use((s) => s.call), [, tick] = useState(0); useEffect(() => { if (!c?.since) return undefined; const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t); }, [c?.since]); if (!c) return null;
+  const c = app.use((s) => s.call), [, tick] = useState(0); useEffect(() => { if (!c?.since) return undefined; const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t); }, [c?.since]); const seen = !!c?.video && ['dial', 'join', 'on', 'weak'].includes(c.st);
+  useEffect(() => { if (!seen) return undefined; const v = () => { if (!document.hidden) lit(true); }; v(); document.addEventListener('visibilitychange', v); return () => { document.removeEventListener('visibilitychange', v); lit(false); }; }, [seen]); if (!c) return null;
   const far = c.remote?.getVideoTracks().length > 0 && c.far?.cam !== false, mute = () => { const m = !c.muted; local?.getAudioTracks().forEach((t) => { t.enabled = !m; }); set({ muted: m }); }, cam = () => { const v = !c.cam; local?.getVideoTracks().forEach((t) => { t.enabled = v; }); set({ cam: v }); say('state', { cam: v }).catch(() => {}); }, flip = async () => { facing = facing === 'user' ? 'environment' : 'user'; try { const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing } }), t = s.getVideoTracks()[0], o = local.getVideoTracks()[0]; await pc.getSenders().find((x) => x.track?.kind === 'video')?.replaceTrack(t); o.stop(); local.removeTrack(o); local.addTrack(t); eye(local); set({ local, tick: Date.now() }); } catch (e) { oops(e); } };
   const word = { dial: 'جاري الاتصال...', ring: c.video ? 'مكالمة فيديو واردة' : 'مكالمة صوتية واردة', join: 'جاري التوصيل...', weak: 'الشبكة ضعيفة...', over: c.msg }[c.st] || mmss((Date.now() - c.since) / 1000);
   return <div className={cx('callv', far && 'video', !far && c.local && c.video && c.cam && 'selfcam')} role="dialog" aria-label="مكالمة">{c.voice && <Voice s={c.voice} />}{c.remote && <Vid s={c.remote} cls={cx('remote', !far && 'hidden')} muted />}{c.local && c.video && c.cam && <Vid s={c.local} cls={cx('self', facing === 'user' && 'mirror')} muted />}
