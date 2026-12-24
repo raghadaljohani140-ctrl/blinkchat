@@ -2,7 +2,7 @@
 import { PiChatSlashBold, PiChatTextBold, PiDownloadSimpleBold, PiEyeBold, PiEyeSlashBold, PiFlagBold, PiGlobeBold, PiLinkSimpleBold, PiLockBold, PiMusicNotesPlusBold, PiPushPinBold, PiRocketLaunchBold, PiSpeakerSlashBold, PiTrashBold, PiUserBold } from 'react-icons/pi';
 import { api, del, put } from '../shared/api.js';
 import { ask, forgetAll, oops, pick, tryIt } from '../shared/ui.jsx';
-import { buzz } from '../shared/util.js';
+import { buzz, plural } from '../shared/util.js';
 import { ownVoice } from './tune.js';
 import { app, bus } from './state.js';
 import { go, tab } from './nav.jsx';
@@ -12,6 +12,11 @@ import { reportSheet } from './report.jsx';
 // a sound: put under something new, or given to everybody and taken back by whoever made it
 export const takeSound = (s) => { app.set({ tune: { ...s, at: 0 } }); tab('camera'); };
 export const freeSound = (s, open) => tryIt(() => put('/api/sounds/' + s.id, { open }), open ? 'صوتك صار عام، يقدر أي أحد يستخدمه' : 'صوتك صار خاص، بس أنت تستخدمه');
+// What «بلينك» takes is the owner's to say (config.blink): videos from so many seconds on, and no pictures. The app says so beforehand and stops nobody; the server
+// decides, and what it refuses stays with its maker, marked, with the reason beside it
+const secsOf = (n) => plural(n, 'ثانية', 'ثانيتين', 'ثواني', 'ثانية'), rule = () => app.get().config?.blink;
+export const unfit = (r) => { const b = rule(); return !b ? '' : r.kind !== 'video' ? (b.photos ? '' : 'photo') : (r.secs || 0) < b.secs - 0.2 ? 'short' : ''; };
+export const whyNot = (k, secs) => (k === 'photo' ? `الصور ما تنزل في «بلينك». لازم مقطع ${secsOf(rule()?.secs || 6)} وأكثر.` : `${secs ? `مقطعك ${secsOf(Math.max(1, Math.floor(secs)))}. ` : ''}لازم ${secsOf(rule()?.secs || 6)} وأكثر عشان ينزل في «بلينك».`);
 // The sound of a video of mine is nobody's to use until I save it: under my name, and it stays when the video is gone
 export async function saveVoice(s, change) {
   const title = await ask('احفظ الصوت', '', { field: true, value: '', max: 60, ok: 'حفظ', placeholder: 'اسم الصوت' }); if (typeof title !== 'string') return;

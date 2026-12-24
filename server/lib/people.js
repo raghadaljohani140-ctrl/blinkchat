@@ -106,7 +106,7 @@ export const counts = (id) => ({
   friends: val("SELECT COUNT(*) FROM friends WHERE (a=?1 OR b=?1) AND state='accepted'", id),
   followers: val('SELECT COUNT(*) FROM follows WHERE target=?', id),
   following: val('SELECT COUNT(*) FROM follows WHERE user=?', id),
-  stories: val('SELECT COUNT(*) FROM stories WHERE user=?', id),
+  stories: val('SELECT COUNT(*) FROM stories WHERE user=? AND audience<>\'none\'', id),
   views: val('SELECT COALESCE(SUM(views),0) FROM stories WHERE user=?', id),
 });
 export function owner() { return one("SELECT * FROM users WHERE admin_role='owner' AND state='active' ORDER BY id LIMIT 1"); }

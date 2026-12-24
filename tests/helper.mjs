@@ -5,7 +5,7 @@ export const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const freePort = () => new Promise((ok) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
 export async function startServer(env = {}, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bct-'))) {
   const port = await freePort();
-  const p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(ROOT, 'server/index.js')], { env: { ...process.env, DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', COOKIE_SECURE: '0', SITE_URL: `http://127.0.0.1:${port}`, JOBS_START_MS: '100000000', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(ROOT, 'server/index.js')], { env: { ...process.env, DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', COOKIE_SECURE: '0', SITE_URL: `http://127.0.0.1:${port}`, JOBS_START_MS: '100000000', BLINK_SECS: '0', BLINK_PHOTOS: '1', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
   for (let i = 0; i < 600 && !out.includes('listening'); i++) await new Promise((r) => setTimeout(r, 50));
   if (!out.includes('listening')) throw new Error('server did not start:\n' + out);

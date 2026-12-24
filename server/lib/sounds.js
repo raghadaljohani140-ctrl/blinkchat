@@ -43,7 +43,7 @@ export function useOf(c, b) {
   return { id: s.id, at: Math.round(num(b.at, 0, Math.max(0, s.secs - 0.5), 0) * 100) / 100, inside: [1, 2].includes(b.in) ? b.in : 0, s };
 }
 // Whoever made a sound decides about it: for everybody (open), or for nobody else (lock: it stays so whatever it goes out with). Only if their settings say so does it become
-// everybody's with their public blink without a word from them. What is counted are the public blinks of others; the owner is told of each person once.
+// everybody's with their public blink without a word from them. What is counted are the blinks of others in «بلينك» and «عام»; the owner is told of each person once.
 export function free(id, on) { run('UPDATE sounds SET open=?, lock=? WHERE id=?', on ? 1 : 0, on ? 0 : 1, id); }
 export function used(c, u, open, voice) {
   if (!u || !open) return; const s = u.s; if (s.owner === c.me) { if (typeof voice === 'boolean') free(s.id, voice); else if (!s.open && !s.lock && prefs(c.user).story.sound) run('UPDATE sounds SET open=1 WHERE id=?', s.id); return; }

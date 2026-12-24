@@ -18,7 +18,7 @@ import { VERSION, cfg } from '../config.js';
 
 
 // my story as it lies in my circle at the top of the app
-const tale = (id) => { const s = one("SELECT media,fx,overlay,expires_at FROM stories WHERE user=? AND state='live' AND expires_at>? ORDER BY id DESC LIMIT 1", id, now()); return s ? { media: media.info(s.media), fx: s.fx || undefined, overlay: s.overlay || undefined, exp: s.expires_at } : undefined; };
+const tale = (id) => { const s = one("SELECT media,fx,overlay,expires_at FROM stories WHERE user=? AND state='live' AND audience<>'none' AND expires_at>? ORDER BY id DESC LIMIT 1", id, now()); return s ? { media: media.info(s.media), fx: s.fx || undefined, overlay: s.overlay || undefined, exp: s.expires_at } : undefined; };
 export function meView(u) {
   const m = one('SELECT state,verified,place,balance,doc_state,note FROM merchants WHERE user=?', u.id);
   return { id: u.id, username: u.username, name: u.name, phone: u.phone, email: u.email, emailOk: !!u.email_ok, phoneOk: !!u.phone_ok, birth: u.birth, gender: u.gender, city: u.city, bio: u.bio, status: u.status, statusAt: u.status_at,
@@ -28,7 +28,7 @@ export function meView(u) {
 }
 export function publicConfig() {
   const s = S();
-  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, app: { ios: s.app.ios, links: !!s.apple.teamId }, pay: s.pay.iban ? s.pay : null, mail: mailOn(), pushKey: publicKey,
+  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, blink: s.blink, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, app: { ios: s.app.ios, links: !!s.apple.teamId }, pay: s.pay.iban ? s.pay : null, mail: mailOn(), pushKey: publicKey,
     ready: !!owner(), ice: undefined };
 }
 const passRule = (p) => { if (typeof p !== 'string' || [...p].length < 8) bad('كلمة المرور 8 خانات على الأقل'); if (p.length > 200) bad('كلمة المرور طويلة'); if (/^(\d)\1+$|^12345678|^password/i.test(p)) bad('كلمة المرور سهلة. اختر أصعب منها'); return p; };

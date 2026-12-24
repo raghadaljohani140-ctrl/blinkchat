@@ -102,7 +102,8 @@ export const offerView = (o) => ({ id: o.id, title: o.title, details: o.details,
 GET('/api/places/:id', { flag: 'places' }, (c) => {
   const p = findPlace(c), d = dayOf(), fr = new Set(friendIds(c.me));
   const visits = all('SELECT user, MAX(created_at) at FROM checkins WHERE place=? AND shared=1 GROUP BY user ORDER BY at DESC LIMIT 300', p.id).filter((v) => fr.has(v.user)).slice(0, 12).map((v) => ({ user: card(user(v.user)), at: v.at }));
-  const stories = all("SELECT * FROM stories WHERE place=? AND audience='public' AND state='live' AND (expires_at IS NULL OR expires_at>?) ORDER BY id DESC LIMIT 30", p.id, now()).filter((s) => canSee(c.me, s)).map((s) => storyView(s, c.me));
+  // a picture taken here goes to «عام», for «بلينك» takes none: it hangs on the page of the place all the same, for whoever may see it
+  const stories = all("SELECT * FROM stories WHERE place=? AND (audience='public' OR (audience='followers' AND wide=1)) AND state='live' AND (expires_at IS NULL OR expires_at>?) ORDER BY id DESC LIMIT 30", p.id, now()).filter((s) => canSee(c.me, s)).map((s) => storyView(s, c.me));
   const mine = one('SELECT * FROM reviews WHERE place=? AND user=?', p.id, c.me);
   return { place: { ...placeCard(p, c.me, fromOf(c)), about: p.about, address: p.address, phone: p.phone, website: p.website, hours: p.hours, own: p.owner === c.me, claimed: !!p.owner, note: p.owner === c.me || p.added_by === c.me ? p.note : undefined, by: p.owner ? card(user(p.owner)) : undefined,
       photos: all('SELECT id,media FROM place_photos WHERE place=? ORDER BY id DESC LIMIT 60', p.id), followers: val('SELECT COUNT(*) FROM place_follows WHERE place=?', p.id), checkins: val('SELECT COUNT(*) FROM checkins WHERE place=?', p.id),
