@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix: { shard: [0, 1, 2, 3, 4, 5, 6, 7] }
+      matrix: { shard: [0, 1, 2, 3, 4] }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -21,7 +21,7 @@ jobs:
       - run: pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu && pip install -q uroman faster-whisper numpy soundfile
       - run: git clone -q --depth 1 https://github.com/risan/quran-json /tmp/qj
       - run: python3 tools/recite/quran.py /tmp/qj/data/tanzil/simple-clean.json
-        env: { SHARD: '${{ matrix.shard }}', SHARDS: '8' }
+        env: { SHARD: '${{ matrix.shard }}', SHARDS: '5', ONLY: 'mulk,hashr,waqia,shams,rahman2,s113,s001,s094,malik,yunus,ishrah' }
       - uses: actions/upload-artifact@v4
         with: { name: 'quran-${{ matrix.shard }}', path: out }
   keep:
@@ -33,4 +33,4 @@ jobs:
       - uses: actions/download-artifact@v5
         with: { path: got, merge-multiple: true }
       - run: |
-          mkdir -p /tmp/k && cp -r got /tmp/k/quran && cd /tmp/k && ls quran | wc -l && git init -q -b sounds-1 && git add -A && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Recitations, cut" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" sounds-1
+          mkdir -p /tmp/k && cp -r got /tmp/k/quran && cd /tmp/k && ls quran | wc -l && git init -q -b sounds-1b && git add -A && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Recitations, cut" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" sounds-1b
