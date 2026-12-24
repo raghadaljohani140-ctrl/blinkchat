@@ -31,7 +31,7 @@ function steady() {
     go(p, t) {
       const dt = Math.min(0.2, Math.max(0.004, (t - last) / 1000)); if (!x || t - last > 400) { x = Float32Array.from(p); raw = Float32Array.from(p); v = new Float32Array(p.length); last = t; return x; } last = t;
       const size = Math.max(0.05, Math.hypot(p[234 * 3] - p[454 * 3], p[234 * 3 + 1] - p[454 * 3 + 1], p[234 * 3 + 2] - p[454 * 3 + 2])), a = rate(1, dt), k = 2 * Math.PI * dt, inv = 1 / (size * dt);
-      for (let i = 0; i < p.length; i++) { v[i] += a * ((p[i] - raw[i]) * inv - v[i]); raw[i] = p[i]; const r = k * (0.08 + 60 * Math.abs(v[i])); x[i] += (r / (r + 1)) * (p[i] - x[i]); } return x;
+      for (let i = 0; i < p.length; i++) { v[i] += a * ((p[i] - raw[i]) * inv - v[i]); raw[i] = p[i]; const r = k * (0.4 + 120 * Math.abs(v[i])); x[i] += (r / (r + 1)) * (p[i] - x[i]); } return x;
     },
   };
 }
