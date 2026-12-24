@@ -6,7 +6,6 @@ on:
     paths: ['ios/**', '.github/workflows/touch.yml', 'public/**']
 permissions:
   contents: read
-concurrency: { group: 'touch-${{ github.ref }}', cancel-in-progress: true }
 jobs:
   touch:
     strategy: { fail-fast: false, matrix: { os: [macos-26] } }
