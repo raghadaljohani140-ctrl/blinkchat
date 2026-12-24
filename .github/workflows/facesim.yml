@@ -10,15 +10,16 @@ jobs:
   safari:
     strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - run: bash ios/web.sh
+        env: { IOS: "${{ matrix.os == 'macos-15-intel' && 'iOS-18' || 'iOS' }}" }
   app:
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
