@@ -6,13 +6,13 @@ const HOME = '/face/1/', SIZE = { 'vision.wasm': 13793926, 'face.task': 3758596 
 const POINTS = 478, FOV = 1 / Math.tan((63 / 2) * (Math.PI / 180)), T = 16 / 9;
 
 // ---- what has to be fetched first: once, about 6 MB
-let kit = null, part = {}; const ears = new Set(), tell = () => { const all = Object.values(SIZE).reduce((a, b) => a + b), p = Object.values(part).reduce((a, b) => a + b, 0) / all; ears.forEach((f) => f(Math.min(0.97, p))); };
+let kit = null, tried = 0, part = {}; const ears = new Set(), tell = () => { const all = Object.values(SIZE).reduce((a, b) => a + b), p = Object.values(part).reduce((a, b) => a + b, 0) / all; ears.forEach((f) => f(Math.min(0.97, p))); };
 async function bytes(name) {
   const r = await fetch(HOME + name); if (!r.ok) throw new Error(`${name} ${r.status}`); const out = new Uint8Array(SIZE[name]); let n = 0; if (!r.body?.getReader) return new Uint8Array(await r.arrayBuffer());
   for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; out.set(value, n); n += value.length; part[name] = n; tell(); } if (n !== out.length) throw new Error(`${name} ${n}`); return out;
 }
 async function load() {
-  part = {}; const [lib, wasm, task, mesh] = await Promise.all([import(/* its own file, only when somebody wants a filter */ HOME + 'vision.mjs'), bytes('vision.wasm'), bytes('face.task'), fetch(HOME + 'mesh.json').then((r) => r.json())]);
+  part = {}; const [lib, wasm, task, mesh] = await Promise.all([import(/* its own file, only when somebody wants a filter */ HOME + 'vision.mjs' + (tried ? `?${tried}` : '') /* an iPhone does not ask again for one that failed */), bytes('vision.wasm'), bytes('face.task'), fetch(HOME + 'mesh.json').then((r) => r.json())]);
   self.Module = { wasmBinary: wasm }; // it is here already: the loader shall not fetch it again
   const find = await lib.FaceLandmarker.createFromOptions({ wasmLoaderPath: HOME + 'vision_wasm.js', wasmBinaryPath: HOME + 'vision.wasm' }, { baseOptions: { modelAssetBuffer: task, delegate: 'CPU' }, runningMode: 'VIDEO', numFaces: 2, minFaceDetectionConfidence: 0.5, minFacePresenceConfidence: 0.5, minTrackingConfidence: 0.5, outputFacialTransformationMatrixes: true, outputFaceBlendshapes: false });
   return { find, mesh };
@@ -20,8 +20,9 @@ async function load() {
 const able = () => { try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch { return false; } }; // iPhones from iOS 16.4 on
 export function faceKit(on) {
   if (!able()) return Promise.reject(new Error('فلاتر الوجه تحتاج نظام أحدث. حدّث جوالك (آيفون: iOS 16.4 أو أعلى).')); if (on) ears.add(on);
-  kit ||= load().catch((e) => { kit = null; console.warn('faces', e); throw new Error('ما قدرنا نجهّز الفلاتر. تأكد من النت وجرّب مرة ثانية.'); }); return kit.finally(() => ears.delete(on));
+  kit ||= load().catch((e) => { tried++; console.warn('faces', e); return new Promise((ok) => { setTimeout(ok, 700); }).then(load); }).catch((e) => { tried++; kit = null; console.warn('faces', e); throw new Error('ما قدرنا نجهّز الفلاتر. تأكد من النت وجرّب مرة ثانية.'); }); return kit.finally(() => ears.delete(on));
 }
+export function dropKit() { const k = kit; kit = null; k?.then((x) => x.find.close()).catch(() => {}); } // it broke: the next one begins anew
 
 // ---- a face, in widths of the picture (see facegl.js), held still without lagging behind: a one-euro filter, as in MediaPipe
 const rate = (hz, dt) => { const r = 2 * Math.PI * hz * dt; return r / (r + 1); };
@@ -64,7 +65,7 @@ export function faceEye({ seen, sorry, lost } = {}) {
     const again = () => { if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(step); else requestAnimationFrame(step); }, dog = setInterval(() => { if (my !== turn) clearInterval(dog); else if (++idle > 2 && v.readyState >= 2 && !document.hidden) { idle = 0; step(); } }, 300); again(); // some phones forget to say that there is a new picture
   };
   return {
-    on(canvas, video, kit) { if (cv === canvas && art?.lost()) { lost?.(); return; } if (cv !== canvas) { art?.end(); cv = canvas; art = painter(cv, kit.mesh); if (!art) throw new Error('جوالك ما يدعم الفلاتر'); } v = video; tools = kit; size(); held = []; faces = []; filter?.skin?.forEach((s) => art.hair(s.src)); cv.info = this.info; /* for the tests: how long it takes to look */ run(++turn); },
+    on(canvas, video, kit) { if (cv === canvas && art?.lost()) { lost?.(); return; } if (cv !== canvas) { art?.end(); cv = canvas; art = painter(cv, kit.mesh); if (!art) throw new Error('جوالك ما يدعم الفلاتر'); } v = video; tools = kit; failed = 0; size(); held = []; faces = []; filter?.skin?.forEach((s) => art.hair(s.src)); cv.info = this.info; /* for the tests: how long it takes to look */ run(++turn); },
     off() { turn++; v = null; held = []; faces = []; none = 0; told(true); },
     set(f) { filter = f; f?.skin?.forEach((s) => art?.hair(s.src)); if (!f) told(true); },
     still(w, h, mirror) { if (!art || !v) return null; const a = W, b = H; W = w; H = h; const ok = paint(), c = ok && canvas(w, h); if (c) cover(c.getContext('2d'), cv, w, h, mirror); W = a; H = b; if (ok) { art.size(W, H); art.draw(filter ? faces : [], filter, performance.now()); } return c || null; },

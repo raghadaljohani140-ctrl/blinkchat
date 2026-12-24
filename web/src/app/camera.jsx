@@ -15,7 +15,7 @@ import { PeoplePick, split } from './share.jsx';
 import { PlacePick } from './placepick.jsx';
 import { pickSound } from './sounds.jsx';
 import { ownVoice } from './tune.js';
-import { faceEye, faceKit } from './face.js';
+import { faceEye, faceKit, dropKit } from './face.js';
 import { FACES, faceOf } from './facelist.js';
 import { FaceRow } from './faces.jsx';
 
@@ -47,7 +47,7 @@ function Live({ active, took, story, tabbed }) {
   const [vk, setVk] = useState(0), [side, setSide] = useState('user'), [ok, setOk] = useState(false), [err, bad] = useState(null), [mode, setMode] = useState(story ? 'story' : 'photo'); // mine: the app's own camera
   const [flash, setFlash] = useState(false), [timer, setTimer] = useState(0), [grid, setGrid] = useState(false), [fx, setFx] = useState(''), [showFx, setShow] = useState(false), [count, setCount] = useState(0), [white, setWhite] = useState(false), [secs, setSecs] = useState(0), [busy, setBusy] = useState(false), [zl, setZl] = useState(0), [spot, setSpot] = useState(null);
   const zoom = useRef(1), lim = useRef({ min: 1, max: 1 }), work = useRef(false), rec = useRef(''), tick = useRef(0), zt = useRef(0);
-  face.current ||= faceEye({ seen: setSeen, lost: () => setCk((k) => k + 1), /* the phone took the drawing board away: a new one */ sorry: (e) => { oops(e); faces(false); } });
+  face.current ||= faceEye({ seen: setSeen, lost: () => setCk((k) => k + 1), /* the phone took the drawing board away: a new one */ sorry: (e) => broke(e) });
   const lens = useMemo(() => (own ? appLens(() => { const b = box.current; return b && { x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight, tab: !!tabbed }; }) : webLens(() => v.current, () => { flushSync(() => setVk((k) => k + 1)); return v.current; }, { white: setWhite, note: (t) => toast(t, 'bad'), face: faced ? face.current : null })), [own, faced]);
   const start = async () => {
     bad(null); try { const r = await lens.open(side, mode === 'video'); if (!r) return; lim.current = { min: r.min || 1, max: r.max || 1 }; zoom.current = 1; setOk(true); }
@@ -60,8 +60,14 @@ function Live({ active, took, story, tabbed }) {
   const warm = useRef(0); useEffect(() => () => { clearInterval(tick.current); lens.close(warm.current); }, [lens]); // after a shot the camera stays warm for a while: most people come right back to it
 
   // the face filters: a row under the shutter. What they need is fetched the first time (about 6 MB), and meanwhile the picture is there already
-  const faces = async (yes) => { if (rec.current || work.current) return; kept.on = yes; setOk(false); setShow(false); setFaced(yes); if (yes && !kept.kit) try { kept.kit = await faceKit((p) => setLoad(p)); setLoad(1); } catch (e) { setLoad(0); oops(e); setOk(false); setFaced(false); } };
-  useEffect(() => { if (!faced || !ok || load < 1 || !v.current || !cv.current) return undefined; try { face.current.on(cv.current, v.current, kept.kit); } catch (e) { oops(e); setOk(false); setFaced(false); } return () => face.current.off(); }, [faced, ok, load, vk, ck]);
+  const faces = async (yes) => { if (rec.current || work.current) return; kept.on = yes; setOk(false); setShow(false); setFaced(yes); if (yes && !kept.kit) tools(); }, plain = (e) => { kept.on = false; setLoad(0); oops(e); setOk(false); setFaced(false); };
+  const tools = async () => { try { kept.kit = await faceKit((p) => setLoad(p)); setLoad(1); } catch (e) { plain(e); } };
+  // a phone takes the drawing boards away when the app was in the background for long or when it is short of memory: everything is made anew, and only if that does not help twice in a minute is it said
+  const tries = useRef([]), broke = (e) => {
+    const t = Date.now(); console.warn('faces', e); kept.kit = null; dropKit(); tries.current = tries.current.filter((x) => t - x < 60e3); if (tries.current.length > 1) { tries.current = []; plain(new Error('الفلاتر ما اشتغلت على جوالك الحين. سكّر التطبيق وافتحه وجرّب مرة ثانية.')); return; }
+    tries.current.push(t); setLoad(0); setCk((k) => k + 1); setTimeout(() => { if (kept.on) tools(); }, 400);
+  };
+  useEffect(() => { if (!faced || !ok || load < 1 || !v.current || !cv.current) return undefined; try { face.current.on(cv.current, v.current, kept.kit); } catch (e) { broke(e); } return () => face.current.off(); }, [faced, ok, load, vk, ck]);
   useEffect(() => { face.current.set(faced ? faceOf(fk) : null); if (faced) store.set('face', fk); }, [faced, fk]); useEffect(() => () => face.current.end(), []);
 
   useEffect(() => { if (mode === 'video' && !own && !faced && ok) lens.open(side, true).catch(() => {}); }, [mode]); // the browser needs its microphone before the recording
