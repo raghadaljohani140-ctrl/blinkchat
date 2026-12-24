@@ -12,18 +12,18 @@ export const watched = (user, day = dayOf()) => run('INSERT INTO ten_views(day,u
 /** A clip that the team takes down brings nobody a place: what it was watched is taken off again. */
 export function unwatched(s) { if (s.audience === 'public') for (const r of all('SELECT (first_at+10800000)/86400000 AS day, COUNT(*) AS n FROM story_views WHERE story=? AND user<>? GROUP BY 1', s.id, s.user)) run('UPDATE ten_views SET n=MAX(0,n-?) WHERE day=? AND user=?', r.n, r.day, s.user); memo = null; }
 const held = (day) => new Map(all('SELECT place, user, days FROM ten_held WHERE day=? AND place>0', day).map((r) => [r.place, r]));
-function places(day) {
-  const was = held(day - 1), stood = new Map([...was.values()].map((r) => [r.user, r.place])), at = (u) => stood.get(u) || 99; // an even count takes nobody's place away
-  return all(`SELECT v.user, SUM(v.n) AS n FROM ten_views v JOIN users u ON u.id=v.user WHERE v.day>? AND v.day<=? AND u.state='active' AND u.open=1 AND u.id<>? GROUP BY v.user HAVING SUM(v.n)>0`, day - WEEK, day, host())
-    .sort((a, b) => b.n - a.n || at(a.user) - at(b.user) || a.user - b.user).slice(0, PLACES)
-    .map((r, i) => { const w = was.get(i + 1); return { place: i + 1, user: r.user, n: r.n, days: w?.user === r.user ? w.days + 1 : 1 }; });
+function places(day) { // an even count takes nobody's place away: whoever stood higher the evening before stays there
+  const was = held(day - 1), rows = all(`SELECT v.user, SUM(v.n) AS n FROM ten_views v JOIN users u ON u.id=v.user LEFT JOIN ten_held h ON h.day=?1-1 AND h.user=v.user AND h.place>0
+    WHERE v.day>?1-${WEEK} AND v.day<=?1 AND u.state='active' AND u.open=1 AND u.id<>?2 GROUP BY v.user HAVING SUM(v.n)>0 ORDER BY 2 DESC, COALESCE(MIN(h.place),99), v.user LIMIT ${PLACES}`, day, host());
+  return rows.map((r, i) => { const w = was.get(i + 1); return { place: i + 1, user: r.user, n: r.n, days: w?.user === r.user ? w.days + 1 : 1 }; });
 }
 // every day that has ended since the last time, one after the other, because each builds on the one before it. Place 0 only says that the day has been closed
 function close(today) {
   const last = val('SELECT MAX(day) FROM ten_held') ?? today - 1; if (last >= today - 1) return;
   tx(() => { for (let d = Math.max(last + 1, today - 2 * WEEK); d < today; d++) { run('INSERT OR REPLACE INTO ten_held(day,place,user,days,n) VALUES(?,0,0,0,0)', d); for (const p of places(d)) run('INSERT OR REPLACE INTO ten_held(day,place,user,days,n) VALUES(?,?,?,?,?)', d, p.place, p.user, p.days, p.n); } });
 }
+/** The places as they stand now. One look serves everybody who asks in the same seconds, and the longer the looking took the longer it is good for. */
 export function ten(t = Date.now()) {
-  const day = dayOf(t); if (memo && memo.day === day && t >= memo.at && t - memo.at < cfg.poolMs) return memo.list; // one look at the table serves everybody who comes in the same seconds
-  close(day); memo = { day, at: t, list: places(day) }; return memo.list;
+  const day = dayOf(t); if (memo && memo.day === day && t >= memo.at && t < memo.till) return memo.list;
+  const from = performance.now(); close(day); const list = places(day); memo = { day, at: t, till: t + Math.max(cfg.poolMs, (performance.now() - from) * 200), list }; return list;
 }
