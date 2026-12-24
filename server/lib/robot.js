@@ -16,7 +16,7 @@ export const HELLO = 'هلا والله، حياك في بلينك شات 👋 �
 // ---- what it knows: the answers that come with the app, those that the panel changed or switched off, and the panel's own
 export function facts(every = false) {
   const r = S().robot, own = Array.isArray(r.own) ? r.own : [], off = new Set(Array.isArray(r.off) ? r.off : []), mine = new Map(own.map((x) => [x.k, x]));
-  const l = [...own.filter((x) => !FACTS.some((f) => f.k === x.k)).map((x) => ({ ...x, own: true })), ...FACTS.map((f) => (mine.has(f.k) ? { ...f, ...mine.get(f.k), changed: true } : f))].map((x) => ({ ...x, off: off.has(x.k) }));
+  const l = [...own.filter((x) => !FACTS.some((f) => f.k === x.k)).map((x) => ({ ...x, own: true })), ...FACTS.filter((f) => !f.flag || S().flags[f.flag]).map((f) => (mine.has(f.k) ? { ...f, ...mine.get(f.k), changed: true } : f))].map((x) => ({ ...x, off: off.has(x.k) }));
   return every ? l : l.filter((x) => !x.off);
 }
 

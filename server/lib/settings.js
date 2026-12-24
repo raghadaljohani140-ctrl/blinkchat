@@ -3,7 +3,7 @@ import { all, run } from '../db.js';
 import { json, now } from './util.js';
 
 export const DEFAULTS = {
-  flags: { signup: true, explore: true, stories: true, snaps: true, chat: true, calls: true, map: true, places: true, ads: true, comments: true, games: true },
+  flags: { signup: true, explore: true, stories: true, snaps: true, chat: true, calls: true, map: true, places: true, ads: true, comments: true, games: true, faces: false }, // faces: the face filters wait until they are as good as people are used to
   maintenance: { on: false, message: 'نشتغل على تحديث سريع ونرجع لك.' },
   names: { min: 4, max: 24 },
   signup: { minAge: 13 },
