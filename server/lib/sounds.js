@@ -1,4 +1,5 @@
 // Sounds under photos and videos: the app's own (server/sounds, written for it), what the panel adds, and what people record or bring.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../config.js';
@@ -9,19 +10,23 @@ import { areFriends, card, prefs, user } from './people.js';
 import { can } from './auth.js';
 import { note } from './notify.js';
 
-export const KINDS = ['chill', 'happy', 'hype', 'arabic', 'beat', 'soft', 'cinema', 'nature', 'fx'];
+export const KINDS = ['quran', 'dua', 'song', 'fun', 'hype', 'chill', 'happy', 'arabic', 'soft', 'cinema', 'beat', 'nature', 'fx'];
 const DIR = path.join(ROOT, 'server/sounds');
-// The app's own sounds are put in when the server starts, and again when their file has changed. One that the panel has hidden stays hidden.
+// The app's own sounds are put in when the server starts, and again when their file has changed. One that the panel has hidden stays hidden. What is no longer on
+// the list is not offered any more, but goes on sounding wherever somebody has put it. by: who made it. work, licence, link: what its maker asks to be said (credits)
 export function plant() {
-  const list = json(fs.readFileSync(path.join(DIR, 'list.json'), 'utf8'), []);
+  const list = json(fs.readFileSync(path.join(DIR, 'list.json'), 'utf8'), []), keys = new Set(list.map((s) => s.key));
+  for (const s of all("SELECT id,key FROM sounds WHERE key IS NOT NULL AND open=1")) if (!keys.has(s.key)) run('UPDATE sounds SET open=0 WHERE id=?', s.id);
   list.forEach((s, i) => {
-    const file = path.join(DIR, s.key + '.mp3'), size = fs.statSync(file).size, mark = `${size}.${s.secs}.${s.title}.${s.cat}.${i}`, had = one('SELECT * FROM sounds WHERE key=?', s.key); if (had?.mark === mark && media.onDisk(had.media)) return;
+    const file = path.join(DIR, s.key + '.mp3'), size = fs.statSync(file).size, v = [s.title, s.by || 'BLINKCHAT', fold([s.title, s.work, s.by, s.words].filter(Boolean).join(' ')), s.cat, s.secs, s.wave.join(','), s.work || '', s.licence || '', s.link || ''], mark = crypto.createHash('sha1').update(JSON.stringify([size, i, v])).digest('hex').slice(0, 16), had = one('SELECT * FROM sounds WHERE key=?', s.key); if (had?.mark === mark && media.onDisk(had.media)) return;
     tx(() => {
-      const m = media.importFile(file, { kind: 'audio', mime: 'audio/mpeg', w: null, h: null, secs: s.secs });
-      if (had) { run('UPDATE sounds SET media=?, title=?, search=?, cat=?, secs=?, wave=?, mark=?, created_at=? WHERE id=?', m, s.title, fold(s.title), s.cat, s.secs, s.wave.join(','), mark, had.created_at, had.id); media.relink(m, 'sound', had.id); } else { const id = Number(run("INSERT INTO sounds(key,media,title,artist,search,cat,secs,wave,open,mark,created_at) VALUES(?,?,?,'BLINKCHAT',?,?,?,?,1,?,?)", s.key, m, s.title, fold(s.title), s.cat, s.secs, s.wave.join(','), mark, now() - i * 1000).lastInsertRowid); media.link(m, 'sound', id); }
+      const same = had && media.onDisk(had.media) && one('SELECT size FROM media WHERE id=?', had.media)?.size === size, m = same ? had.media : media.importFile(file, { kind: 'audio', mime: 'audio/mpeg', w: null, h: null, secs: s.secs });
+      if (had) run('UPDATE sounds SET media=?, title=?, artist=?, search=?, cat=?, secs=?, wave=?, work=?, licence=?, link=?, mark=?, rank=?, open=1 WHERE id=?', m, ...v, mark, i, had.id); const id = had?.id || Number(run('INSERT INTO sounds(key,media,title,artist,search,cat,secs,wave,work,licence,link,open,mark,rank,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)', s.key, m, ...v, mark, i, now() - i * 1000).lastInsertRowid); media.relink(m, 'sound', id);
     });
   });
 }
+// whose the app's sounds are, and under which licence: shown in the app, as the licences ask
+export const credits = () => all("SELECT id,title,work,artist,licence,link,cat FROM sounds WHERE key IS NOT NULL AND open=1 AND state='live' AND licence<>'' ORDER BY artist, title");
 export const isOpen = (s) => !!s.open && (!s.owner || !!user(s.owner)?.open); // somebody whose page is closed keeps their sounds to themselves meanwhile
 const byName = (s) => (s.owner && !s.artist ? user(s.owner)?.name || '' : s.artist);
 export const wave = (v) => (Array.isArray(v) ? v : []).slice(0, 160).map((x) => Math.round(num(x, 0, 99, 0))).join(',');
@@ -30,7 +35,7 @@ export function brief(id, at, inside) {
   const s = id && one('SELECT * FROM sounds WHERE id=?', id); if (!s || (s.state !== 'live' && inside !== 1)) return undefined;
   return { id: s.id, title: s.title, by: byName(s), media: s.media, at: at || 0, secs: s.secs, in: inside || undefined, open: (s.state === 'live' && isOpen(s)) || undefined, cat: s.cat || undefined, own: s.owner || undefined };
 }
-export const soundView = (s, me, full) => ({ id: s.id, title: s.title, by: byName(s), user: s.owner ? card(user(s.owner)) : undefined, media: s.media, secs: s.secs, wave: s.wave ? s.wave.split(',').map(Number) : [], cat: s.cat || undefined, uses: s.uses >= 1000 || s.owner === me || full ? s.uses : 0, open: isOpen(s), mine: s.owner === me || undefined, kept: (s.owner === me && !!s.lock) || undefined, saved: !!one('SELECT 1 FROM sound_saves WHERE sound=? AND user=?', s.id, me) || undefined });
+export const soundView = (s, me, full) => ({ id: s.id, title: s.title, by: byName(s), user: s.owner ? card(user(s.owner)) : undefined, media: s.media, secs: s.secs, wave: s.wave ? s.wave.split(',').map(Number) : [], work: s.work || undefined, licence: s.licence || undefined, link: s.link || undefined, cat: s.cat || undefined, uses: s.uses >= 1000 || s.owner === me || full ? s.uses : 0, open: isOpen(s), mine: s.owner === me || undefined, kept: (s.owner === me && !!s.lock) || undefined, saved: !!one('SELECT 1 FROM sound_saves WHERE sound=? AND user=?', s.id, me) || undefined });
 // What somebody puts under their own blink or snap: their own sound, or one that is open to all.
 export function useOf(c, b) {
   if (!b?.id) return null; const s = one("SELECT * FROM sounds WHERE id=? AND state='live'", Math.trunc(Number(b.id)) || 0); if (!s) notFound('الصوت غير موجود'); if (s.owner !== c.me && !isOpen(s)) fail(404, 'closed', 'صاحب هذا الصوت خلّاه خاص. اختر صوت ثاني.');
