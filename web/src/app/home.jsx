@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PiUsersThreeBold, PiCompassBold, PiCaretLeftBold, PiCaretDownBold, PiPlayFill, PiPlusBold, PiCameraBold, PiUserPlusBold, PiHashBold, PiHeartBold, PiPencilSimpleBold, PiTrashBold, PiDotsThreeBold, PiCameraFill, PiBookmarkSimpleBold, PiBookmarkSimpleFill, PiEyeBold } from 'react-icons/pi';
 import { api, del, put } from '../shared/api.js';
-import { Avatar, Btn, Empty, Face, IconBtn, Seg, Spin, Wait, ask, pick, tryIt, useInfinite, useLoad } from '../shared/ui.jsx';
+import { Avatar, Btn, Empty, IconBtn, Seg, Spin, Wait, ask, pick, tryIt, useInfinite, useLoad } from '../shared/ui.jsx';
 import { cx, keep, mmss, n, plural } from '../shared/util.js';
 import { app, bus, me, useMe } from './state.js';
 import { back, go, tab } from './nav.jsx';
@@ -30,8 +30,8 @@ const DAYS3 = 3 * 864e5, byPerson = (list) => { // the newest person first; insi
 };
 const Parts = ({ k }) => k > 1 && <span className="parts" aria-label={plural(k, 'بلينكس واحدة', 'بلينكستين', 'بلينكسات', 'بلينكس')}>{Array.from({ length: Math.min(k, 9) }, (_, i) => <i key={i} />)}</span>;
 const Tile = ({ g, slim, onClick }) => { const s = g.face || face(g.stories); return <button className={cx('scard', slim && 'slim')} onClick={onClick}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} /><Parts k={g.k ?? g.stories.length} /><span className="sc"><b>{g.user.name}</b>{!slim && s.caption && <small>{s.caption}</small>}</span></button>; };
-const Ranked = ({ s, i, slim, onClick }) => <button className={cx('scard ranked', slim && 'slim')} onClick={onClick}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} />{s.views > 0 && <em>{i + 1}</em>}<span className="sc"><b>{s.caption || s.user.name}</b>{s.views > 0 && <small><PiEyeBold />{n(s.views)}</small>}</span></button>;
-export const Yours = ({ slim }) => <button className={cx('scard yours', slim && 'slim')} onClick={() => go('camera', { to: 'story' })}><Face />{!slim && <b>دورك الحين</b>}<span className="go"><PiCameraFill />صوّر</span></button>; // closes a row that would end with a hole
+const Watched = ({ s, slim, onClick }) => <button className={cx('scard watched', slim && 'slim')} onClick={onClick}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} /><span className="sc"><b>{s.caption || s.user.name}</b>{s.views > 0 && <small><PiEyeBold />{n(s.views)}</small>}</span></button>;
+export const Yours = ({ slim }) => <button className={cx('scard yours', slim && 'slim')} onClick={() => go('camera', { to: 'story' })}><i className="ringed"><PiCameraBold /></i><b>{slim ? 'صوّر' : 'دورك الحين'}</b>{!slim && <small>صوّر بلينكس لأصدقائك</small>}</button>; // closes a row that would end with a hole
 
 export function Explore({ live }) {
   const [tab, set] = useState('public'), q = useMix(tab), again = useRef(null), on = useRef(q), up = useRef(live); on.current = q; up.current = live; useNews(q.set);
@@ -70,6 +70,6 @@ export function Blinks({ here }) {
     {!d.latest.length && !d.friends.length && (d.top.length ? <button className="invite" onClick={() => go('friends', { tab: 'add' })}><PiUserPlusBold /><span><b>أضف أصدقاءك</b><small>وكل ما نشروا شي تشوفه هنا</small></span><PiCaretLeftBold /></button>
       : <Empty icon={<PiPlayFill />} title="بلينكسات أصدقائك تظهر هنا" text="أضف أصدقاءك، وكل ما نشروا شي تشوفه لمدة 24 ساعة."><Btn cls="small" icon={<PiUserPlusBold />} onClick={() => go('friends', { tab: 'add' })}>إضافة أصدقاء</Btn></Empty>)}
     {ad && !inside && <AdCard a={ad} cls="mt" />}
-    {d.top.length > 0 && <><Head title="الأكثر مشاهدة" /><div className={slim ? 'hs slims' : 'grid2'}>{d.top.map((s, i) => <Ranked key={s.id} s={s} i={i} slim={slim} onClick={() => go('story', { list: d.top.slice(i).map(one) })} />)}{!slim && d.top.length % 2 > 0 && <Yours />}</div></>}
+    {d.top.length > 0 && <><Head title="الأكثر مشاهدة" /><div className={slim ? 'hs slims' : 'grid2'}>{d.top.map((s, i) => <Watched key={s.id} s={s} slim={slim} onClick={() => go('story', { list: d.top.slice(i).map(one) })} />)}{!slim && d.top.length % 2 > 0 && <Yours />}</div></>}
     {cells.length > cut && <><Head title="المزيد" /><div className="grid2">{cells.slice(cut)}</div></>}</>}</Wait></div></>;
 }

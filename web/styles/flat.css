@@ -1,0 +1,69 @@
+/* The look that Ahmed asked for on 24 December: nothing stands on a white plate, nothing throws a shadow, and what was filled with orange is an orange line round nothing.
+   Icons stand on the page or on the picture itself; what belongs together has a thin line round it. The one thing still filled is the big button that finishes a page.
+   This file comes last, over all the others: take it out of all.css and the plates are back. */
+:root {
+  --card: var(--bg); --line: #d8c7ee; --field: transparent; --soft: #e9def8; --shadow: 0 0 0 0 transparent; --lift: 0 0 0 0 transparent; --glow: 0 0 0 0 transparent;
+  --edge: inset 0 0 0 1.5px var(--line); --ring: inset 0 0 0 2px var(--fill); --under: max(var(--sab), 8px); --navb: calc(var(--under) - 2px); --tabs: calc(56px + var(--under));
+  --onpic: drop-shadow(0 1px 3px rgba(20, 6, 29, .6));
+}
+[data-theme=dark] { --line: #4c3066; --soft: #2a1340; }
+
+/* ---- groups: a thin line. They keep the page's own colour behind them, so a wallpaper, a map or a list never shows through the words */
+.card, .seg, .chip, .invite, .adcard, .statusb.set, .me .quick button, .lookg button, .offer, .pacts button, .tabs, .ratebar, .review, .photof, .filt, .hotc, .adrow, .three .btn, .money, .balance, .plans button, .callrow, .snapbar, .cardm, .voice, .game, .tx, .typing, .replying, .emobar, .cbar, .recbar, .zoomer, .mapbtns, .mapchips, .mapcats button, .mapcard, .nearc, .nearlist .hint, .maphint, .here, .week, .arme, .offdays button, .todown, .yours, .firstone, .kindt, .payto button, .wiz b, .replyb, .offprev > b { background: var(--bg); box-shadow: var(--edge); }
+.in { border: 1.5px solid var(--line); } .find { background: var(--bg); box-shadow: none; } .sendto .ppl { background: none; border-radius: 0; } .card .in, .sheet .in, .a-app .in { background: none; } .card .find, .sheet .find { background: none; box-shadow: none; } .card .chip, .sheet .chip, .arsheet .chip:not(.on) { background: none; box-shadow: var(--edge); }
+.crows { padding: 0; } .crow { padding: 11px 0; } .crow + .crow { position: relative; } .crow + .crow::before { content: ''; position: absolute; top: 0; inset-inline: 69px 0; border-top: 1.5px solid var(--line); }
+.payto, .wallp.own, .adrow-p, .plans em { background: none; } .payto { box-shadow: var(--edge); }
+
+/* ---- what is chosen, and what can be pressed: an orange line */
+.chip.on, .card .chip.on, .sheet .chip.on, .seg .on, .offdays .on, .tabs .on, .mapchips .on, .mapcats .on, .mapcats .on svg, .week .on, .filt.on, .wiz .on b, .wiz .done b { background: none; color: var(--ink); box-shadow: var(--ring); } .mapcats .on, .week .on, .filt.on { background: var(--bg); } .mapcats .on svg { box-shadow: none; }
+.seg, .tabs, .mapchips { padding: 0; } .seg button { min-height: 50px; } .tabs button, .mapchips button { min-height: 48px; } .plans .on em { background: none; color: var(--brand2); } .plans i { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px currentColor; }
+.btn.small, .two .btn, .acts .btn, .callrow > button { background: none; color: var(--ink); box-shadow: var(--ring); } .btn.soft, .two .btn.soft, .acts .btn.soft, .pals .btn.soft, [data-theme=dark] .pals .btn.soft { background: none; color: var(--ink); box-shadow: var(--edge); } .btn.white, .shopv .btn { background: none; color: inherit; } .btn.white { box-shadow: inset 0 0 0 2px currentColor; } .btn.small.danger { color: var(--bad); box-shadow: inset 0 0 0 2px currentColor; }
+.fab, .money button, .voice button, .playic, .camb, .cm-s, .cm-s:disabled, .arhead .add, .sndpage .playb > svg, .sndpage .playb > .eq, .ib.fill, .cbar .ib.fill { background: var(--bg); color: var(--ink); box-shadow: var(--ring); } .cm-s:disabled { color: var(--mute); box-shadow: var(--edge); }
+
+/* ---- small signs: no plate behind them */
+.bar-e .ib, .tabhead .ib, .maphead > .ib, .arhead .ib, .advh > span .ib { background: none; box-shadow: none; } .row-i, .row.danger .row-i, .menu-ic, .menu-i.danger .menu-ic { background: none; font-size: 25px; } .steps i { background: var(--line); } .steps .on { background: var(--fill); } .sw i { box-shadow: none; }
+.empty-i, .howto span, .perksg span, .pinic { background: none; color: var(--ink); box-shadow: var(--ring); } .mapcard > .pinic { background: none; } .tag, .tag.ok, .tag.gold, .tag.bad, .tag.new, .cm-n em { background: none; box-shadow: inset 0 0 0 1.5px currentColor; } .tag.new { color: var(--brand); } .demo, [data-theme=dark] .demo { background: none; color: var(--mute); box-shadow: inset 0 0 0 1.5px var(--line); }
+.zod { background: none; color: var(--brand2); box-shadow: inset 0 0 0 1.6px var(--brand2); } .numav b { background: var(--bg); color: var(--ink); box-shadow: 0 0 0 1.6px var(--brand2); }
+.av-in.bare { background: var(--bg) !important; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); } .av-in.bare > svg[stroke] { color: var(--ink); } [class*=ring-] > .av-in.bare { box-shadow: none; }
+
+/* ---- shadows that were drawn round a shape */
+.hello-t .face, .meav .av, .plusban .crown, .podium .crown { filter: none; } .meav .av { background: none; }
+
+/* ---- bands that were a block of colour: the same words inside a line */
+.pals, .plusban, .offerline, .noffer, .advme, .reqs, [data-theme=dark] .pals, [data-theme=dark] .plusban, [data-theme=dark] .offerline, [data-theme=dark] .noffer, [data-theme=dark] .advme { background: var(--bg); color: var(--ink); box-shadow: var(--edge); }
+.tip, .tip.warn, .sumc, .keyc, .plusok, .mapban, .mapads, .statusb { background: var(--bg); box-shadow: var(--edge); } .tip.warn { box-shadow: inset 0 0 0 1.5px var(--bad); } .hoti, .pimg { background: none; } .mappin { background: none; color: var(--ink); border: 2.5px solid var(--brand2); } [data-theme=dark] .mappin { color: var(--ink); }
+.noterow.new { background: none; } .noterow.new::after { content: ''; position: absolute; top: 50%; inset-inline-start: 4px; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--brand2); }
+.plusban { box-shadow: var(--ring); } .plusban b { color: var(--brand); } .plusban small, .offerline small, .noffer small, .advme small, .pals small { color: var(--mute); opacity: 1; } .noffer .ib { color: var(--mute); }
+.bigp, .noffer > b, .pctb { background: none; color: var(--ink); box-shadow: var(--ring); } .names .h { background: none; color: var(--ink); }
+
+/* ---- the bar at the foot belongs to the page: no plate, no shadow, and where one is has the orange line */
+.tabbar { inset-inline: 0; bottom: 0; height: calc(54px + var(--under)); padding: 5px 10px var(--under); border-radius: 0; background: var(--bg); box-shadow: inset 0 1px 0 var(--line); }
+.tabbar button { height: 44px; border-radius: 22px; } .tabbar .on { background: none; color: var(--ink); box-shadow: var(--ring); } .tabbar.dark { background: none; box-shadow: none; } .tabbar.dark button { color: #fff; } .tabbar.dark .pip, .cam .mebtn .bub { box-shadow: none; } [data-theme=dark] .tabbar:not(.dark) { box-shadow: inset 0 1px 0 var(--line); }
+.home:has(.p-ads.on .around) .tabbar, [data-theme=dark] .home:has(.p-ads.on .around) .tabbar { background: var(--bg); box-shadow: inset 0 1px 0 var(--line); }
+
+/* ---- on a photo, a film or the camera: white signs that stand on the picture itself */
+.metop .ib, .cam .ib, .lightbox .ib, .tabhead.glass .ib { background: none; color: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; } .metop .ib svg, .metop .logo, .cam .ib svg, .cam .mebtn, .lightbox .ib svg, .tabhead.glass .ib svg { filter: var(--onpic); }
+.metop .logo { background: none; padding: 0; height: 24px !important; } .metop .logo .l { display: none !important; } .metop .logo .d { display: block !important; }
+.c-side { background: none; padding: 0; } .cam .c-side .ib { font-size: 27px; } .cam .c-side .ib.on, .cam .ib.on { background: none; box-shadow: var(--ring); } .modes .on { background: none; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, .6); box-shadow: var(--ring); } .cam .chip.on { background: rgba(42, 15, 58, .62); color: #fff; }
+.bin, .tunechip { background: rgba(30, 9, 43, .55); color: #fff; box-shadow: none; } .glassy { background: none; color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .42); } .tunechip > svg { color: #fff; } .te-ok, .faces button { background: none; color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .6); text-shadow: 0 1px 4px rgba(0, 0, 0, .65); } .te-ok { box-shadow: inset 0 0 0 2px #fff; } .faces .on { background: none; color: #fff; box-shadow: var(--ring); } .palette .on { transform: scale(1.1); box-shadow: 0 0 0 2px #fff, 0 0 0 4.5px var(--brand2); }
+.dur, .pinned, .f-why, .f-cap .place, .s-cap .place, .snapn, .fxname { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; text-shadow: 0 1px 4px rgba(0, 0, 0, .75); } .dur, .f-why, .f-cap .place, .s-cap .place { padding-inline: 2px; } .pinned svg { filter: var(--onpic); } .adtag, [data-theme=dark] .adtag { background: none; color: var(--mute); box-shadow: inset 0 0 0 1.5px var(--line); } .scard .adtag, .hoti .adtag, .f-cap .adtag { color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .8); text-shadow: 0 1px 4px rgba(0, 0, 0, .75); }
+.replybar input { background: none; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .5); } .call-b, .callv.video .call-b { background: none; } .call-b button span, .call-b .off span { background: none; color: #fff; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .75); } .call-b .off span { color: #ff9a5c; box-shadow: inset 0 0 0 2px var(--orange); } .call-b .end span { background: #e8174a; box-shadow: none; } .call-b .yes span { background: #1fa956; box-shadow: none; }
+.cam .empty-i, .fslide .empty-i { background: none; color: #fff; box-shadow: var(--ring); } .f-add { background: var(--plum); color: #fff; box-shadow: 0 0 0 2px var(--orange); }
+.cam:has(.facelight) .ib, .cam:has(.facelight) .modes .on { color: var(--plum); background: none; } .cam:has(.facelight) .ib svg, .cam:has(.facelight) .c-name { filter: none; } .cam:has(.facelight) .shutter circle:first-child { stroke: var(--plum); }
+
+/* ---- the head of a chat, and what is under it */
+.chathead { border-radius: 0; box-shadow: inset 0 -1px 0 var(--line); } .callpill, [data-theme=dark] .callpill { background: none; padding: 0; } .cin, .cm-p, [data-theme=dark] .cin, [data-theme=dark] .cm-p { background: none; } .cm-p { box-shadow: var(--edge); } .cin { margin-inline: 2px; padding-inline: 10px 2px; } .cm-f { box-shadow: inset 0 1px 0 var(--line); }
+.sys, .day { background: none; } .day { color: var(--mute); } .callrow-i, .callrow.miss .callrow-i { background: none; } .tx.jumbo { background: none; box-shadow: none; } .saved .tx, .saved .voice { background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--gold); } .failed .tx { box-shadow: inset 0 0 0 1.5px var(--bad); }
+.snapbar.new { background: var(--bg); color: var(--ink); box-shadow: var(--ring); } .snapbar.new small { color: var(--mute); } .snapbar.new .state { color: var(--brand2); --card: var(--bg); } .snapbar.done { background: none; box-shadow: var(--edge); }
+
+/* ---- one more, and take one: a ring and nothing in it */
+.plusb, .meav > .cam, .bubble .add, .noteav > i { background: var(--bg); color: var(--brand2); border: 0; box-shadow: 0 0 0 3px var(--bg), inset 0 0 0 2px var(--brand2); } .plusb { width: 30px; height: 30px; top: 58px; }
+.ringed { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; border: 2.5px solid var(--brand2); color: var(--ink); font-size: 28px; flex: none; }
+.pals .ringed { width: 58px; height: 58px; } .pals.few .ringed { width: 46px; height: 46px; font-size: 24px; margin: auto; } .pals.few > svg:last-child { font-size: 17px; color: var(--mute); }
+
+/* ---- pins and codes: a line in the colour of the page round a pin instead of a white one; a code needs a light ground, so that is the page's own */
+.drop, .opin, .pct { border-color: var(--bg); } .opin > b { background: var(--bg); color: var(--ink); } .fpin .av { background: var(--bg); } .credit { background: color-mix(in srgb, var(--bg) 78%, transparent); color: var(--mute); }
+.qrc { background: none; box-shadow: inset 0 0 0 3px var(--fill); } .qr rect { fill: #f1e9fb; } .qrav { background: #f1e9fb; } .mapmark { background: none; color: var(--ink); box-shadow: var(--ring); }
+
+/* ---- the shop's own page is dark: the same lines, in lilac */
+.shoplist, .shopv .tip { background: none; box-shadow: inset 0 0 0 1.5px rgba(217, 194, 247, .3); } .shopv .row-i { background: none; color: var(--orange); } .shoplogo { background: none; color: var(--lilac); }

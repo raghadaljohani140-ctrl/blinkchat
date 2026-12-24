@@ -8,7 +8,7 @@ import { draw } from './move.js';
 // Five pages live side by side; everything opened from them stacks on top, each with its own address so the phone's back gesture works.
 export const TABS = ['explore', 'blinks', 'camera', 'chats', 'ads'];
 const PATHS = { explore: '/', blinks: '/blinks', camera: '/camera', chats: '/chats', ads: '/ads' };
-export const home = () => (appCam && keep.get('startcam', true) ? 'camera' : 'explore'); // the iPhone app opens on the camera, unless its owner turned that off
+export const home = () => (appCam && keep.get('camfirst', false) ? 'camera' : 'explore'); // the app opens on the Explore clips; its owner may have it open on the camera instead
 export const nav = createStore({ tab: home(), stack: [], seen: { [home()]: true }, bare: false, eye: false, peel: false, hold: false }); // hold: somebody has just signed up, and the first steps come before the pages; eye: the camera is in sight while the row of sections moves; peel: the page on top is being drawn away
 let key = 0; const URLS = { chat: (p) => `/c/${p.id}`, user: (p) => `/u/${p.name || p.id}`, place: (p) => `/p/${p.id}`, story: (p) => (p.id ? `/s/${p.id}` : null), ad: (p) => `/ad/${p.id}`, me: () => '/me', map: () => '/map', places: () => '/places', plus: () => '/plus', merchant: () => '/merchant', notes: () => '/notes', friends: () => '/friends', myads: () => '/ads/mine', myad: (p) => `/ads/mine/${p.id}`, topup: () => '/ads/topup', settings: (p) => `/settings${p?.page ? '/' + p.page : ''}`, camera: () => '/camera' };
 const urlOf = (s) => { const t = s.stack.at(-1); return (t && URLS[t.name]?.(t.p)) || (t ? location.pathname : PATHS[s.tab]); };
