@@ -26,9 +26,9 @@ def part(x, sr, want, begin):
     why = 'from the beginning'; start = a0
     if begin == 'auto' and b0 - a0 > want * 1.25:
         F = np.vstack([librosa.util.normalize(librosa.feature.mfcc(y=x, sr=sr, n_mfcc=13), axis=1), librosa.util.normalize(librosa.feature.chroma_stft(y=x, sr=sr), axis=1)]); k = 43; m = F.shape[1] // k; G = F[:, :m * k].reshape(F.shape[0], m, k).mean(2); bs = librosa.segment.agglomerative(G, max(4, min(14, int(dur / 14)))) * k * 512 / sr
-        cand = [a0] + [float(b) for b in bs if a0 + 3 < b < b0 - want * 0.9]; score = lambda b: mean(b, b + min(25, want)) + 0.35 * (mean(b, b + 7) - mean(max(0, b - 7), b)) - 0.006 * b; start = max(cand, key=score); why = 'part at %.1f of %s' % (start, [round(c) for c in cand])
+        cand = [a0] + [float(b) for b in bs if a0 + 3 < b < b0 - want * 0.9]; jump = lambda b: 0 if b < a0 + 7 else float(np.clip(mean(b, b + 6) - mean(b - 6, b), -6, 8)); score = lambda b: mean(b, b + min(22, want)) + 0.45 * jump(b) - 0.008 * b; start = max(cand, key=score); why = 'part at %.1f of %s' % (start, [round(c) for c in cand])
         if start != a0 and len(beats): start = onset(float(beats[np.argmin(abs(beats - start))]))
-    elif isinstance(begin, (int, float)): start = float(begin); why = 'as told'; start = onset(float(beats[np.argmin(abs(beats - start))])) if len(beats) else start
+    elif isinstance(begin, (int, float)) and begin > 0: start = float(begin); why = 'as told'; start = onset(float(beats[np.argmin(abs(beats - start))])) if len(beats) else start
     end = min(b0, start + want); 
     if b0 - start <= min(59.5, want * 1.18): end = b0; tail = 'its own end'
     elif len(beats) > 8:
@@ -49,13 +49,13 @@ for p in picks:
         if lic not in FREE: print('NOT FREE', p['key'], lic, flush=True); continue
         f = TMP / (p['key'] + '.src'); sh('curl', '-sSfL', '--retry', '4', '--retry-delay', '6', '-A', UA, '-o', str(f), u); fx = p['cat'] in ('fx', 'nature'); x = load(f, 22050)
         if fx: a, b = edges(x, 22050); a = max(0, a - 0.02) + p.get('skip', 0); b = min(len(x) / 22050, b + 0.12, a + p.get('len', 12)); info = {'whole': round(len(x) / 22050, 1)}; o, w = write(f, a, b, p['key'], p.get('loud', -15), False, min(0.5, (b - a) / 6), '96k')
-        else: a, b, info = part(x, 22050, p.get('len', 42), p.get('from', 0)); o, w = write(f, a, min(b + 0.25, len(x) / 22050), p['key'], -14, True, 1.1, '112k')
-        r = {**p, 'licence': lic, 'link': p.get('link') or page, **w, **info, 'at': [round(a, 2), round(b, 2)], 'tags': tags(o)}
+        else: a, b, info = part(x, 22050, p.get('len', 42), p.get('from', 0)); o, w = write(f, a, min(b + 0.25, len(x) / 22050), p['key'], -14, True, 1.1, '96k')
+        r = {**p, 'licence': lic, 'link': p.get('link') or page, **w, **info, 'at': [round(float(a), 2), round(float(b), 2)], 'tags': tags(o)}
         if p['cat'] == 'song' or p.get('hear'):
             if ear is None:
                 from faster_whisper import WhisperModel
-                ear = WhisperModel('small', device='cpu', compute_type='int8')
-            r['heard'] = ' '.join(s.text.strip() for s in ear.transcribe(str(o), beam_size=5)[0])
+                ear = WhisperModel('large-v3-turbo', device='cpu', compute_type='int8')
+            r['heard'] = ' '.join(s.text.strip() for s in ear.transcribe(load(o, 16000), beam_size=5, condition_on_previous_text=False)[0])
         rows.append(r); f.unlink(); print(f"{p['key']} | {p.get('work') or p['title']} | {r['secs']}s at {r['at']} | {info} | {lic} | {r['tags']}" + (f"\n   heard: {r['heard']}" if 'heard' in r else ''), flush=True)
     except Exception as e: print('FAILED', p['key'], repr(e)[:300], (getattr(e, 'stderr', b'') or b'')[-200:], flush=True)
 json.dump(rows, open(OUT / f'music-{SHARD}.json', 'w'), ensure_ascii=False)
