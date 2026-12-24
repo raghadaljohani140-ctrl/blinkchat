@@ -13,7 +13,7 @@ import { between, gapOf } from '../lib/adserver.js';
 import { learn, odds, tagsIn, watchedPoints } from '../lib/taste.js';
 import { brief, find as findSound, isOpen, partSound, useOf, used } from '../lib/sounds.js';
 import * as talk from '../lib/talk.js';
-import { mostWatched, pool, stale } from '../lib/pool.js';
+import { mostWatched, pool, stale, trend } from '../lib/pool.js';
 
 const LIFE = DAY;
 export function canSee(me, s) {
@@ -85,6 +85,11 @@ GET('/api/stories', { flag: 'stories' }, (c) => {
   const latest = all(`SELECT * FROM stories WHERE ${mineToo} AND user<>?1 AND state='live' AND (expires_at IS NULL OR expires_at>?2) AND created_at>?3 ORDER BY id DESC LIMIT 80`, me, t, day).filter((s) => canSee(me, s)).slice(0, 40).map((s) => ({ ...storyView(s, me), friend: f.has(s.user) || undefined }));
   const top = []; for (const id of mostWatched(t)) { const s = one('SELECT * FROM stories WHERE id=?', id); if (s && canSee(me, s)) top.push(storyView(s, me)); if (top.length === 12) break; }
   return { mine, friends, subs, latest, top, ads: between(c.user, 24), gap: gapOf() };
+});
+GET('/api/stories/trend', { flag: 'stories' }, (c) => { // everything public, the most watched first, page after page
+  const l = trend(now()), kind = oneOf(c.query.kind, ['image', 'video'], ''), no = new Set(all('SELECT story FROM story_views WHERE user=? AND hidden=1', c.me).map((v) => v.story)), list = []; let i = int(c.query.off, 0, 1e6, 0);
+  for (; i < l.length && list.length < 24; i++) { if ((kind && l[i].kind !== kind) || no.has(l[i].id)) continue; const s = one('SELECT * FROM stories WHERE id=?', l[i].id); if (s && canSee(c.me, s)) list.push(storyView(s, c.me)); }
+  return { list, next: i, more: i < l.length };
 });
 GET('/api/stories/new', { flag: 'stories' }, (c) => { // when the newest thing my friends posted, that I have not opened, went out: the point on the section
   const fr = friendIds(c.me); return { at: fr.length ? all(`SELECT * FROM stories WHERE user IN (${marks(fr)}) AND ${LIVE} AND created_at>? AND NOT EXISTS (SELECT 1 FROM story_views v WHERE v.story=stories.id AND v.user=?) ORDER BY id DESC LIMIT 60`, ...fr, now(), now() - 3 * DAY, c.me).find((s) => canSee(c.me, s))?.created_at || 0 : 0 };
