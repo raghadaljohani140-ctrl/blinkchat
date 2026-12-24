@@ -86,10 +86,16 @@ async function over(c, id) {
   await put(c, id, here(id), m.mime); err = null;
   tx(() => { run('DELETE FROM store_todo WHERE id=?', id); if (run('UPDATE media SET away=1 WHERE id=?', id).changes) run('INSERT OR REPLACE INTO store_here(id,at) VALUES(?,?)', id, now() + cfg.storeWait); /* the copy here goes a little later: whoever is reading it now reads on */ else run('INSERT OR IGNORE INTO store_gone(id,at) VALUES(?,?)', id, now()); /* deleted here while it was on its way */ });
 }
+async function fetched(c, id, size) { // the whole of it, into a file of its own
+  const r = await ask(c, 'GET', id, { raw: true }), tmp = path.join(TMP, 'b' + rid(12)); try {
+    await new Promise((ok, no) => { const o = fs.createWriteStream(tmp, { mode: 0o600 }); r.on('error', no); r.on('aborted', () => no(new StoreError(0, 'Cut', 'cut off'))); o.on('error', no); o.on('finish', ok); r.pipe(o); }); if (fs.statSync(tmp).size !== size) throw new StoreError(0, 'Incomplete', id); return tmp;
+  } catch (e) { fs.rm(tmp, { force: true }, () => {}); throw e; }
+}
+/** A copy of what lies there, to be read here once. Whoever asked deletes it. */
+export async function borrow(id) { const c = conf(), m = one('SELECT size FROM media WHERE id=? AND away=1', id); if (!c || !m) return null; try { return await fetched(c, id, m.size); } catch (e) { log('store', String(e?.message || e)); return null; } }
 async function back(c, id) {
   const m = one('SELECT size FROM media WHERE id=? AND away=1', id); if (!m) return; const s = fs.statfsSync(cfg.dataDir); if (s.bavail * s.bsize - m.size < Math.max(cfg.minFree, s.blocks * s.bsize * 0.05)) throw new StoreError(0, 'Full', 'no room here');
-  const r = await ask(c, 'GET', id, { raw: true }), tmp = path.join(TMP, 'b' + rid(12)); try {
-    await new Promise((ok, no) => { const o = fs.createWriteStream(tmp, { mode: 0o600 }); r.on('error', no); r.on('aborted', () => no(new StoreError(0, 'Cut', 'cut off'))); o.on('error', no); o.on('finish', ok); r.pipe(o); }); if (fs.statSync(tmp).size !== m.size) throw new StoreError(0, 'Incomplete', id);
+  const tmp = await fetched(c, id, m.size); try {
     fs.mkdirSync(path.dirname(here(id)), { recursive: true, mode: 0o700 }); fs.renameSync(tmp, here(id)); tx(() => { run('UPDATE media SET away=0 WHERE id=?', id); run('DELETE FROM store_here WHERE id=?', id); run('INSERT OR IGNORE INTO store_gone(id,at) VALUES(?,?)', id, now()); }); err = null;
   } finally { fs.rm(tmp, { force: true }, () => {}); }
 }

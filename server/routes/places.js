@@ -1,7 +1,7 @@
 import { all, count, one, run, tx, val } from '../db.js';
 import { DAY, bad, dayOf, denied, fail, fold, int, json, km, like, notFound, now, num, oneOf, phone, point, strDay, text, webUrl, latinDigits } from '../lib/util.js';
 import { DEL, GET, PATCH, POST } from '../lib/http.js';
-import { card, friendIds, isBest, isPlus, owner, points, prefs, user } from '../lib/people.js';
+import { card, friendIds, isBest, isPlus, owner, points, prefs, shown, user } from '../lib/people.js';
 import { emit, online } from '../lib/live.js';
 import * as media from '../lib/media.js';
 import { note } from '../lib/notify.js';
@@ -19,7 +19,7 @@ GET('/api/map/friends', { flag: 'map' }, (c) => {
   for (const id of friendIds(c.me)) {
     const l = one('SELECT * FROM locations WHERE user=? AND at>?', id, now() - DAY); if (!l) continue;
     const u = user(id), p = prefs(u).privacy; if (u.state !== 'active') continue;
-    if (p.location === 'friends' || (p.location === 'best' && isBest(id, c.me)) || (p.location === 'custom' && p.people.includes(c.me))) out.push({ user: card(u), lat: l.lat, lng: l.lng, at: l.at, icon: isPlus(u) ? prefs(u).mapIcon : '', online: online(id) });
+    if (p.location === 'friends' || (p.location === 'best' && isBest(id, c.me)) || (p.location === 'custom' && p.people.includes(c.me))) out.push({ user: card(u), lat: l.lat, lng: l.lng, at: l.at, icon: isPlus(u) ? prefs(u).mapIcon : '', online: online(id) && shown(u) });
   }
   const mine = one('SELECT lat,lng,at FROM locations WHERE user=?', c.me);
   return { list: out, mode: prefs(c.user).privacy.location, mine: mine || null };

@@ -1,6 +1,6 @@
 // Heavy files in a store that speaks S3 (Cloudflare R2): against a stand-in that checks every signature by itself, the way the store does.
 import test, { after, before } from 'node:test'; import assert from 'node:assert/strict'; import crypto from 'node:crypto'; import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import { DatabaseSync } from 'node:sqlite';
-import { Client, befriend, join, jpeg, mp4, startServer } from './helper.mjs';
+import { Client, ROOT, befriend, join, jpeg, mp4, startServer } from './helper.mjs';
 const eq = assert.equal, nap = (ms) => new Promise((ok) => setTimeout(ok, ms)), until = async (what, fn) => { for (let i = 0; i < 200; i++) { if (await fn()) return; await nap(50); } assert.fail('did not happen: ' + what); };
 const ID = '0123456789abcdef0123456789abcdef', KEY = 'ab'.repeat(32), sha = (d) => crypto.createHash('sha256').update(d).digest('hex'), mac = (k, d) => crypto.createHmac('sha256', k).update(d).digest(), box = new Map(), seen = []; let down = false, cut = false, store, S, owner, a, b, c, conv;
 function honest(q) { // what Amazon's documents say a server does, from the request as it arrived
@@ -40,6 +40,10 @@ test('what is here goes over, whole, and leaves the server; the same people may 
 test('whoever may see it is told where it lies, and asks there without a detour', async () => {
   const s = (await b.get('/api/stories/' + old.s)).story.media; assert.ok(s.url.startsWith(url() + '/blinkchat/' + old.m + '?')); assert.ok(s.till > Date.now() + 3500e3 && s.till <= Date.now() + 7200e3); const got = await fetch(s.url, { headers: { range: 'bytes=0-3' } }); eq(got.status, 206); eq((await b.get('/api/stories/' + old.s)).story.media.url, s.url, 'the same within the hour');
   assert.ok((await b.get('/api/explore')).list.find((x) => x.id === old.s).media.url); eq((await c.get('/api/stories/' + priv.s)).status, 404); const snap = await a.upload(jpeg()); eq(snap.url, undefined, 'what is here has no other address');
+});
+test('the voice of a video that lies in the store can still be saved, and nothing of it stays behind here', async () => {
+  const m = (await a.upload(fs.readFileSync(path.join(ROOT, 'tests/films/whole.mp4')), 'video')).id, s = (await a.ok(a.post('/api/stories', { media: m, audience: 'public' }))).story; await until('over', () => away(m) === 1 && !fs.existsSync(file(m)));
+  const r = await a.ok(a.post(`/api/stories/${s.id}/sound`, { title: 'من بعيد' })); eq(r.sound.title, 'من بعيد'); eq(fs.readdirSync(path.join(S.dir, 'tmp')).length, 0); await until('the sound goes over as well', () => away(r.sound.media) === 1); eq((await bytes(b, `/media/${r.sound.media}`)).d.toString('latin1', 4, 12), 'ftypM4A ');
 });
 test('snaps and the pictures of a chat stay here, a video in a chat goes', async () => {
   const snap = (await a.upload(mp4(), 'video')).id, pic = (await a.upload(jpeg())).id, vid = (await a.upload(mp4(), 'video')).id, face = (await a.upload(jpeg())).id; await a.ok(a.post('/api/snaps', { media: snap, users: [b.id] })); await a.ok(a.post(`/api/chats/${conv}/messages`, { kind: 'image', media: pic })); await a.ok(a.post(`/api/chats/${conv}/messages`, { kind: 'video', media: vid })); await a.ok(a.patch('/api/me', { avatar: face })); await until('the video went', () => away(vid) === 1); await nap(400); for (const x of [snap, pic, face]) { eq(away(x), 0); assert.ok(fs.existsSync(file(x))); assert.ok(!box.has(x)); }

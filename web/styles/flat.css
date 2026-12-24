@@ -3,7 +3,7 @@
    This file comes last, over all the others: take it out of all.css and the plates are back. */
 :root {
   --card: var(--bg); --line: #d8c7ee; --field: transparent; --soft: #e9def8; --shadow: 0 0 0 0 transparent; --lift: 0 0 0 0 transparent; --glow: 0 0 0 0 transparent;
-  --edge: inset 0 0 0 1.5px var(--line); --ring: inset 0 0 0 2px var(--fill); --under: max(var(--sab), 8px); --navb: calc(var(--under) - 2px); --tabs: calc(56px + var(--under));
+  --edge: inset 0 0 0 1.5px var(--line); --ring: inset 0 0 0 2px var(--fill); --under: max(var(--sab), 8px); --navb: calc(var(--under) - 2px); --bar: calc(54px + var(--under)); --tabs: calc(var(--bar) + 2px);
   --onpic: drop-shadow(0 1px 3px rgba(20, 6, 29, .6));
 }
 [data-theme=dark] { --line: #4c3066; --soft: #2a1340; }
@@ -37,8 +37,9 @@
 .bigp, .noffer > b, .pctb { background: none; color: var(--ink); box-shadow: var(--ring); } .names .h { background: none; color: var(--ink); }
 
 /* ---- the bar at the foot belongs to the page: no plate, no shadow, and where one is has the orange line */
-.tabbar { inset-inline: 0; bottom: 0; height: calc(54px + var(--under)); padding: 5px 10px var(--under); border-radius: 0; background: var(--bg); box-shadow: inset 0 1px 0 var(--line); }
-.tabbar button { height: 44px; border-radius: 22px; } .tabbar .on { background: none; color: var(--ink); box-shadow: var(--ring); } .tabbar.dark { background: none; box-shadow: none; } .tabbar.dark button { color: #fff; } .tabbar.dark .pip, .cam .mebtn .bub { box-shadow: none; } [data-theme=dark] .tabbar:not(.dark) { box-shadow: inset 0 1px 0 var(--line); }
+/* the bar has the colour of the page over it: black with the camera and the clips, the page's own everywhere else */
+.tabbar { inset-inline: 0; bottom: 0; height: var(--bar); padding: 5px 10px var(--under); border-radius: 0; background: var(--bg); box-shadow: inset 0 1px 0 var(--line); }
+.tabbar button { height: 44px; border-radius: 22px; } .tabbar.dark, [data-theme=dark] .tabbar.dark { background: var(--night); box-shadow: none; } .tabbar.dark button { color: #fff; } .tabbar.dark .pip, .cam .mebtn .bub { box-shadow: none; } [data-theme=dark] .tabbar:not(.dark) { box-shadow: inset 0 1px 0 var(--line); }
 .home:has(.p-ads.on .around) .tabbar, [data-theme=dark] .home:has(.p-ads.on .around) .tabbar { background: var(--bg); box-shadow: inset 0 1px 0 var(--line); }
 
 /* ---- on a photo, a film or the camera: white signs that stand on the picture itself */

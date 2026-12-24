@@ -1,7 +1,7 @@
 import { all, one, run, tx, val } from '../db.js';
 import { DAY, bad, dayOf, fail, int, json, like, notFound, now, oneOf, text } from '../lib/util.js';
 import { DEL, GET, POST } from '../lib/http.js';
-import { alive, areFriends, blocked, card, counts, friendIds, friendRow, isPlus, lostRun, owner, pair, prefs, rel, seenFor, user } from '../lib/people.js';
+import { alive, areFriends, blocked, card, counts, friendIds, friendRow, isPlus, lostRun, owner, pair, prefs, rel, seenFor, shown, user } from '../lib/people.js';
 import { attach, emit, online, onPresence } from '../lib/live.js';
 import { list as noteList, note, unread } from '../lib/notify.js';
 import { checkEndpoint, push } from '../lib/push.js';
@@ -17,10 +17,10 @@ GET('/api/events', { always: true, stream: true }, (c) => {
   delivered(c.me);
 });
 onPresence((id, on) => {
-  const u = user(id); if (!u || !prefs(u).privacy.activity || prefs(u).privacy.seen === 'nobody') return;
+  const u = user(id); if (!u || !shown(u)) return;
   emit(friendIds(id), 'here', { user: id, on });
 });
-GET('/api/online', (c) => ({ list: friendIds(c.me).filter((id) => online(id) && prefs(user(id)).privacy.activity && prefs(user(id)).privacy.seen !== 'nobody') }));
+GET('/api/online', (c) => ({ list: friendIds(c.me).filter((id) => online(id) && shown(user(id))) }));
 
 // ---- finding people
 export const target = (c, key = 'id') => { const u = alive(int(c.params[key], 1, 1e12)); if (!u || (u.state !== 'active' && !c.user.admin_role)) notFound('الحساب غير موجود'); return u; };

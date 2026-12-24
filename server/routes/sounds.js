@@ -3,24 +3,24 @@ import { DAY, denied, fail, fold, int, like, notFound, now, num, oneOf, text } f
 import { DEL, GET, PATCH, POST } from '../lib/http.js';
 import * as media from '../lib/media.js';
 import { KINDS, credits, dropSound, find, free, soundView, users, wave } from '../lib/sounds.js';
-import { blockedIds, prefs } from '../lib/people.js';
+import { blockedIds } from '../lib/people.js';
 import { audit } from './admin.js';
 
 // ---- the sounds somebody can choose from: what is used most, what is new, what they kept and what they made themselves
 GET('/api/sounds', { flag: 'stories' }, (c) => {
   const tab = oneOf(c.query.tab || 'hot', ['hot', 'new', 'mine', 'saved'], 'hot'), cat = oneOf(c.query.cat || '', ['', ...KINDS], ''), q = fold(c.query.q || ''), off = int(c.query.off, 0, 4000, 0), out = blockedIds(c.me), a = []; let w = "s.state='live'", by = 's.uses DESC, s.key IS NULL, s.rank, s.created_at DESC, s.id DESC', join = '';
-  if (tab === 'mine') { w += ' AND s.owner=?'; a.push(c.me); by = 's.id DESC'; } else if (tab === 'saved') { join = 'JOIN sound_saves v ON v.sound=s.id AND v.user=?'; a.push(c.me); w += ' AND (s.open=1 OR s.owner=?)'; a.push(c.me); by = 'v.at DESC'; } else w += ' AND s.open=1'; if (tab !== 'mine') { w += ' AND (s.owner IS NULL OR s.owner=? OR EXISTS (SELECT 1 FROM users o WHERE o.id=s.owner AND o.open=1))'; a.push(c.me); }
+  if (tab === 'mine') { w += ' AND s.owner=? AND s.picked=1'; a.push(c.me); by = 's.id DESC'; } else if (tab === 'saved') { join = 'JOIN sound_saves v ON v.sound=s.id AND v.user=?'; a.push(c.me); w += ' AND (s.open=1 OR s.owner=?)'; a.push(c.me); by = 'v.at DESC'; } else w += ' AND s.open=1'; if (tab !== 'mine') { w += ' AND (s.owner IS NULL OR s.owner=? OR EXISTS (SELECT 1 FROM users o WHERE o.id=s.owner AND o.open=1))'; a.push(c.me); }
   if (tab === 'new') by = 's.created_at DESC, s.id DESC'; if (cat) { w += ' AND s.cat=?'; a.push(cat); } if (q) { w += " AND (s.search LIKE ? ESCAPE '\\' OR s.owner IN (SELECT id FROM users WHERE search LIKE ? ESCAPE '\\'))"; a.push(like(q), like(q)); }
   if (out.length) { w += ` AND (s.owner IS NULL OR s.owner NOT IN (${marks(out)}))`; a.push(...out); }
   const rows = all(`SELECT s.* FROM sounds s ${join} WHERE ${w} ORDER BY ${by} LIMIT 31 OFFSET ?`, ...a, off); return { list: rows.slice(0, 30).map((s) => soundView(s, c.me)), more: rows.length > 30, next: off + 30 };
 });
 GET('/api/sounds/credits', () => ({ list: credits() }));
 GET('/api/sounds/:id', { flag: 'stories' }, (c) => { const s = find(c.params.id, c.me, c.user); return { sound: soundView(s, c.me), people: s.owner === c.me ? users(s.id) : undefined }; });
-// one's own: a recording, a file of the phone, or the voice of a video that was just posted (story)
+// one's own: a recording, a file of the phone, or the voice of a video of theirs (story) that the server could not take out itself, because they want it saved (keep)
 POST('/api/sounds', { flag: 'stories', limit: [40, 3600] }, (c) => {
   const b = c.body, f = media.take(c, b.media, ['audio']), secs = num(b.secs ?? f.secs, 0.3, 600, 0), title = text(b.title, 60, { name: 'اسم الصوت', open: true }) || 'صوت أصلي'; if (!secs) fail(400, 'bad_input', 'التسجيل غير صالح');
-  const st = b.story ? one('SELECT * FROM stories WHERE id=? AND user=?', int(b.story, 1, 1e12), c.me) : null; if (b.story && !st) notFound(); if (st && one('SELECT 1 FROM sounds WHERE from_story=?', st.id)) fail(409, 'exists', 'الصوت موجود');
-  const id = Number(run('INSERT INTO sounds(media,owner,title,search,secs,wave,open,from_story,created_at) VALUES(?,?,?,?,?,?,?,?,?)', f.id, c.me, title, fold(title), secs, wave(b.wave), st && st.audience === 'public' && (b.open ?? prefs(c.user).story.sound) ? 1 : 0, st?.id ?? null, now()).lastInsertRowid); if (b.open === false) free(id, false);
+  const st = b.story ? one('SELECT * FROM stories WHERE id=? AND user=?', int(b.story, 1, 1e12), c.me) : null; if (b.story && !st) notFound(); if (st && !b.keep) fail(409, 'ask', 'احفظ الصوت من خيارات المقطع'); if (st && one('SELECT 1 FROM sounds WHERE from_story=?', st.id)) fail(409, 'exists', 'الصوت موجود');
+  const id = Number(run('INSERT INTO sounds(media,owner,title,search,secs,wave,open,from_story,created_at) VALUES(?,?,?,?,?,?,?,?,?)', f.id, c.me, title, fold(title), secs, wave(b.wave), st && ['public', 'followers'].includes(st.audience) && c.user.open ? 1 : 0, st?.id ?? null, now()).lastInsertRowid);
   media.link(f.id, 'sound', id); if (st && !st.sound) run('UPDATE stories SET sound=?, sound_in=1 WHERE id=?', id, st.id); return { sound: soundView(one('SELECT * FROM sounds WHERE id=?', id), c.me) };
 });
 POST('/api/sounds/:id/save', { limit: [120, 600] }, (c) => {

@@ -167,6 +167,16 @@ export function importFile(file, { owner = null, kind = 'image', mime = 'image/j
   return id;
 }
 
+/** A file the server has made for somebody out of one of theirs. */
+export function importData(data, { owner, kind, mime, secs = null }) {
+  const id = rid(18); fs.mkdirSync(path.dirname(fileOf(id)), { recursive: true, mode: 0o700 }); fs.writeFileSync(fileOf(id), data, { mode: 0o600 });
+  run('INSERT INTO media(id,owner,kind,mime,size,secs,created_at) VALUES(?,?,?,?,?,?,?)', id, owner, kind, mime, data.length, secs, now()); return id;
+}
+/** Lets fn read a file, wherever it lies: what has gone over to the store is fetched for that moment. null: it is not to be had. */
+export async function reading(id, fn) {
+  if (fs.existsSync(fileOf(id))) return fn(fileOf(id)); const t = one('SELECT away FROM media WHERE id=?', id)?.away ? await store.borrow(id) : null; if (!t) return null; try { return fn(t); } finally { fs.rmSync(t, { force: true }); }
+}
+
 export function info(id) {
   const m = id && one('SELECT id,kind,w,h,secs,thumb,away FROM media WHERE id=?', id);
   return m ? { id: m.id, kind: m.kind, w: m.w, h: m.h, secs: m.secs, thumb: !!m.thumb, ...(m.away ? store.direct(m.id) : {}) } : null;

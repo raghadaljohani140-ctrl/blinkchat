@@ -1,5 +1,5 @@
 import { all, count, marks, one, run, tx, val } from '../db.js';
-import { DAY, HOUR, ageFrom, bad, dayOf, denied, fail, fold, int, like, notFound, now, oneOf, text } from '../lib/util.js';
+import { DAY, HOUR, ageFrom, bad, dayOf, denied, fail, fold, int, like, log, notFound, now, oneOf, text } from '../lib/util.js';
 import { DEL, GET, PATCH, POST } from '../lib/http.js';
 import { areFriends, blocked, card, follows, friendIds, isBest, isPlus, points, prefs, user } from '../lib/people.js';
 import { emit } from '../lib/live.js';
@@ -11,7 +11,7 @@ import { can } from '../lib/auth.js';
 import { S } from '../lib/settings.js';
 import { between, gapOf } from '../lib/adserver.js';
 import { learn, odds, tagsIn, watchedPoints } from '../lib/taste.js';
-import { brief, find as findSound, isOpen, partSound, useOf, used } from '../lib/sounds.js';
+import { brief, find as findSound, isOpen, keepVoice, partSound, soundView, useOf, used } from '../lib/sounds.js';
 import * as talk from '../lib/talk.js';
 import { mostWatched, pool, stale, trend } from '../lib/pool.js';
 import { ten, watched } from '../lib/ten.js';
@@ -49,7 +49,7 @@ export function forGuest(id) {
   const s = openNow('id', id), m = s && media.info(s.media); if (!m) return null;
   return { kind: 'story', user: card(user(s.user)), text: s.caption, media: m, fx: s.fx || undefined, overlay: s.overlay || undefined, sound: brief(s.sound, s.sound_at, s.sound_in), pic: m.thumb || m.kind === 'image' ? `/media/${m.id}${m.thumb ? '/thumb' : ''}` : undefined };
 }
-POST('/api/stories', { flag: 'stories', limit: [40, 3600] }, (c) => {
+POST('/api/stories', { flag: 'stories', limit: [40, 3600] }, async (c) => {
   const b = c.body, f = media.take(c, b.media, ['image', 'video']), o = media.take(c, b.overlay, ['image'], { optional: true });
   let audience = oneOf(b.audience, ['friends', 'best', 'followers', 'public'], prefs(c.user).privacy.story);
   if (audience === 'public' && !c.user.open) fail(403, 'closed', (ageFrom(c.user.birth) ?? 18) < 18 ? 'النشر العام لعمر 18 وأكبر' : 'فعّل الملف العام من الإعدادات عشان تنشر للجميع');
@@ -63,11 +63,17 @@ POST('/api/stories', { flag: 'stories', limit: [40, 3600] }, (c) => {
     return id;
   });
   points(c.me, 1); count('story', 1, dayOf()); count(f.kind === 'video' ? 'video' : 'photo', 1, dayOf());
+  let voice; if (b.voice === true && !snd && f.kind === 'video' && ['public', 'followers'].includes(audience)) try { voice = (await keepVoice(one('SELECT * FROM stories WHERE id=?', id), { title: text(b.name, 60, { name: 'اسم الصوت', open: true }), open: true })) ? undefined : 'ask'; } catch (x) { voice = 'none'; if (x?.code !== 'silent') log('voice', String(x?.message || x)); } // its maker wants the sound of it saved
   const s = one('SELECT * FROM stories WHERE id=?', id), fr = friendIds(c.me).filter((x) => canSee(x, s));
   emit([...fr, c.me], 'story', { user: c.me });
   for (const x of fr) if (isBest(x, c.me)) note(x, 'story', { actor: c.me, title: 'نشر بلينكس جديدة', link: `/s/${id}` });
   if (place) for (const x of all('SELECT user FROM place_follows WHERE place=? AND user<>? LIMIT 5000', place, c.me)) if (audience === 'public' && one('SELECT owner FROM places WHERE id=?', place).owner === c.me) note(x.user, 'story', { actor: c.me, title: 'نشر بلينكس من مكان تتابعه', link: `/s/${id}`, silent: true });
-  return { story: storyView(s, c.me) };
+  return { story: storyView(s, c.me), voice };
+});
+// the sound of a video of mine, saved under my name: others can use it from then on, and it stays when the video is gone
+POST('/api/stories/:id/sound', { limit: [40, 3600] }, async (c) => {
+  const s = find(c), had = s.sound && brief(s.sound, 0, 1); if (s.user !== c.me) denied(); if (s.kind !== 'video' || had) bad(had ? 'المقطع عليه صوت محفوظ' : 'هذا المقطع بدون صوت');
+  const x = await keepVoice(s, { title: text(c.body.title, 60, { name: 'اسم الصوت', open: true }), open: true }); return x ? { story: storyView(one('SELECT * FROM stories WHERE id=?', s.id), c.me), sound: soundView(x, c.me) } : { voice: 'ask' };
 });
 
 // ---- the "البلينكسات" page

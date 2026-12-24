@@ -9,7 +9,7 @@ export const PREFS = {
   notify: { messages: true, snaps: true, streaks: true, stories: true, friends: true, likes: true, comments: true, ads: true, news: true, preview: true },
   sound: { ring: 'classic', note: 'blink' },
   camera: { mirror: true, keep: false, mode: 'replay', secs: 0 },
-  story: { autosave: true, comments: 'everyone', sound: true },
+  story: { autosave: true, comments: 'everyone', sound: false },
   ads: { personal: true },
 };
 const CHOICES = {
@@ -95,10 +95,11 @@ export function rel(me, other) {
   const state = !f ? 'none' : f.state === 'accepted' ? 'friends' : f.asked_by === me ? 'sent' : 'got';
   return { friend: state, best: state === 'friends' && !!(me < other ? f.best_a : f.best_b), streak: streak(f), restore: lostRun(f), following: follows(me, other), blocked: !!b };
 }
+/** Whether this person lets friends see the green dot and when they were here last. */
+export const shown = (u) => { const p = prefs(u).privacy; return p.activity && p.seen !== 'nobody'; };
 export function seenFor(u, viewer) {
-  const p = prefs(u);
   if (u.id === viewer) return { online: true, seen: now() };
-  if (!p.privacy.activity || p.privacy.seen === 'nobody' || !areFriends(u.id, viewer)) return { online: false, seen: 0 };
+  if (!shown(u) || !areFriends(u.id, viewer)) return { online: false, seen: 0 };
   return { online: online(u.id), seen: u.seen_at };
 }
 export const counts = (id) => ({

@@ -4,7 +4,7 @@ import { DAY, HOUR, fail, json, notFound, now } from './util.js';
 import { emit, online } from './live.js';
 import { push } from './push.js';
 import * as media from './media.js';
-import { areFriends, blocked, card, isPlus, lastHours, pair, points, prefs, snapSent, streak, friendRow, user, lostRun } from './people.js';
+import { areFriends, blocked, card, isPlus, lastHours, pair, points, prefs, snapSent, streak, friendRow, user, lostRun, shown } from './people.js';
 
 export const member = (conv, me) => one('SELECT * FROM members WHERE conv=? AND user=?', conv, me);
 export const memberIds = (conv) => all('SELECT user FROM members WHERE conv=?', conv).map((r) => r.user);
@@ -110,7 +110,7 @@ export function convView(c, me, u = user(me)) {
     const x = user(o); out.user = card(x);
     const f = friendRow(me, o); out.streak = streak(f); if (lastHours(f)) out.ends = true; const lost = lostRun(f); if (lost) out.lost = lost;
     out.friend = f?.state === 'accepted';
-    out.online = out.friend && online(o) && prefs(x).privacy.activity;
+    out.online = out.friend && online(o) && shown(x);
   } else { out.name = c.name; out.avatar = c.avatar; out.owner = c.owner; out.size = val('SELECT COUNT(*) FROM members WHERE conv=?', c.id); }
   const last = one('SELECT * FROM messages WHERE conv=? AND id>? AND deleted=0 AND (expires_at IS NULL OR expires_at>?) ORDER BY id DESC LIMIT 1', c.id, m.cleared_id, now());
   if (last) {

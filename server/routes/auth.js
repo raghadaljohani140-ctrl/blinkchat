@@ -3,8 +3,8 @@ import { DAY, ageFrom, bad, dayOf, denied, email, fail, fold, json, latinDigits,
 import { DEL, GET, PATCH, POST, forget, limit } from '../lib/http.js';
 import { S, save } from '../lib/settings.js';
 import { checkPass, checkTotp, clearCookie, endOthers, endSession, hashPass, makeCode, newTotp, startSession, useCode } from '../lib/auth.js';
-import { counts, isPlus, mergePrefs, owner, pair, prefs, user } from '../lib/people.js';
-import { dropUser } from '../lib/live.js';
+import { counts, friendIds, isPlus, mergePrefs, owner, pair, prefs, shown, user } from '../lib/people.js';
+import { dropUser, emit, online } from '../lib/live.js';
 import { look, mustBeFree } from '../lib/names.js';
 import { mailOn, sendMail } from '../lib/mail.js';
 import * as media from '../lib/media.js';
@@ -195,11 +195,11 @@ export function lookRule(v) { const o = {}; for (const [k, n] of Object.entries(
 // The iPhone app knows the Team ID it was signed with, and our links open in it only once Apple finds that here (index.js, links). It is taken from the owner's own phone, and only while there is none
 POST('/api/me/team', { limit: [6, 3600] }, (c) => { const t = String(c.body.team || ''); if (c.user.admin_role !== 'owner') denied(); if (!/^[A-Z0-9]{10}$/.test(t)) bad('Team ID غير صحيح'); if (!S().apple.teamId) save('apple', { ...S().apple, teamId: t }); return { links: true }; });
 PATCH('/api/me/prefs', (c) => {
-  const { prefs: p, needPlus } = mergePrefs(c.user, c.body);
-  run('UPDATE users SET prefs=? WHERE id=?', JSON.stringify(p), c.me);
+  const { prefs: p, needPlus } = mergePrefs(c.user, c.body), dot = shown(c.user);
+  run('UPDATE users SET prefs=? WHERE id=?', JSON.stringify(p), c.me); const u = user(c.me); if (shown(u) !== dot && online(c.me)) emit(friendIds(c.me), 'here', { user: c.me, on: !dot }); // the green dot goes, or comes, at once
   if (p.privacy.location === 'ghost') run('DELETE FROM locations WHERE user=?', c.me);
   if (needPlus.length) fail(402, 'plus', 'هذا الاختيار ضمن BLINKCHAT PLUS');
-  return { user: meView(user(c.me)) };
+  return { user: meView(u) };
 });
 PATCH('/api/me/username', { limit: [6, 3600] }, (c) => {
   const last = val("SELECT MAX(created_at) FROM audit WHERE admin=? AND action='me.username'", c.me);
