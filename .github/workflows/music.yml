@@ -1,0 +1,34 @@
+# Free music cut to a minute at most, for the library of the app. What comes out waits on a side branch (sounds-2), nothing goes to main.
+name: Music
+on:
+  push:
+    branches: [mailfix]
+    paths: ['tools/music/**', '.github/workflows/music.yml']
+permissions:
+  contents: write
+jobs:
+  cut:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { shard: [0, 1, 2, 3, 4, 5, 6, 7] }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu && pip install -q 'transformers<5' faster-whisper librosa numpy soundfile
+      - run: python3 -u tools/music/music.py tools/music/picks.json
+        env: { SHARD: '${{ matrix.shard }}', SHARDS: '8' }
+      - uses: actions/upload-artifact@v4
+        with: { name: 'music-${{ matrix.shard }}', path: out }
+  keep:
+    needs: cut
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { path: got, merge-multiple: true }
+      - run: |
+          mkdir -p /tmp/k && cp -r got /tmp/k/music && cd /tmp/k && ls music | wc -l && git init -q -b sounds-2 && git add -A && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Music, cut" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" sounds-2

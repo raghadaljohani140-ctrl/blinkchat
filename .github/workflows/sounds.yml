@@ -9,7 +9,7 @@ permissions:
 jobs:
   sounds:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
-      - run: python3 tools/sounds/look.py
+      - run: python3 -u tools/sounds/look.py
