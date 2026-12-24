@@ -49,6 +49,7 @@ function clock() {
   const lit = (e) => { if (/^(IMG|VIDEO|CANVAS)$/.test(e.tagName)) return 0; const s = getComputedStyle(e), m = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)/.exec(s.backgroundImage.includes('gradient') ? s.backgroundImage : s.backgroundColor); return m && (m[4] === undefined || +m[4] > 0.6) ? +m[1] * 0.3 + +m[2] * 0.59 + +m[3] * 0.11 : null; };
   let v = null; for (const e of document.elementsFromPoint(window.innerWidth * 0.3, 6)) { v = lit(e); if (v !== null) break; } native.bar(v === null || v < 140);
 }
+if (native?.bar) bus.on('sky', () => { for (const t of [30, 420]) setTimeout(clock, t); });
 // Pages that begin with a picture under the clock: once it has gone up, a strip in the colour of the page stands behind the clock, and its own colour is chosen again
 let soon = 0; document.addEventListener('scroll', ({ target: b }) => {
   if (!b.classList?.contains('sky')) return; const past = b.scrollTop > b.firstElementChild.offsetHeight - 70; if (past === b.parentElement.classList.contains('past')) return;

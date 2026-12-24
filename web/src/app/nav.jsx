@@ -63,6 +63,6 @@ export function Stack({ screens }) {
   const { stack } = nav.use(), [was, setWas] = useState(stack), [bye, setBye] = useState(null);
   if (was !== stack) { const t = was.at(-1); setWas(stack); setBye(t && stack.length < was.length && !t.away && t.name !== 'camera' && !stack.includes(t) ? t : null); }
   useEffect(() => { document.documentElement.classList.remove('peel'); if (nav.get().peel) nav.set({ peel: false }); }, [stack]);
-  useEffect(() => { if (!bye) return undefined; const t = setTimeout(() => setBye(null), 250); return () => clearTimeout(t); }, [bye]);
+  useEffect(() => { if (!bye) { bus.emit('sky'); return undefined; } /* gone for good: the clock looks again at what lies under it (main.jsx) */ const t = setTimeout(() => setBye(null), 250); return () => clearTimeout(t); }, [bye]);
   return (bye ? [...stack, bye] : stack).map((x, i) => (screens[x.name] ? <Layer key={x.key} x={x} screen={screens[x.name]} top={x !== bye && i === stack.length - 1} bye={x === bye} /> : null));
 }
