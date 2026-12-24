@@ -171,6 +171,8 @@ export const unlink = (scope, ref) => run('DELETE FROM media_refs WHERE scope=? 
 export const unlinkOne = (media, scope, ref) => run('DELETE FROM media_refs WHERE media=? AND scope=? AND ref=?', media, scope, ref);
 export function relink(media, scope, ref) { unlink(scope, ref); link(media, scope, ref); }
 
+// a picture as it is, for the one who reads what people write to the team
+export function bytes(id, most) { const m = one('SELECT mime,size,kind FROM media WHERE id=?', id); if (m?.kind !== 'image' || m.size > most || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(m.mime)) return null; try { return { mime: m.mime, data: fs.readFileSync(fileOf(id)) }; } catch { return null; } }
 export const onDisk = (id) => !!id && fs.existsSync(fileOf(id));
 export function removeFile(id) { for (const t of [false, true]) fs.rmSync(fileOf(id, t), { force: true }); run('DELETE FROM media WHERE id=?', id); }
 // a use disappears with the thing that used the file, however that thing was deleted

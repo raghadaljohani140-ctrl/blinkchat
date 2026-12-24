@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { all, dbFile, one, run, tx, val } from '../db.js';
-import { DAY, HOUR, bad, csvCell, dayOf, dayStart, dayStr, denied, fail, fold, int, json, latinDigits, like, money, notFound, now, num, oneOf, point, text } from '../lib/util.js';
+import { DAY, HOUR, bad, csvCell, dayOf, dayStart, dayStr, denied, fail, fold, int, json, latinDigits, like, money, notFound, now, num, oneOf, point, rid, text } from '../lib/util.js';
 import { DEL, GET, PATCH, POST, avgTime, limit, stats } from '../lib/http.js';
 import { DEFAULTS, S, save } from '../lib/settings.js';
 import { PERMS, can, checkPass, checkTotp, endOthers, endSession, makeCode } from '../lib/auth.js';
-import { alive, card, counts, isPlus, user } from '../lib/people.js';
+import { alive, card, counts, isPlus, pair, user } from '../lib/people.js';
 import { dropUser, emit, emitAll, onlineCount } from '../lib/live.js';
 import { note } from '../lib/notify.js';
 import * as media from '../lib/media.js';
@@ -23,7 +23,8 @@ import { callCount } from './chats.js';
 import { importOsm } from '../lib/osm.js';
 import { checkKey, readKey } from '../lib/apns.js';
 import { demoState } from '../demo.js';
-import { answer, hello, helloPic, tell } from '../lib/host.js';
+import { answer, hello, helloPic, host, tell } from '../lib/host.js';
+import { aiOn, decide, facts, numbers, tryKey } from '../lib/robot.js';
 import { dropComment } from '../lib/talk.js';
 
 export function audit(c, action, target = '', details = '') { run('INSERT INTO audit(admin,action,target,details,ip,created_at) VALUES(?,?,?,?,?,?)', c.me, action, String(target), String(details).slice(0, 500), c.ip, now()); }
@@ -254,10 +255,34 @@ POST('/api/admin/broadcast', { admin: 'broadcast', limit: [10, 3600] }, (c) => {
   let i = 0; const chat = c.body.as === 'chat', step = () => { for (const id of ids.slice(i, i + 200)) if (chat) tell(id, [title, body].filter(Boolean).join('\n')); else note(id, 'news', { title, body, link: '/notes' }); i += 200; if (i < ids.length) setTimeout(step, 250); }; step();
   audit(c, 'broadcast', title, `${ids.length} مستخدم${to === 'city' ? ' · ' + city : ''}${chat ? ' · في المحادثات' : ''}`); return { sent: ids.length };
 });
-GET('/api/admin/tickets', { admin: 'support' }, (c) => { const p = page(c), f = c.query.f === 'closed' ? "state<>'open'" : "state='open'"; return paged(all(`SELECT * FROM tickets WHERE ${f} ORDER BY id DESC LIMIT ? OFFSET ?`, p.size + 1, p.off).map((t) => ({ id: t.id, user: card(user(t.user)), kind: t.kind, body: t.body, media: t.media, pics: all("SELECT media FROM media_refs WHERE scope='ticket' AND ref=?", t.id).map((r) => r.media), state: t.state, reply: t.reply, at: t.created_at })), p.size); });
+// the questions: open (a person has to answer), auto (the robot has answered), closed. Of the chat with the team, what was said since the question began
+const said = (t) => { const h = host(), conv = one('SELECT id FROM convs WHERE pair=?', pair(h, t.user).join(':'))?.id; const from = conv && val('SELECT MIN(id) FROM messages WHERE conv=? AND sender=? AND created_at>=?', conv, t.user, t.created_at - 2000); return from ? all("SELECT sender,body,media,meta FROM messages WHERE conv=? AND id>=? AND deleted=0 AND kind IN ('text','image','sticker') ORDER BY id DESC LIMIT 16", conv, from).reverse().map((m) => ({ me: m.sender === h, auto: /"auto":true/.test(m.meta) || undefined, text: m.body || '', pic: m.media || undefined })) : []; };
+GET('/api/admin/tickets', { admin: 'support' }, (c) => { const p = page(c), f = oneOf(c.query.f || 'open', ['open', 'auto', 'closed'], 'open'); return paged(all('SELECT * FROM tickets WHERE state=? ORDER BY urgent DESC, id DESC LIMIT ? OFFSET ?', f, p.size + 1, p.off).map((t) => ({ id: t.id, user: card(user(t.user)), kind: t.kind, body: t.body, media: t.media, pics: all("SELECT media FROM media_refs WHERE scope='ticket' AND ref=?", t.id).map((r) => r.media), state: t.state, reply: t.reply, auto: t.auto || undefined, note: t.note || undefined, urgent: !!t.urgent || undefined, talk: t.kind === 'chat' ? said(t) : undefined, at: t.created_at })), p.size); });
 POST('/api/admin/tickets/:id', { admin: 'support' }, (c) => { const t = one('SELECT * FROM tickets WHERE id=?', int(c.params.id, 1, 1e12)); if (!t) notFound();
   if (t.kind === 'chat' && c.body.done) { run("UPDATE tickets SET state='closed', handled_by=?, handled_at=? WHERE id=?", c.me, now(), t.id); audit(c, 'ticket.done', t.id); return { ok: true }; } // «thank you» needs no answer
   const reply = text(c.body.reply, 1000, { min: 2, name: 'الرد', lines: true }); run("UPDATE tickets SET state='closed', reply=?, handled_by=?, handled_at=? WHERE id=?", reply, c.me, now(), t.id); if (t.kind === 'chat') answer(t.user, reply); else note(t.user, 'system', { title: 'رد الدعم الفني', body: reply.slice(0, 200), link: '/settings/support' }); audit(c, 'ticket.reply', t.id); return { ok: true }; });
+
+// ---- the robot that answers first: lib/robot.js
+const robot = (u) => { const r = S().robot; return { on: r.on, key: r.key ? '••••' + r.key.slice(-4) : '', cap: r.cap, extra: r.extra, ai: aiOn(), ...numbers(), may: can(u, 'settings'), list: facts(true).map((x) => ({ k: x.k, t: x.t, w: x.w, a: x.a, hand: !!x.hand, off: x.off, own: x.own, changed: x.changed })) }; };
+GET('/api/admin/robot', { admin: 'support' }, (c) => robot(c.user));
+POST('/api/admin/robot', { admin: 'settings', limit: [60, 600] }, async (c) => {
+  const cur = S().robot, out = { ...cur }, b = c.body; let tried; if ('on' in b) out.on = !!b.on; if ('cap' in b) out.cap = num(b.cap, 0, 1000, 5); if ('extra' in b) out.extra = text(b.extra, 3000, { lines: true });
+  if ('key' in b && !/^••••/.test(b.key || '')) { out.key = text(b.key, 400).replace(/\s/g, ''); if (out.key && (out.key.length < 20 || /[^\x21-\x7e]/.test(out.key))) bad('المفتاح غير صحيح. انسخه كامل من صفحة API keys.'); }
+  save('robot', out); if (out.key && out.key !== cur.key) { tried = await tryKey(); if (tried.bad) { save('robot', { ...S().robot, key: cur.key }); bad(tried.say); } } // Anthropic itself says whether the key will do
+  audit(c, 'settings.robot', '', Object.keys(b).join(' ')); return { ...robot(c.user), tried };
+});
+POST('/api/admin/robot/facts', { admin: 'settings', limit: [120, 600] }, (c) => {
+  const r = S().robot, b = c.body, own = [...(r.own || [])], off = new Set(r.off || []), was = facts(true).find((x) => x.k === b.k); if (b.k && !was) notFound(); const k = was?.k || 'm' + rid(8);
+  if ('off' in b) { if (b.off) off.add(k); else off.delete(k); }
+  if ('a' in b) { const x = { k, t: text(b.t, 80, { min: 3, name: 'السؤال' }), w: text(b.w, 800, { name: 'كلمات السؤال' }), a: text(b.a, 1000, { min: 2, name: 'الجواب', lines: true }), hand: !!b.hand }, i = own.findIndex((y) => y.k === k); if (i >= 0) own[i] = x; else { if (own.length >= 150) bad('وصلت 150 سؤال. احذف شي قديم أول.'); own.unshift(x); } }
+  save('robot', { ...r, own, off: [...off] }); audit(c, 'robot.fact', k, b.t || was?.t || ''); return robot(c.user);
+});
+DEL('/api/admin/robot/facts/:k', { admin: 'settings' }, (c) => { const r = S().robot, k = c.params.k; save('robot', { ...r, own: (r.own || []).filter((x) => x.k !== k), off: (r.off || []).filter((x) => x !== k) }); audit(c, 'robot.fact', k, 'حذف'); return robot(c.user); });
+// a talk with it from the panel: nobody else sees it
+POST('/api/admin/robot/try', { admin: 'support', limit: [60, 600] }, async (c) => {
+  const turns = (Array.isArray(c.body.turns) ? c.body.turns : []).slice(-16).map((t) => ({ me: !!t.me, text: String(t.text || '').slice(0, 2000) })).filter((t) => t.text); if (!turns.length || turns.at(-1).me) bad('اكتب رسالة أول'); let i = turns.length; while (i && !turns[i - 1].me) i--;
+  const r = await decide({ u: c.user, turns, said: turns.slice(i).map((t) => t.text).join('\n') }); return { r: r || { reply: 'وصلت رسالتك لفريق بلينك. نقرأها ونرد عليك هنا.', hand: true, by: 'none' }, trouble: numbers().trouble };
+});
 
 // ---- supervisors (owner only)
 GET('/api/admin/team', { admin: 'admins' }, () => ({ list: all("SELECT * FROM users WHERE admin_role IS NOT NULL ORDER BY admin_role='owner' DESC, id").map((u) => ({ ...card(u), role: u.admin_role, perms: u.admin_role === 'owner' ? PERMS : json(u.admin_perms, []), seen: u.seen_at, totp: !!u.totp_on })), perms: PERMS }));

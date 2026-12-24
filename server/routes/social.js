@@ -9,7 +9,7 @@ import { lastApns } from '../lib/apns.js';
 import { delivered, dm, post } from '../lib/chat.js';
 import * as media from '../lib/media.js';
 import { canSee } from './stories.js';
-import { host } from '../lib/host.js';
+import { form, host } from '../lib/host.js';
 
 // ---- live channel
 GET('/api/events', { always: true, stream: true }, (c) => {
@@ -201,10 +201,10 @@ GET('/api/reports', (c) => ({ list: all('SELECT id,kind,reason,state,action,crea
 POST('/api/tickets', { limit: [12, 3600] }, (c) => {
   const f = media.take(c, c.body.media, ['image'], { optional: true });
   const id = Number(run('INSERT INTO tickets(user,kind,body,media,created_at) VALUES(?,?,?,?,?)', c.me, oneOf(c.body.kind, ['bug', 'idea', 'streak', 'safety', 'payment', 'account', 'other'], 'other'), text(c.body.body, 1500, { min: 5, name: 'الرسالة', lines: true }), f?.id || null, now()).lastInsertRowid);
-  if (f) media.link(f.id, 'ticket', id);
+  if (f) media.link(f.id, 'ticket', id); form(c.user, id);
   return { ok: true, id };
 });
-GET('/api/tickets', (c) => ({ list: all('SELECT id,kind,body,state,reply,created_at at,handled_at FROM tickets WHERE user=? AND kind<>\'chat\' ORDER BY id DESC LIMIT 50', c.me) }));
+GET('/api/tickets', (c) => ({ list: all('SELECT id,kind,body,state,reply,auto,created_at at,handled_at FROM tickets WHERE user=? AND kind<>\'chat\' ORDER BY id DESC LIMIT 50', c.me) }));
 
 // ---- uploads and files
 POST('/api/media', { raw: true, stream: true }, (c) => media.upload(c));
