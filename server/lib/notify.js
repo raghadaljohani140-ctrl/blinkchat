@@ -5,7 +5,7 @@ import { emit } from './live.js';
 import { push } from './push.js';
 import { blocked, cardOf, prefs, user } from './people.js';
 
-const GROUP = { friend: 'friends', follow: 'friends', story: 'stories', like: 'likes', comment: 'comments', ad: 'ads', news: 'news', system: null, place: null };
+const GROUP = { friend: 'friends', follow: 'friends', story: 'stories', like: 'likes', sound: 'likes', comment: 'comments', ad: 'ads', news: 'news', system: null, place: null };
 export function note(to, kind, { actor = null, title, body = '', link = '', silent = false } = {}) {
   const u = user(to);
   if (!u || u.state === 'deleted' || u.demo || actor === to || (actor && blocked(to, actor))) return;

@@ -1,14 +1,16 @@
 // Sounds, the way Snapchat has them: a note on the camera and on what was just taken opens the list; what is chosen lies under the photo or the
 // video, and everybody who likes it under somebody's blink can take it from there.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { PiBookmarkSimpleBold, PiBookmarkSimpleFill, PiCheckBold, PiFolderOpenBold, PiMagnifyingGlassBold, PiMicrophoneBold, PiMusicNoteFill, PiMusicNotesFill, PiPauseFill, PiPlayFill, PiSpeakerHighBold, PiSpeakerSlashBold, PiSpeakerSlashFill, PiStopFill, PiTrashBold, PiSwapBold, PiArrowClockwiseBold, PiLeafFill, PiSparkleFill, PiMusicNotesSimpleBold } from 'react-icons/pi';
+import { PiBookmarkSimpleBold, PiBookmarkSimpleFill, PiCheckBold, PiFolderOpenBold, PiMagnifyingGlassBold, PiMicrophoneBold, PiMusicNoteFill, PiMusicNotesFill, PiPauseFill, PiPlayFill, PiSpeakerHighBold, PiSpeakerSlashBold, PiSpeakerSlashFill, PiStopFill, PiTrashBold, PiSwapBold, PiArrowClockwiseBold, PiLeafFill, PiSparkleFill, PiMusicNotesSimpleBold, PiGlobeBold, PiLockBold } from 'react-icons/pi';
 import { api } from '../shared/api.js';
 import { Avatar, Btn, Chips, Empty, IconBtn, Spin, oops, sheet, toast, tryIt, useInfinite } from '../shared/ui.jsx';
-import { buzz, cx, mmss, plural } from '../shared/util.js';
+import { buzz, cx, mmss, n } from '../shared/util.js';
 import { choose } from '../shared/picture.js';
 import { RecTime, startRec } from './rec.jsx';
 import { fromPhone, hear, keepSound, silence } from './tune.js';
 import { go } from './nav.jsx';
+import { me } from './state.js';
+import { freeSound } from './acts.jsx';
 import { appCam } from './lens.js';
 
 export const KINDS = { chill: 'رايق', happy: 'فرح', hype: 'حماس', arabic: 'عربي', beat: 'إيقاع', soft: 'هادي', cinema: 'سينمائي', nature: 'طبيعة', fx: 'مؤثرات' };
@@ -16,12 +18,12 @@ const HUES = { chill: ['#6a5acd', '#2b1b5a'], happy: ['#ffb02e', '#e0533c'], hyp
 export function Cover({ s, size = 48, on, children }) { const [a, b] = HUES[s.cat] || ['#ff6a13', '#2a0f3a']; return <span className={cx('snd-cov', on && 'on')} style={{ width: size, height: size, background: `linear-gradient(145deg, ${a}, ${b})`, fontSize: size * 0.46 }}>{children || (s.cat === 'nature' ? <PiLeafFill /> : s.cat === 'fx' ? <PiSparkleFill /> : <PiMusicNoteFill />)}</span>; }
 export const Bars = () => <span className="eq" aria-hidden="true"><i /><i /><i /><i /></span>;
 // under a blink: what is heard, and the way to it
-export function SoundTag({ s }) { if (!s) return null; const T = s.open ? 'button' : 'span'; return <T className="sndtag" aria-label={s.open ? `الصوت: ${s.title}` : undefined} onClick={s.open ? () => go('sound', { id: s.id }) : undefined}><PiMusicNotesFill /><span className="mq"><span>{s.title}{s.by ? ` · ${s.by}` : ''}</span></span></T>; }
+export function SoundTag({ s }) { if (!s) return null; const on = s.open || s.own === me()?.id, T = on ? 'button' : 'span'; return <T className="sndtag" aria-label={on ? `الصوت: ${s.title}` : undefined} onClick={on ? () => go('sound', { id: s.id }) : undefined}><PiMusicNotesFill /><span className="mq"><span>{s.title}{s.by ? ` · ${s.by}` : ''}</span></span></T>; }
 
 // the last of the buttons beside a blink: what is heard, its cover and bars that move while it sounds. It opens the sound; while all is silent it brings the voice back
 export function Tune({ s, on, loud, setLoud }) {
-  const x = s.sound, own = !x || x.own === s.user.id, tap = () => { if (!loud) setLoud(true); else if (x?.open) go('sound', { id: x.id }); else setLoud(false); };
-  return <button className={cx('tune', on && loud && 'on')} aria-label={!loud ? 'تشغيل الصوت' : x?.open ? `الصوت: ${x.title}` : 'كتم الصوت'} onClick={tap}>{own ? <Avatar u={s.user} s={36} /> : <Cover s={x} size={36}>{' '}</Cover>}{loud ? <Bars /> : <PiSpeakerSlashFill />}</button>;
+  const x = s.sound, own = !x || x.own === s.user.id, page = x && (x.open || x.own === me()?.id), tap = () => { if (!loud) setLoud(true); else if (page) go('sound', { id: x.id }); else setLoud(false); };
+  return <button className={cx('tune', on && loud && 'on')} aria-label={!loud ? 'تشغيل الصوت' : page ? `الصوت: ${x.title}` : 'كتم الصوت'} onClick={tap}>{own ? <Avatar u={s.user} s={36} /> : <Cover s={x} size={36}>{' '}</Cover>}{loud ? <Bars /> : <PiSpeakerSlashFill />}</button>;
 }
 
 export const pickSound = () => sheet((close) => <Sounds close={close} />, { tall: true, cls: 'sndsheet' }).finally(silence);
@@ -33,7 +35,7 @@ function Sounds({ close }) {
   if (rec) return <Record back={() => setRec(false)} use={use} />;
   return <><div className="snd-h"><h3>الأصوات</h3><div className="findw"><PiMagnifyingGlassBold /><input className="in find" type="search" value={t} onChange={(e) => setT(e.target.value)} placeholder="ابحث عن صوت" enterKeyHint="search" /></div><div className="two"><Btn cls="soft" icon={<PiMicrophoneBold />} onClick={() => { stop(); setRec(true); }}>سجّل صوتك</Btn><Btn cls="soft" icon={<PiFolderOpenBold />} busy={busy > 0} onClick={phone}>من جوالك</Btn></div>
     <Chips value={f} onChange={(v) => { stop(); setF(v); }} items={[['hot', 'رائج'], ['new', 'جديد'], ['saved', 'المحفوظة'], ['mine', 'أصواتي'], ...Object.entries(KINDS)].map(([v, label]) => ({ v, label }))} /></div>
-    <div className="snd-l">{q.first ? <div className="center"><Spin big /></div> : q.list.length ? q.list.map((s) => <div key={s.id} className={cx('snd', on === s.id && 'on')}><button className="snd-m" aria-label={`${on === s.id ? 'إيقاف' : 'تشغيل'} ${s.title}`} onClick={() => flip(s)}><Cover s={s} on={on === s.id}>{on === s.id ? <Bars /> : null}</Cover><span className="snd-t"><b>{s.title}</b><small>{s.by}<i>{mmss(s.secs)}</i>{s.uses > 0 && <i>{plural(s.uses, 'بلينكس واحدة', 'بلينكستين', 'بلينكسات', 'بلينكس')}</i>}</small></span></button>{on === s.id ? <Btn cls="gold small" onClick={() => use(s)}>استخدم</Btn> : <IconBtn label={s.saved ? 'إلغاء الحفظ' : 'حفظ الصوت'} onClick={() => save(s)}>{s.saved ? <PiBookmarkSimpleFill className="goldc" /> : <PiBookmarkSimpleBold />}</IconBtn>}</div>)
+    <div className="snd-l">{q.first ? <div className="center"><Spin big /></div> : q.list.length ? q.list.map((s) => <div key={s.id} className={cx('snd', on === s.id && 'on')}><button className="snd-m" aria-label={`${on === s.id ? 'إيقاف' : 'تشغيل'} ${s.title}`} onClick={() => flip(s)}><Cover s={s} on={on === s.id}>{on === s.id ? <Bars /> : null}</Cover><span className="snd-t"><b>{s.title}</b><small>{s.by}<i>{mmss(s.secs)}</i>{s.mine ? <i>{s.open ? 'عام' : 'خاص'}{s.uses > 0 && ` · استخدموه ${s.uses >= 1000 ? n(s.uses) : s.uses}`}</i> : s.uses >= 1000 && <i>{n(s.uses)}</i>}</small></span></button>{on === s.id ? <Btn cls="gold small" onClick={() => use(s)}>استخدم</Btn> : s.mine ? <IconBtn label={s.open ? 'خلّه خاص' : 'خلّه عام'} onClick={async () => { const r = await freeSound(s, !s.open); if (r) q.set((l) => l.map((x) => (x.id === s.id ? { ...x, open: r.sound.open } : x))); }}>{s.open ? <PiGlobeBold /> : <PiLockBold />}</IconBtn> : <IconBtn label={s.saved ? 'إلغاء الحفظ' : 'حفظ الصوت'} onClick={() => save(s)}>{s.saved ? <PiBookmarkSimpleFill className="goldc" /> : <PiBookmarkSimpleBold />}</IconBtn>}</div>)
       : <Empty icon={<PiMusicNotesSimpleBold />} title={w ? 'ما لقينا هذا الصوت' : f === 'saved' ? 'ما حفظت أصوات للحين' : f === 'mine' ? 'ما عندك أصوات للحين' : 'ما فيه أصوات هنا'} text={f === 'mine' && !w ? 'سجّل صوتك أو خذه من جوالك، ويبقى هنا.' : f === 'saved' && !w ? 'اضغط علامة الحفظ جنب أي صوت.' : undefined} act={w ? undefined : f === 'mine' ? () => { stop(); setRec(true); } : f === 'saved' ? () => setF('hot') : undefined} doit={f === 'mine' ? 'سجّل صوتك' : 'شوف الرائج'} />}{q.end}</div></>;
 }
 function Record({ back, use }) { // the voice, straight into a sound
