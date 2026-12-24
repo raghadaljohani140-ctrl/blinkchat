@@ -61,8 +61,17 @@
 .ringed { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; border: 2.5px solid var(--brand2); color: var(--ink); font-size: 28px; flex: none; }
 .pals .ringed { width: 58px; height: 58px; } .pals.few .ringed { width: 46px; height: 46px; font-size: 24px; margin: auto; } .pals.few > svg:last-child { font-size: 17px; color: var(--mute); }
 
-/* ---- pins and codes: a line in the colour of the page round a pin instead of a white one; a code needs a light ground, so that is the page's own */
-.drop, .opin, .pct { border-color: var(--bg); } .opin > b { background: var(--bg); color: var(--ink); } .fpin .av { background: var(--bg); } .credit { background: color-mix(in srgb, var(--bg) 78%, transparent); color: var(--mute); }
+/* ---- pins, as Ahmed drew them: a ring round nothing, with its middle on the place; orange for an offer and for what is chosen. Where I am is a dot in a ring of its own, and
+   the wide pale circle round it is gone. The map shows through a little, not so much that the names of its streets run into the words */
+.drop, .opin, .mepin, .drop.hot, .drop.on, .drop.says, .opin.on, [data-theme=dark] .drop, [data-theme=dark] .opin:not(.on), [data-theme=dark] .drop.says { background: color-mix(in srgb, var(--bg) 88%, transparent); color: var(--ink); border: 2.5px solid var(--ink); border-radius: 99px; transform-origin: center; }
+.drop { width: 42px; height: 42px; margin: -21px 0 0 -21px; font-size: 20px; } .drop.hot, .drop.on, .drop.says, .opin.on, [data-theme=dark] .drop.hot, [data-theme=dark] .drop.on, [data-theme=dark] .drop.says { border-color: var(--brand2); } .drop.on { border-width: 3px; transform: scale(1.2); }
+.drop.says, .opin { width: auto; margin: -20px 0 0; height: 40px; padding: 0 12px; transform: translateX(-50%); } .drop.says.on, .opin.on { border-width: 3.5px; transform: translateX(-50%) scale(1.14); } .opin > b { background: var(--bg); color: var(--ink); box-shadow: 0 0 0 1.6px var(--brand2); }
+.mepin { width: 36px; height: 36px; margin: -18px 0 0 -18px; border: 3px solid var(--brand2); animation: none; } .mepin > i:first-child { width: 19px; height: 19px; background: #6b2e8f; box-shadow: none; } [data-theme=dark] .mepin > i:first-child { background: #b48cff; } .mepin .mapmark { top: -14px; right: -12px; }
+.dropn { top: 23px; left: 0; } .fpin .av { background: var(--bg); } .adpin, .adpin.on { background: var(--brand2); padding: 2.5px; } .adpin img { width: 55px; height: 55px; }
+.pct { background: var(--bg); color: var(--ink); border-color: var(--brand2); border-radius: 99px; }
+
+/* ---- codes: they need a light ground, so that is the page's own */
+ .credit { background: color-mix(in srgb, var(--bg) 78%, transparent); color: var(--mute); }
 .qrc { background: none; box-shadow: inset 0 0 0 3px var(--fill); } .qr rect { fill: #f1e9fb; } .qrav { background: #f1e9fb; } .mapmark { background: none; color: var(--ink); box-shadow: var(--ring); }
 
 /* ---- the shop's own page is dark: the same lines, in lilac */
