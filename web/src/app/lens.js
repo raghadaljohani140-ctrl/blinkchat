@@ -10,6 +10,7 @@ const say = (why, m) => Object.assign(new Error(m), { why });
 export const bytes = (s) => { const r = atob(s), a = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; };
 export const seeThrough = (on) => document.documentElement.classList.toggle('lens', on); // the page lets the picture under it show
 const WHY = { denied: 'اسمح للتطبيق باستخدام الكاميرا من إعدادات الجوال، أو اختر صورة من الجهاز.', mic: 'اسمح للتطبيق بالمايك من إعدادات الجوال عشان يتسجل الصوت.', busy: 'الكاميرا مشغولة، جرّب مرة ثانية.' };
+let left = -1e4; // when the app's own camera was last asked to let go: it holds on for half a second
 export function appLens(place) { // place(): where the picture lies on the page, or nothing when the screen is gone
   let turn = 0, eye = 0; const ask = async (a, o) => { const r = (await appCam(a, o)) || {}; if (r.err) throw say(r.err, WHY[r.err] || 'ما قدرنا نشغل الكاميرا.'); return r; };
   return {
@@ -18,7 +19,7 @@ export function appLens(place) { // place(): where the picture lies on the page,
       const my = ++turn, box = place(); clearInterval(eye); if (!box) return null; seeThrough(true); let at = JSON.stringify(box), r; try { r = await ask('open', { side, ...JSON.parse(at) }); } catch (e) { if (my === turn) seeThrough(false); throw e; } if (my !== turn) return null;
       eye = setInterval(() => { const b = place(), x = b && JSON.stringify(b); if (x && x !== at) { at = x; appCam('place', b); } }, 150); return r; // the phone tells the page about its notch a moment late, and the picture moves with it
     },
-    close(keep = 0) { turn++; clearInterval(eye); seeThrough(false); appCam('close', { keep }); }, // keep: seconds it stays warm for a quick return
+    close(keep = 0) { turn++; clearInterval(eye); seeThrough(false); left = performance.now(); appCam('close', { keep }); }, // keep: seconds it stays warm for a quick return
     async photo({ flash, mirror }) { const r = await ask('photo', { flash, mirror }), blob = new Blob([bytes(r.data)], { type: 'image/jpeg' }); return { kind: 'image', blob, base: await bitmap(blob) }; },
     rec: ({ flash, secs }) => ask('rec', { flash, secs }),
     async stop() {
@@ -39,8 +40,9 @@ export function webLens(video, fresh, { white, note, face }) {
   const stop = () => { s?.getTracks().forEach((t) => t.stop()); s = null; }, eye = () => s?.getVideoTracks()[0], can = () => eye()?.getCapabilities?.() || {};
   const torch = async (on) => { try { if (can().torch) { await eye().applyConstraints({ advanced: [{ torch: on }] }); return true; } } catch { /* no lamp */ } return false; };
   const ear = { echoCancellation: true, noiseSuppression: true }, open = async (to, audio) => {
-    if (!navigator.mediaDevices?.getUserMedia) throw say('none', 'المتصفح ما يدعم الكاميرا. اختر صورة من الجهاز.'); const my = ++turn; let x; if (face && appCam) { await sleep(180); if (my !== turn) return null; } // the app's own camera has just been asked to let go
-    try { x = await navigator.mediaDevices.getUserMedia({ video: { facingMode: to, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: audio && !face ? ear : false }); } catch (e) { if (my !== turn) return null; throw e?.name === 'NotAllowedError' ? say('denied', 'اسمح للتطبيق باستخدام الكاميرا من إعدادات المتصفح، أو اختر صورة من الجهاز.') : say('none', 'ما لقينا كاميرا على هذا الجهاز. اختر صورة من الجهاز.'); }
+    if (!navigator.mediaDevices?.getUserMedia) throw say('none', 'المتصفح ما يدعم الكاميرا. اختر صورة من الجهاز.'); const my = ++turn; let x; if (face && appCam) { await sleep(Math.max(0, left + 620 - performance.now())); if (my !== turn) return null; }
+    const get = async (o, k = 0) => { try { return await navigator.mediaDevices.getUserMedia(o); } catch (e) { if (!face || !appCam || k > 2 || my !== turn || e?.name === 'NotAllowedError') throw e; await sleep(450); return get(o, k + 1); } }; // the other camera may still be on its way out
+    try { x = await get({ video: { facingMode: to, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: audio && !face ? ear : false }); } catch (e) { if (my !== turn) return null; throw e?.name === 'NotAllowedError' ? say('denied', 'اسمح للتطبيق باستخدام الكاميرا من إعدادات المتصفح، أو اختر صورة من الجهاز.') : say('none', 'ما لقينا كاميرا على هذا الجهاز. اختر صورة من الجهاز.'); }
     if (my !== turn) { x.getTracks().forEach((t) => t.stop()); return null; } // the screen was left meanwhile
     stop(); s = x; side = to; const v = fresh(); if (!v) { stop(); return null; } v.srcObject = x; await v.play().catch(() => {}); if (my !== turn) return null;
     const z = can().zoom; return z ? { min: z.min || 1, max: Math.min(8, z.max) } : {};
@@ -55,10 +57,10 @@ export function webLens(video, fresh, { white, note, face }) {
     async rec({ flash }) {
       if (!window.MediaRecorder) throw say('none', 'جهازك ما يدعم تسجيل الفيديو من هنا. اختر فيديو من الصور.');
       if (!s?.getAudioTracks().length) { try { if (face) (await navigator.mediaDevices.getUserMedia({ audio: ear })).getAudioTracks().forEach((t) => (s ? s.addTrack(t) : t.stop())); else await open(side, true); } catch { note('ما قدرنا نفتح المايك، التصوير بدون صوت'); } } if (!s) throw say('busy', WHY.busy); if (flash && side !== 'user') torch(true);
-      const mimeType = MIMES.find((m) => MediaRecorder.isTypeSupported(m)), from = face?.film(true) ? new MediaStream([...face.stream().getVideoTracks(), ...s.getAudioTracks()]) : s, r = new MediaRecorder(from, { mimeType, videoBitsPerSecond: from === s ? 3.2e6 : 4.5e6, audioBitsPerSecond: 96e3 }), parts = []; r.ondataavailable = (e) => e.data.size && parts.push(e.data); r.start(500); rec = { r, parts, at: performance.now() };
+      const mimeType = MIMES.find((m) => MediaRecorder.isTypeSupported(m)), from = face?.film(true) ? new MediaStream([...face.stream().getVideoTracks(), ...s.getAudioTracks()]) : s, r = new MediaRecorder(from, { mimeType, videoBitsPerSecond: from === s ? 3.2e6 : 4.5e6, audioBitsPerSecond: 96e3 }), parts = []; r.ondataavailable = (e) => e.data.size && parts.push(e.data); r.start(500); rec = { r, parts, at: performance.now(), own: from === s ? null : from.getVideoTracks() };
     },
     async stop() {
-      if (!rec) return null; const { r, parts, at } = rec, secs = (performance.now() - at) / 1000; rec = null; await new Promise((ok) => { r.onstop = ok; if (r.state === 'recording') r.stop(); else ok(); }); torch(false);
+      if (!rec) return null; const { r, parts, at, own } = rec, secs = (performance.now() - at) / 1000; rec = null; await new Promise((ok) => { r.onstop = ok; if (r.state === 'recording') r.stop(); else ok(); }); torch(false); own?.forEach((t) => t.stop());
       const blob = new Blob(parts, { type: (r.mimeType || 'video/webm').split(';')[0] }), v = video(); if (secs < 0.7 || blob.size < 2000 || !v?.videoWidth) { face?.film(false); return null; } let c = face?.still(720, 1280, false); face?.film(false); if (!c) { c = canvas(v.videoWidth, v.videoHeight); c.getContext('2d').drawImage(v, 0, 0); } return { kind: 'video', blob, thumb: await small(c), w: c.width, h: c.height, secs };
     },
     zoom: (z) => { if (can().zoom) eye().applyConstraints({ advanced: [{ zoom: z }] }).catch(() => {}); },

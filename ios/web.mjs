@@ -1,0 +1,13 @@
+// The same walk in Safari on a simulator, without building the app: node ios/web.mjs DEVICE FOLDER
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { Client, startServer } from '../tests/helper.mjs';
+const [, , device, out] = process.argv, PORT = 8123, url = `http://127.0.0.1:${PORT}`, here = path.dirname(new URL(import.meta.url).pathname); fs.mkdirSync(out, { recursive: true });
+const s = await startServer({ SITE_URL: url, SIGNUPS_PER_HOUR: '1000', JOBS_START_MS: '' }), code = (await s.run(['setup-code'])).match(/\d{6}/)[0], owner = new Client(s.base); owner.headers = { origin: url };
+const r = await owner.post('/api/setup', { code, name: 'أحمد', username: 'ahmed', contact: '0500000001', pass: 'owner-pass-123', demo: true }); if (r.status !== 200) throw new Error(JSON.stringify(r));
+const steps = `(async () => { const go = async () => { ${fs.readFileSync(path.join(here, 'trial-face.js'), 'utf8')} }; let o; try { o = await go(); } catch (e) { o = JSON.stringify({ failed: String(e) }); } await fetch('/__done', { method: 'POST', body: o }); })();`;
+http.createServer((q, a) => {
+  const m = /^\/__shot\/([\w-]+)$/.exec(q.url); if (m) { try { execFileSync('xcrun', ['simctl', 'io', device, 'screenshot', '--type=jpeg', path.join(out, m[1] + '.jpg')], { timeout: 60e3, stdio: 'ignore' }); a.end('ok'); } catch (e) { a.statusCode = 500; a.end(String(e)); } return; }
+  if (q.url === '/__in') { a.writeHead(302, { 'set-cookie': owner.cookie + '; Path=/', location: '/?trial' }); a.end(); return; } if (q.url === '/__trial.js') { a.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); a.end(steps); return; }
+  if (q.url === '/__done') { let b = ''; q.on('data', (d) => (b += d)); q.on('end', () => { a.end('ok'); fs.writeFileSync(path.join(out, 'done.json'), b); console.log('TRIAL', b); }); return; }
+  const h = { ...q.headers }; if (q.url === '/?trial') { delete h['accept-encoding']; delete h['if-none-match']; }
+  const p = http.request({ host: '127.0.0.1', port: s.port, path: q.url, method: q.method, headers: h }, (x) => { if (q.url === '/?trial') { let b = ''; x.setEncoding('utf8'); x.on('data', (d) => (b += d)); x.on('end', () => { b = b.replace('</body>', '<script src="/__trial.js"></script></body>'); const g = { ...x.headers }; delete g['content-length']; delete g.etag; a.writeHead(200, g); a.end(b); }); return; } a.writeHead(x.statusCode, x.headers); x.pipe(a); }); p.on('error', () => a.destroy()); q.pipe(p); a.on('close', () => p.destroy());
+}).listen(PORT, '127.0.0.1', () => { console.log('ready', url); fs.writeFileSync(path.join(out, 'ready'), 'yes'); });
