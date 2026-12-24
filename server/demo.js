@@ -10,6 +10,7 @@ import { createUser, recount } from './routes/auth.js';
 import { dm } from './lib/chat.js';
 import { emitAll } from './lib/live.js';
 import { pair } from './lib/people.js';
+import { stale } from './lib/pool.js';
 
 const DIR = path.join(ROOT, 'server/demo');
 const WIDE = new Set(['resort', 'glasses', 'bags', 'gym', 'burger']);
@@ -23,6 +24,7 @@ const SHOPS = [ // username, place, category, picture, dLat, dLng, about
   ['cafe', 'مقهى بلينك', 'cafe', 'coffee', 0.006, 0.004, 'قهوة مختصة وأجواء مميزة'], ['resort', 'منتجع بلينك', 'hotel', 'resort', -0.012, 0.014, 'إقامة فاخرة في أجواء طبيعية مع خدمات متكاملة للعائلة'], ['optics', 'نظارات بلينك', 'shop', 'glasses', 0.010, -0.011, 'تشكيلة جديدة كل موسم'], ['store', 'متجر بلينك', 'shop', 'bags', -0.006, -0.008, 'عروض حصرية على التشكيلة الجديدة'], ['gym', 'نادي بلينك', 'gym', 'gym', 0.015, 0.012, 'اشتراك شهري ومدربين معتمدين'], ['burger', 'برجر بلينك', 'fastfood', 'burger', -0.004, 0.009, 'برجر طازج على الفحم']];
 
 export async function loadDemo(viewer) {
+  setTimeout(stale, 50); // Explore reads again, once all of this is there
   if (demoState().on) clearDemo();
   const t = now(), d = dayOf(), files = {}, c0 = S().map;
   const pic = (n, owner) => { const k = n + '|' + owner; return (files[k] ||= media.importFile(path.join(DIR, n + '.jpg'), { owner, w: WIDE.has(n) ? 1440 : 1080, h: WIDE.has(n) ? 1080 : 1920, thumb: path.join(DIR, n + '.t.jpg') })); };
@@ -80,6 +82,7 @@ export async function loadDemo(viewer) {
   return demoState();
 }
 export function clearDemo() {
+  setTimeout(stale, 50);
   const chats = "SELECT m.conv FROM members m JOIN users u ON u.id=m.user JOIN convs c ON c.id=m.conv WHERE u.demo=1 AND (c.kind='dm' OR c.owner IN (SELECT id FROM users WHERE demo=1))";
   const files = all('SELECT m.id FROM media m JOIN users u ON u.id=m.owner WHERE u.demo=1').map((r) => r.id), sent = all(`SELECT DISTINCT media FROM messages WHERE media IS NOT NULL AND conv IN (${chats})`).map((r) => r.media);
   tx(() => {

@@ -7,7 +7,7 @@ import { areFriends, blocked, card, cardOf, isPlus, points, prefs, user } from '
 import { emit, online } from '../lib/live.js';
 import { push } from '../lib/push.js';
 import * as media from '../lib/media.js';
-import { convView, delivered, dm, dropMedia, extraPlays, listConvs, markRead, mayMessage, member, memberIds, openConv, otherOf, post, view } from '../lib/chat.js';
+import { convView, delivered, dm, dropMedia, extraPlays, listConvs, markRead, mayMessage, member, memberIds, openConv, otherOf, post, rowOf, view } from '../lib/chat.js';
 import { S } from '../lib/settings.js';
 import { learn } from '../lib/taste.js';
 import { heard, hello, host, hostUp } from '../lib/host.js';
@@ -18,7 +18,7 @@ export const PLUS_FX = ['desert', 'night', 'royal', 'pearl'];
 export function fxRule(u, v) { const f = oneOf(v || '', FX, ''); if (PLUS_FX.includes(f) && !isPlus(u)) fail(402, 'plus', 'هذا الفلتر ضمن BLINKCHAT PLUS'); return f; }
 
 POST('/api/host', { flag: 'chat', limit: [30, 600] }, (c) => { const h = hostUp(); if (!h) notFound(); return { id: hello(c.me) || dm(h, c.me) }; }); // the chat with the people behind the app
-GET('/api/chats', { flag: 'chat' }, (c) => { delivered(c.me); return { list: listConvs(c.me) }; });
+GET('/api/chats', { flag: 'chat' }, (c) => { if (c.query.only) return { row: rowOf(c.me, int(c.query.only, 1, 1e12)) }; /* something came in one of them: only that one is looked at again */ delivered(c.me); return { list: listConvs(c.me) }; });
 POST('/api/chats', { flag: 'chat', limit: [60, 600] }, (c) => {
   if (c.body.user) { const u = mayMessage(c.me, int(c.body.user, 1, 1e12)); return { id: dm(c.me, u.id) }; }
   const name = text(c.body.name, 40, { min: 1, name: 'اسم المجموعة' });

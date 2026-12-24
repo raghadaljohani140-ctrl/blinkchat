@@ -224,4 +224,4 @@ migrate();
 for (const [t, cols] of Object.entries(MORE)) { const has = new Set(all(`PRAGMA table_info(${t})`).map((c) => c.name)); for (const [k, v] of Object.entries(cols)) if (!has.has(k)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${k} ${v}`); }
 db.exec('CREATE TABLE IF NOT EXISTS sound_uses(sound INTEGER NOT NULL REFERENCES sounds(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, at INTEGER NOT NULL, PRIMARY KEY(sound,user)) WITHOUT ROWID'); // who has put a sound under a public blink
 // looked through every minute (lib/chat.js, expire) and every hour: without these the whole table of messages, or of friends, would be read each time
-db.exec("CREATE INDEX IF NOT EXISTS messages_snap ON messages(created_at) WHERE kind='snap' AND media IS NOT NULL; CREATE INDEX IF NOT EXISTS friends_run ON friends(streak_day) WHERE streak>0;")
+db.exec("CREATE INDEX IF NOT EXISTS messages_snap ON messages(created_at) WHERE kind='snap' AND media IS NOT NULL; CREATE INDEX IF NOT EXISTS friends_run ON friends(streak_day) WHERE streak>0; CREATE INDEX IF NOT EXISTS story_views_user ON story_views(user, story);")

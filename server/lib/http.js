@@ -1,6 +1,7 @@
 // A small router on node:http: JSON in, JSON out, one place for sign-in, permissions, switches and limits.
 import http from 'node:http';
 import net from 'node:net';
+import zlib from 'node:zlib';
 import { cfg } from '../config.js';
 import { Fail, fail, log, now } from './util.js';
 import { S } from './settings.js';
@@ -69,9 +70,10 @@ export function secure(res) {
 }
 export function send(res, status, body, headers = {}) {
   if (res.headersSent) return;
-  const b = Buffer.from(JSON.stringify(body));
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': b.length, 'Cache-Control': 'no-store', ...headers });
-  res.end(b);
+  const b = Buffer.from(JSON.stringify(body)), h = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Accept-Encoding', ...headers };
+  const go = (x, how) => { if (res.headersSent || res.destroyed) return; res.writeHead(status, { ...h, ...how, 'Content-Length': x.length }); res.end(x); };
+  // the lists shrink to a fifth on their way: on a phone network that is what one waits for
+  if (b.length > 1200 && /\bgzip\b/.test(res.req?.headers['accept-encoding'] || '')) zlib.gzip(b, { level: 4 }, (e, z) => (e ? go(b) : go(z, { 'Content-Encoding': 'gzip' }))); else go(b);
 }
 
 export const stats = { started: now(), requests: 0, errors: 0, times: [], lastErrors: [] };

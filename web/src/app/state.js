@@ -25,7 +25,19 @@ export async function boot() { // opens at once with what this phone knew last t
 export async function refreshMe() { const r = await api('/api/me'); app.set({ unread: r.unread || 0 }); setMe(r.user, r.config); return r.user; }
 
 let t1; const soon = (fn, ms = 120) => { clearTimeout(t1); t1 = setTimeout(fn, ms); };
-export async function loadChats() { try { const r = await api('/api/chats'); app.set({ chats: r.list }); keep.set('chats', r.list.slice(0, 40)); badge(); } catch (e) { if (e.code === 'off') app.set({ chats: [] }); } }
+const alone = new Map(), order = (l) => l.sort((a, b) => b.pinned - a.pinned || b.at - a.at); // alone: when a chat was looked at by itself. An answer about all of them that was on its way since before that does not undo it
+export async function loadChats() { const t = Date.now(); try { const r = await api('/api/chats'), newer = (app.get().chats || []).filter((c) => alone.get(c.id) > t), l = newer.length ? order(r.list.filter((c) => !newer.some((x) => x.id === c.id)).concat(newer)) : r.list; app.set({ chats: l }); keep.set('chats', l.slice(0, 40)); badge(); } catch (e) { if (e.code === 'off') app.set({ chats: [] }); } }
+// Something came in one chat: only that one is asked for, and it takes its place in the list. Whoever has hundreds of chats does not fetch them all with every word
+const rows = new Set(); let t2;
+function loadChat(id) {
+  if (!id || !app.get().chats) { soon(loadChats); return; } rows.add(id); clearTimeout(t2); t2 = setTimeout(async () => {
+    const ids = [...rows]; rows.clear(); if (ids.length > 4) { loadChats(); return; }
+    try {
+      const got = await Promise.all(ids.map((k) => api('/api/chats?only=' + k))), l = order(app.get().chats.filter((c) => !ids.includes(c.id)).concat(got.map((r) => r.row).filter(Boolean))); ids.forEach((k) => alone.set(k, Date.now()));
+      app.set({ chats: l }); keep.set('chats', l.slice(0, 40)); badge();
+    } catch (e) { if (e.status !== 0) loadChats(); /* without a connection the channel asks again when it is back */ }
+  }, 120);
+}
 export const unreadChats = (l) => (l || []).filter((c) => (c.unread || c.snaps) && !c.muted).length;
 function badge() { const c = unreadChats(app.get().chats); try { if (c) navigator.setAppBadge?.(c); else navigator.clearAppBadge?.(); } catch { /* not supported */ } }
 export async function loadReqs() { try { const r = await api('/api/friends'); app.set({ reqs: r.got.length, pals: r.friends.length, faces: r.friends.slice(0, 3) }); bus.emit('friends', r); } catch { /* shown on its own page */ } }
@@ -37,7 +49,7 @@ export function start() {
   loadChats(); loadReqs(); loadTales(); api('/api/online').then((r) => app.set({ online: new Set(r.list) })).catch(() => {});
   live((e) => {
     if (e.t === 'open') { loadChats(); loadTales(); bus.emit('open'); return; }
-    if (['msg', 'got', 'read', 'myread', 'upd', 'gone', 'conv'].includes(e.t)) { bus.emit('chat', e); soon(loadChats); if (e.t === 'msg' && e.msg.from !== me()?.id && e.msg.kind !== 'system') chime(e.conv); return; }
+    if (['msg', 'got', 'read', 'myread', 'upd', 'gone', 'conv'].includes(e.t)) { bus.emit('chat', e); loadChat(e.conv ?? e.msg?.conv); if (e.t === 'msg' && e.msg.from !== me()?.id && e.msg.kind !== 'system') chime(e.conv); return; }
     if (e.t === 'here') { const o = new Set(app.get().online); if (e.on) o.add(e.user); else o.delete(e.user); app.set({ online: o }); bus.emit('here', e); return; }
     if (e.t === 'friends') { loadReqs(); soon(loadChats); return; }
     if (e.t === 'note') { app.set({ unread: e.unread }); bus.emit('note', e.note); return; }

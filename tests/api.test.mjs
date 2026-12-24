@@ -82,6 +82,9 @@ test('disappearing messages start their clock when read; saved ones stay', async
   await a.ok(a.patch(`/api/chats/${conv}`, { ttl: 'day' })); const m = (await a.post(`/api/chats/${conv}/messages`, { body: 'يختفي' })).msg; eq(ask('SELECT expires_at e FROM messages WHERE id=?', m.id).e, null); await b.ok(b.post(`/api/chats/${conv}/read`)); assert.ok(ask('SELECT expires_at e FROM messages WHERE id=?', m.id).e > Date.now() + 80000e3);
   sql('UPDATE messages SET expires_at=1 WHERE id=?', m.id); assert.ok(!(await b.get(`/api/chats/${conv}`)).list.some((x) => x.id === m.id)); await a.ok(a.patch(`/api/chats/${conv}`, { ttl: 'off' }));
 });
+test('one chat as it stands in the list', async () => {
+  const L = (await a.get('/api/chats')).list, r = (await a.ok(a.get('/api/chats?only=' + conv))).row; assert.deepEqual(r, L.find((x) => x.id === conv)); eq((await c.ok(c.get('/api/chats?only=' + conv))).row, null, 'nobody else sees it'); const d = await join(S.base, 'cleaner'), k = await befriend(a, d); await a.ok(a.post(`/api/chats/${k}/messages`, { body: 'هلا' })); eq((await d.get('/api/chats?only=' + k)).row.unread, 1); await d.ok(d.del('/api/chats/' + k)); eq((await d.get('/api/chats?only=' + k)).row, null); await d.ok(d.post('/api/blocks/' + a.id)); eq((await d.get('/api/chats?only=' + k)).row, null); eq((await a.get('/api/chats?only=x')).status, 400);
+});
 test('groups', async () => {
   await befriend(a, c); const g = (await a.ok(a.post('/api/chats', { name: 'الرحلات', users: [b.id, c.id] }))).id; await c.ok(c.post(`/api/chats/${g}/messages`, { body: 'هلا' })); eq((await b.get(`/api/chats/${g}`)).people.length, 3);
   eq((await b.patch(`/api/chats/${g}`, { name: 'x' })).status, 403); eq((await b.del(`/api/chats/${g}/people/${c.id}`)).status, 403); await a.ok(a.del(`/api/chats/${g}/people/${c.id}`)); eq((await c.get(`/api/chats/${g}`)).status, 404); await a.ok(a.del(`/api/chats/${g}/people/${a.id}`)); eq((await b.get(`/api/chats/${g}`)).role, 'admin');

@@ -122,6 +122,10 @@ export function convView(c, me, u = user(me)) {
   out.snaps = val("SELECT COUNT(*) FROM messages x WHERE conv=? AND id>? AND sender<>? AND kind='snap' AND deleted=0 AND media IS NOT NULL AND NOT EXISTS (SELECT 1 FROM snap_views v WHERE v.msg=x.id AND v.user=? AND v.opened_at IS NOT NULL)", c.id, m.cleared_id, me, me);
   return out;
 }
+// one of them as it stands in the list, or null where it does not stand there: cleared, left, or with somebody I have blocked
+export function rowOf(me, id) {
+  const c = one('SELECT * FROM convs WHERE id=?', id), m = c && member(id, me); if (!m || (c.kind !== 'group' && (c.last_id <= m.cleared_id || blockedByMe(me, otherOf(c, me))))) return null; return convView(c, me);
+}
 export function listConvs(me) {
   const u = user(me);
   return all('SELECT c.*, m.read_id, m.got_id, m.cleared_id, m.muted_until, m.pinned, m.wall FROM members m JOIN convs c ON c.id=m.conv WHERE m.user=? AND (c.kind=\'group\' OR c.last_id>m.cleared_id) ORDER BY m.pinned DESC, c.last_at DESC LIMIT 300', me)

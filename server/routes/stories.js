@@ -13,6 +13,7 @@ import { between, gapOf } from '../lib/adserver.js';
 import { learn, odds, tagsIn, watchedPoints } from '../lib/taste.js';
 import { brief, find as findSound, isOpen, partSound, useOf, used } from '../lib/sounds.js';
 import * as talk from '../lib/talk.js';
+import { mostWatched, pool, stale } from '../lib/pool.js';
 
 const LIFE = DAY;
 export function canSee(me, s) {
@@ -57,7 +58,7 @@ POST('/api/stories', { flag: 'stories', limit: [40, 3600] }, (c) => {
   const id = tx(() => {
     const id = Number(run('INSERT INTO stories(user,kind,media,fx,overlay,caption,search,audience,place,secs,created_at,expires_at,comments_on,sound,sound_at,sound_in) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       c.me, f.kind, f.id, fxRule(c.user, b.fx), o?.id || null, caption, fold(caption), audience, place, f.kind === 'video' ? Math.max(1, f.secs || 1) : snd ? 10 : 6, t, keep ? null : t + LIFE, b.talk === false || prefs(c.user).story.comments === 'off' ? 0 : 1, snd?.id ?? null, snd?.at || 0, f.kind === 'video' ? snd?.inside || 0 : 0).lastInsertRowid);
-    used(c, snd, audience === 'public', b.voice); media.link(f.id, 'story', id); if (o) media.link(o.id, 'story', id); for (const [tag, word] of tagsIn(caption)) run('INSERT INTO story_tags(story,tag,word) VALUES(?,?,?)', id, tag, word);
+    stale(); used(c, snd, audience === 'public', b.voice); media.link(f.id, 'story', id); if (o) media.link(o.id, 'story', id); for (const [tag, word] of tagsIn(caption)) run('INSERT INTO story_tags(story,tag,word) VALUES(?,?,?)', id, tag, word);
     return id;
   });
   points(c.me, 1); count('story', 1, dayOf()); count(f.kind === 'video' ? 'video' : 'photo', 1, dayOf());
@@ -80,8 +81,9 @@ GET('/api/stories', { flag: 'stories' }, (c) => {
   const friends = fr.length ? groups(all(`SELECT * FROM stories WHERE user IN (${marks(fr)}) AND ${LIVE} AND created_at>? ORDER BY id`, ...fr, t, t - 3 * DAY), me, (s) => s.user, (s) => ({ user: card(user(s.user)) })) : [];
   const f = new Set(fr);
   const subs = groups(all(`SELECT * FROM stories WHERE (user IN (SELECT target FROM follows WHERE user=?1) OR place IN (SELECT place FROM place_follows WHERE user=?1)) AND user<>?1 AND audience IN ('public','followers') AND state='live' AND (expires_at IS NULL OR expires_at>?2) AND created_at>?3 ORDER BY id`, me, t, t - 3 * DAY), me, (s) => s.user, (s) => ({ user: card(user(s.user)) })).filter((g) => !f.has(g.user.id));
-  const latest = all(`SELECT * FROM stories WHERE user<>? AND ${LIVE} AND created_at>? ORDER BY id DESC LIMIT 200`, me, t, day).filter((s) => (f.has(s.user) || follows(me, s.user) || (s.place && one('SELECT 1 FROM place_follows WHERE place=? AND user=?', s.place, me))) && canSee(me, s)).slice(0, 40).map((s) => ({ ...storyView(s, me), friend: f.has(s.user) || undefined }));
-  const top = all(`SELECT * FROM stories WHERE audience='public' AND ${LIVE} AND created_at>? ORDER BY views DESC, likes DESC LIMIT 20`, t, t - 7 * DAY).filter((s) => canSee(me, s)).slice(0, 12).map((s) => storyView(s, me));
+  const mineToo = `(user IN (SELECT target FROM follows WHERE user=?1) OR place IN (SELECT place FROM place_follows WHERE user=?1) OR user IN (SELECT CASE WHEN a=?1 THEN b ELSE a END FROM friends WHERE (a=?1 OR b=?1) AND state='accepted'))`; // whom I follow, the places too, and my friends
+  const latest = all(`SELECT * FROM stories WHERE ${mineToo} AND user<>?1 AND state='live' AND (expires_at IS NULL OR expires_at>?2) AND created_at>?3 ORDER BY id DESC LIMIT 80`, me, t, day).filter((s) => canSee(me, s)).slice(0, 40).map((s) => ({ ...storyView(s, me), friend: f.has(s.user) || undefined }));
+  const top = []; for (const id of mostWatched(t)) { const s = one('SELECT * FROM stories WHERE id=?', id); if (s && canSee(me, s)) top.push(storyView(s, me)); if (top.length === 12) break; }
   return { mine, friends, subs, latest, top, ads: between(c.user, 24), gap: gapOf() };
 });
 GET('/api/stories/new', { flag: 'stories' }, (c) => { // when the newest thing my friends posted, that I have not opened, went out: the point on the section
@@ -101,21 +103,25 @@ GET('/api/stories/of/:user', { flag: 'stories' }, (c) => {
 // mix; it hangs on the moment it began (the seed), so going on through it shows nothing twice. gone: what was on their screen a moment ago, the
 // latest first. It comes after everything else, the longest ago first, so another pull always brings something other than what they were looking at.
 const dice = (id, seed) => { let h = Math.imul(id ^ (seed % 4294967296), 2654435761) ^ Math.floor(seed / 4294967296); h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-function mix(me, seed, gone = []) {
-  const likes = odds(me), rows = all(`SELECT s.id, s.user, s.kind, s.place, s.created_at AS at, s.views, s.boosted_until>?1 AS boost, s.likes*3 + s.comments*4 + s.shares*5 + (s.reposts - EXISTS (SELECT 1 FROM reposts o WHERE o.story=s.id AND o.user=s.user))*5 AS warm, v.first_at<?1 AS known, v.last_at AS saw, v.hidden FROM stories s
-      LEFT JOIN story_views v ON v.story=s.id AND v.user=?2 WHERE s.audience='public' AND s.state='live' AND (s.expires_at IS NULL OR s.expires_at>?3) AND s.created_at<=?1 ORDER BY s.id DESC LIMIT 4000`, seed, me, now()).filter((r) => !r.hidden), out = [], by = new Map(), past = new Map(gone.map((id, i) => [id, i])); for (const r of all(`SELECT r.story, r.user FROM reposts r WHERE r.at<=?1 AND r.at>?1-86400000*3 AND r.user<>?2 AND (r.user IN (SELECT target FROM follows WHERE user=?2) OR r.user IN (SELECT CASE WHEN a=?2 THEN b ELSE a END FROM friends WHERE state='accepted' AND (a=?2 OR b=?2))) ORDER BY r.at`, seed, me)) by.set(r.story, r.user); // what my people passed on
-  for (const r of rows) {
-    const u = dice(r.id, seed), age = (seed - r.at) / HOUR; r.last = past.has(r.id) ? 2 : r.known || (r.user === me && age > 0.2) ? 1 : 0; r.odds = likes(r) * (r.boost ? 5 : 1) * (by.has(r.id) ? 4 : 1);
-    r.luck = -Math.log(1 - u) / (r.odds * (1 + Math.min(1.5, r.warm / (r.views + 12)))); r.heat = ((r.warm + r.views * 0.2) / (age + 3)) * r.odds * (0.6 + u * 0.8); r.born = r.at + (u - 0.5) * 2 * HOUR; r.isNew = age < 6; r.isHot = r.warm >= 3 || r.views >= 10;
-    if (r.last === 1) r.luck /= 1 + Math.min(48, r.saw ? (seed - r.saw) / HOUR : 6); // the longer ago it was watched, the sooner it may come back
-    if (r.last === 2) { const i = past.get(r.id); r.luck = i ? -(i + u * 3) : 1; } // the one that was on the screen just now is the very last
+function mix(me, seed, gone, need) { // need: how many of them are asked for; what would come after that is not worked out
+  const t = now(), likes = odds(me), all_ = pool(t), past = new Map(gone.map((id, i) => [id, i])), by = new Map(), mine = new Map(), rows = [], out = [], used = new Set();
+  for (const v of all('SELECT story, first_at, last_at, hidden FROM story_views WHERE user=? AND story>=?', me, all_.at(-1)?.id || 0)) mine.set(v.story, v);
+  for (const r of all(`SELECT r.story, r.user FROM reposts r WHERE r.at<=?1 AND r.at>?1-86400000*3 AND r.user<>?2 AND (r.user IN (SELECT target FROM follows WHERE user=?2) OR r.user IN (SELECT CASE WHEN a=?2 THEN b ELSE a END FROM friends WHERE state='accepted' AND (a=?2 OR b=?2))) ORDER BY r.at`, seed, me)) by.set(r.story, r.user); // what my people passed on
+  for (const r of all_) {
+    const v = mine.get(r.id); if (r.at > seed || (r.until && r.until <= t) || v?.hidden) continue;
+    const u = dice(r.id, seed), age = (seed - r.at) / HOUR, last = past.has(r.id) ? 2 : (v && v.first_at < seed) || (r.user === me && age > 0.2) ? 1 : 0, odd = likes(r) * (r.boost > seed ? 5 : 1) * (by.has(r.id) ? 4 : 1);
+    let luck = -Math.log(1 - u) / (odd * (1 + Math.min(1.5, r.warm / (r.views + 12))));
+    if (last === 1) luck /= 1 + Math.min(48, v ? (seed - v.last_at) / HOUR : 6); // the longer ago it was watched, the sooner it may come back
+    if (last === 2) { const i = past.get(r.id); luck = i ? -(i + u * 3) : 1; } // the one that was on the screen just now is the very last
+    rows.push({ id: r.id, user: r.user, last, luck, heat: ((r.warm + r.views * 0.2) / (age + 3)) * odd * (0.6 + u * 0.8), born: r.at + (u - 0.5) * 2 * HOUR, isNew: age < 6, isHot: r.warm >= 3 || r.views >= 10 });
   }
   const first = Math.floor(dice(me, seed) * 3); // whose turn it is to begin
   for (const last of [0, 1, 2]) {
-    const l = rows.filter((r) => r.last === last), ways = [['hot', l.filter((r) => r.isHot && last < 2).sort((a, b) => b.heat - a.heat).slice(0, 40)], ['new', l.filter((r) => r.isNew && last < 1).sort((a, b) => b.born - a.born)], ['', [...l].sort((a, b) => a.luck - b.luck)]], used = new Set();
-    for (let k = last ? 2 : first; used.size < l.length; k++) { // the same person does not come twice in a row where somebody else can
-      const [why, way] = ways[k % 3], before = out.at(-1)?.user; while (way.length && used.has(way[0].id)) way.shift(); if (!way.length) continue;
-      let n = way.findIndex((r, x) => x < 40 && !used.has(r.id) && r.user !== before && (last < 2 || r.id !== gone[0])); if (n < 0) { if (why) continue; n = 0; } const [r] = way.splice(n, 1); used.add(r.id); out.push({ id: r.id, user: r.user, why: why || (r.isNew && !last ? 'new' : ''), by: by.get(r.id) });
+    const l = rows.filter((r) => r.last === last), ways = [['hot', l.filter((r) => r.isHot && last < 2).sort((a, b) => b.heat - a.heat).slice(0, 40), 0], ['new', l.filter((r) => r.isNew && last < 1).sort((a, b) => b.born - a.born), 0], ['', [...l].sort((a, b) => a.luck - b.luck), 0]]; let left = l.length;
+    for (let k = last ? 2 : first; left > 0 && out.length < need; k++) { // the same person does not come twice in a row where somebody else can
+      const way = ways[k % 3], [why, list] = way, before = out.at(-1)?.user; while (way[2] < list.length && used.has(list[way[2]].id)) way[2]++; if (way[2] >= list.length) continue;
+      let r = null; for (let x = way[2], n = 0; x < list.length && n < 40; x++) { const c = list[x]; if (used.has(c.id)) continue; n++; if (c.user !== before && (last < 2 || c.id !== gone[0])) { r = c; break; } }
+      if (!r) { if (why) continue; r = list[way[2]]; } used.add(r.id); left--; out.push({ id: r.id, user: r.user, why: why || (r.isNew && !last ? 'new' : ''), by: by.get(r.id) });
     }
   }
   return out;
@@ -124,7 +130,7 @@ function mix(me, seed, gone = []) {
 const PAGE = 24, mixes = new Map();
 function mixed(me, seed, gone, off) {
   const key = `${me}.${seed}.${gone.join()}`; let m = mixes.get(key); if (m && off >= m.from && off < m.from + m.list.length && m.at > now() - 20 * 60e3) return m.list.slice(off - m.from, off - m.from + PAGE);
-  m = { at: now(), from: off, list: mix(me, seed, gone).slice(off, off + PAGE * 20) }; mixes.delete(key); if (m.list.length > PAGE) mixes.set(key, m); while (mixes.size > 500) mixes.delete(mixes.keys().next().value); return m.list.slice(0, PAGE);
+  m = { at: now(), from: off, list: mix(me, seed, gone, off + PAGE * 20).slice(off) }; mixes.delete(key); if (m.list.length > PAGE) mixes.set(key, m); while (mixes.size > 500) mixes.delete(mixes.keys().next().value); return m.list.slice(0, PAGE);
 }
 GET('/api/explore', { flag: 'explore' }, (c) => {
   const tab = oneOf(c.query.tab, ['public', 'friends'], 'public'), tag = fold(c.query.tag || ''), off = int(c.query.off, 0, 4000, 0), t = now(), s = String(c.query.q || '').trim(), seed = int(c.query.seed, t - 2 * DAY, t, t), gone = [...new Set(String(c.query.gone || '').split(',').map(Number).filter((x) => Number.isSafeInteger(x) && x > 0))].slice(0, 120);
@@ -214,7 +220,7 @@ DEL('/api/comments/:id', (c) => {
   talk.dropComment(x.id); return { ok: true, comments: val('SELECT comments FROM stories WHERE id=?', x.story) };
 });
 PATCH('/api/stories/:id', (c) => {
-  const s = find(c); if (s.user !== c.me) denied();
+  const s = find(c); if (s.user !== c.me) denied(); stale();
   if ('talk' in c.body) run('UPDATE stories SET comments_on=? WHERE id=?', c.body.talk ? 1 : 0, s.id);
   if ('audience' in c.body) { const a = oneOf(c.body.audience, ['friends', 'best', 'followers', 'public']); if (a === 'public' && !c.user.open) fail(403, 'closed', 'فعّل الملف العام أول'); run('UPDATE stories SET audience=? WHERE id=?', a, s.id); }
   if ('keep' in c.body) { if (c.body.keep && s.audience !== 'public') bad('الإبقاء الدائم للبلينكسات العامة'); run('UPDATE stories SET expires_at=? WHERE id=?', c.body.keep ? null : Math.max(now() + HOUR, s.created_at + LIFE), s.id); }
@@ -223,12 +229,12 @@ PATCH('/api/stories/:id', (c) => {
 POST('/api/stories/:id/boost', (c) => {
   const s = find(c); if (s.user !== c.me) denied(); if (!isPlus(c.user)) fail(402, 'plus', 'تعزيز البلينكس ضمن BLINKCHAT PLUS'); if (s.audience !== 'public') bad('التعزيز للبلينكسات العامة');
   const last = val("SELECT MAX(created_at) FROM audit WHERE admin=? AND action='me.boost'", c.me); if (last && last > now() - 7 * DAY) bad('عززت بلينكس هذا الأسبوع. تقدر مرة كل 7 أيام.');
-  run('UPDATE stories SET boosted_until=? WHERE id=?', now() + DAY, s.id); run("INSERT INTO audit(admin,action,target,created_at) VALUES(?,'me.boost',?,?)", c.me, String(s.id), now());
+  stale(); run('UPDATE stories SET boosted_until=? WHERE id=?', now() + DAY, s.id); run("INSERT INTO audit(admin,action,target,created_at) VALUES(?,'me.boost',?,?)", c.me, String(s.id), now());
   return { story: storyView(one('SELECT * FROM stories WHERE id=?', s.id), c.me) };
 });
 export function dropStory(s, keepCopy = false) {
   if (keepCopy) toMemories(s);
-  media.unlink('story', s.id); run('DELETE FROM stories WHERE id=?', s.id); partSound(s.id);
+  stale(); media.unlink('story', s.id); run('DELETE FROM stories WHERE id=?', s.id); partSound(s.id);
 }
 DEL('/api/stories/:id', (c) => { const s = find(c); if (s.user !== c.me) denied(); dropStory(s); emit([c.me, ...friendIds(c.me)], 'story', { user: c.me }); return { ok: true }; });
 
