@@ -25,5 +25,5 @@ function close(today) {
 /** The places as they stand now. One look serves everybody who asks in the same seconds, and the longer the looking took the longer it is good for. */
 export function ten(t = Date.now()) {
   const day = dayOf(t); if (memo && memo.day === day && t >= memo.at && t < memo.till) return memo.list;
-  const from = performance.now(); close(day); const list = places(day); memo = { day, at: t, till: t + Math.max(cfg.poolMs, (performance.now() - from) * 200), list }; return list;
+  const from = performance.now(); close(day); const list = places(day); memo = { day, at: t, till: t + cfg.poolMs * Math.max(1, Math.floor((performance.now() - from) / 50)), list }; return list;
 }
