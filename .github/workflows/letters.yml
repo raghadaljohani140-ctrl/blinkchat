@@ -1,0 +1,13 @@
+name: Letters
+on:
+  push:
+    branches: [mailfix]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift tools/look/letters.swift
