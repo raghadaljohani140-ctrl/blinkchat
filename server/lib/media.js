@@ -88,6 +88,18 @@ export async function cleanMp4(file) {
   } finally { await f.close(); }
 }
 
+/** A video whose list of contents lies at its end can only be played after a look there: the list is moved to the front, and what it says about places in the file moves with it. */
+export async function front(file) {
+  const f = await fsp.open(file, 'r'), tops = []; let out = null; try {
+    const size = (await f.stat()).size, h = Buffer.alloc(16); for (let at = 0; at + 8 <= size;) { await f.read(h, 0, 16, at); let n = h.readUInt32BE(0); if (n === 1) n = Number(h.readBigUInt64BE(8)); else if (n === 0) n = size - at; if (n < 8 || at + n > size) return false; tops.push({ type: h.toString('latin1', 4, 8), at, n }); at += n; }
+    const moov = tops.find((x) => x.type === 'moov'), data = tops.find((x) => x.type === 'mdat'); if (!moov || !data || moov.at < data.at || moov.n > 32 * 1024 * 1024 || tops.some((x) => x.type === 'moof')) return false;
+    const b = Buffer.alloc(moov.n); await f.read(b, 0, moov.n, moov.at); const to = tops[0].type === 'ftyp' ? tops[0].n : 0, there = (o) => (o >= to && o < moov.at ? o + moov.n : o); let sure = true;
+    const walk = (from, end) => { for (let i = from; i + 8 <= end;) { const n = b.readUInt32BE(i), t = b.toString('latin1', i + 4, i + 8); if (n < 8 || i + n > end) { sure = false; return; } if (t === 'cmov') sure = false; else if (['trak', 'mdia', 'minf', 'stbl'].includes(t)) walk(i + 8, i + n); else if (t === 'stco' || t === 'co64') { const w = t === 'stco' ? 4 : 8, c = b.readUInt32BE(i + 12); if (16 + c * w > n) { sure = false; return; } for (let k = 0, p = i + 16; k < c; k++, p += w) { if (w === 8) b.writeBigUInt64BE(BigInt(there(Number(b.readBigUInt64BE(p)))), p); else { const o = there(b.readUInt32BE(p)); if (o > 0xffffffff) { sure = false; return; } b.writeUInt32BE(o, p); } } } i += n; } };
+    walk(8, b.length); if (!sure) return false; out = file + '.front'; const w = await fsp.open(out, 'w', 0o600), part = Buffer.alloc(1 << 20); try { const copy = async (at, n) => { for (let left = n; left > 0;) { const { bytesRead: r } = await f.read(part, 0, Math.min(part.length, left), at); if (!r) throw new Error('short'); await w.write(part, 0, r); at += r; left -= r; } }; await copy(0, to); await w.write(b); for (const x of tops) if (x !== moov && x.at >= to) await copy(x.at, x.n); } finally { await w.close(); }
+    if (fs.statSync(out).size !== size) return false; await fsp.rename(out, file); out = null; return true;
+  } catch { return false; } finally { await f.close(); if (out) fsp.rm(out, { force: true }).catch(() => {}); }
+}
+
 const LIMIT = { image: cfg.maxImage, video: cfg.maxVideo, audio: cfg.maxAudio };
 function receive(req, file, max) {
   return new Promise((ok, no) => {
@@ -121,7 +133,7 @@ export async function upload(ctx) {
       ({ w, h } = c); bytes = c.buf.length; await fsp.writeFile(tmp, c.buf);
     } else {
       if (!t || t[0] === 'image' || (kind === 'video' && t[0] === 'audio')) bad(kind === 'video' ? 'الفيديو غير صالح' : 'التسجيل غير صالح');
-      if (t[0] === 'mp4' && !(await cleanMp4(tmp))) bad(kind === 'video' ? 'الفيديو غير صالح' : 'التسجيل غير صالح');
+      if (t[0] === 'mp4') { if (!(await cleanMp4(tmp))) bad(kind === 'video' ? 'الفيديو غير صالح' : 'التسجيل غير صالح'); await front(tmp); }
       if (kind === 'audio') mime = mime.replace('video/', 'audio/');
       else { w = int(ctx.query.w, 1, 8192, 720); h = int(ctx.query.h, 1, 8192, 1280); }
     }
