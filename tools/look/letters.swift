@@ -1,14 +1,14 @@
-// how wide the same words are in the letters that every iPhone and Mac has: used to find the size of words in a picture
+// which letters are these? the size of the same words in every font of a Mac that has Arabic letters of its own
 import CoreText
 import Foundation
-let words = ["السلا", "ا", "ل", "السلام", "السلام عليكم", "أ ب ج", "أ", "Hello day"]
-for f in ["GeezaPro", "GeezaPro-Bold", "AvenirNext-Regular", "AvenirNext-Medium", "AvenirNext-DemiBold", "AvenirNext-Bold", ".SFArabic-Bold", ".SFArabic-Semibold"] {
-  let font = CTFontCreateWithName(f as CFString, 100, nil)
-  print("FONT", f, CTFontCopyPostScriptName(font), CTFontGetAscent(font), CTFontGetDescent(font), CTFontGetLeading(font), CTFontGetCapHeight(font), CTFontGetXHeight(font), separator: "|")
+let words = ["السلا", "السلام عليكم", "أ ب ج"]
+for f in (CTFontManagerCopyAvailablePostScriptNames() as! [String]).sorted() {
+  let font = CTFontCreateWithName(f as CFString, 100, nil); var u: [UniChar] = Array("سلا".utf16), g = [CGGlyph](repeating: 0, count: 3)
+  if !CTFontGetGlyphsForCharacters(font, &u, &g, 3) { continue }
+  var out = ["FONT", f, String(format: "%.1f+%.1f+%.1f", CTFontGetAscent(font), CTFontGetDescent(font), CTFontGetLeading(font))]
   for w in words {
-    let line = CTLineCreateWithAttributedString(NSAttributedString(string: w, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font]))
-    let b = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
-    let used = (CTLineGetGlyphRuns(line) as! [CTRun]).map { r in String(CTFontCopyPostScriptName((CTRunGetAttributes(r) as! [CFString: Any])[kCTFontAttributeName] as! CTFont)) }
-    print("W", f, w, String(format: "%.2f", b.width), String(format: "%.2f", b.height), String(format: "%.2f", b.minY), Set(used).sorted().joined(separator: "+"), separator: "|")
+    let line = CTLineCreateWithAttributedString(NSAttributedString(string: w, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])), b = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+    out.append(String(format: "%.1f %.1f %.1f %.3f", b.width, b.height, b.minY, b.width / b.height))
   }
+  print(out.joined(separator: "|"))
 }
