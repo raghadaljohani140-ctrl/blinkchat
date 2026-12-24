@@ -1,2 +1,0 @@
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; const here = path.dirname(new URL(import.meta.url).pathname), out = process.argv[2];
-http.createServer((q, a) => { if (q.url === '/__done') { let b = ''; q.on('data', (d) => (b += d)); q.on('end', () => { a.end('ok'); fs.writeFileSync(out, b); console.log('LAB', b); }); return; } a.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); a.end(fs.readFileSync(path.join(here, 'lab.html'))); }).listen(8124, '127.0.0.1', () => console.log('ready'));
