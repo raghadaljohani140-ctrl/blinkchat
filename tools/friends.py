@@ -160,7 +160,11 @@ if __name__ == "__main__":
                 rel = {k: (v.get("data") or {}) for k, v in x.get("relationships", {}).items()}
                 get = lambda k: inc.get((rel.get(k, {}).get("type"), rel.get(k, {}).get("id")), {})
                 print("::notice title=build %s::%s; outside testers: %s; review: %s" % (x["attributes"]["version"], x["attributes"]["processingState"],
-                      get("buildBetaDetail").get("externalBuildState"), get("betaAppReviewSubmission").get("betaReviewState")))
+                      get("buildBetaDetail").get("externalBuildState"), get("betaAppReviewSubmission").get("betaReviewState")) + "; tells testers by itself: %s; inside: %s" % (get("buildBetaDetail").get("autoNotifyEnabled"), get("buildBetaDetail").get("internalBuildState")))
+            for g in asc.call(t, "apps/%s/betaGroups?limit=50" % a).get("data", []):
+                bl = [x["attributes"]["version"] for x in asc.call(t, "betaGroups/%s/builds?limit=20" % g["id"]).get("data", [])]
+                n = asc.call(t, "betaGroups/%s/betaTesters?limit=1" % g["id"]).get("meta", {}).get("paging", {}).get("total")
+                print("::notice title=group::%s; inside: %s; link on: %s; builds: %s; testers: %s" % ("friends" if g["attributes"]["name"] == GROUP else "other", g["attributes"].get("isInternalGroup"), g["attributes"].get("publicLinkEnabled"), ",".join(bl), n))
             sys.exit(0)
         print("::notice title=app::" + a)
         missing = words(t, a)
