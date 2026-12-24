@@ -1,0 +1,15 @@
+# Free sounds for the library of the app: what there is (look.py), and later the chosen ones cut to a minute at most.
+name: Sounds
+on:
+  push:
+    branches: [mailfix]
+    paths: ['tools/sounds/**']
+permissions:
+  contents: read
+jobs:
+  sounds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 tools/sounds/look.py
