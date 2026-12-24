@@ -59,7 +59,8 @@ const sysLoad = () => {
   const d = (() => { try { const s = fs.statfsSync(cfg.dataDir); return { used: (s.blocks - s.bfree) * s.bsize, total: s.blocks * s.bsize, free: s.bavail * s.bsize }; } catch { return { used: 0, total: 1, free: 0 }; } })();
   return { cpu: Math.min(100, Math.round(os.loadavg()[0] / os.cpus().length * 100)), mem, disk: d, app: process.memoryUsage().rss, media: val('SELECT COALESCE(SUM(size),0) FROM media'), files: val('SELECT COUNT(*) FROM media'), db: ['', '-wal'].reduce((a, x) => a + (fs.existsSync(dbFile + x) ? fs.statSync(dbFile + x).size : 0), 0), ms: avgTime(), up: now() - stats.started, online: onlineCount(), calls: callCount(), requests: stats.requests, errors: stats.errors };
 };
-const country = `CASE WHEN phone LIKE '+966%' THEN 'SA' WHEN phone LIKE '+971%' THEN 'AE' WHEN phone LIKE '+965%' THEN 'KW' WHEN phone LIKE '+974%' THEN 'QA' WHEN phone LIKE '+973%' THEN 'BH' WHEN phone LIKE '+968%' THEN 'OM' WHEN phone IS NULL THEN '' ELSE 'XX' END`;
+// the number says the country; whoever gave none is counted by the city of the profile, and all the cities to choose from are Saudi
+const country = `CASE WHEN phone LIKE '+966%' OR (phone IS NULL AND city<>'') THEN 'SA' WHEN phone LIKE '+971%' THEN 'AE' WHEN phone LIKE '+965%' THEN 'KW' WHEN phone LIKE '+974%' THEN 'QA' WHEN phone LIKE '+973%' THEN 'BH' WHEN phone LIKE '+968%' THEN 'OM' WHEN phone IS NULL THEN '' ELSE 'XX' END`;
 GET('/api/admin/overview', { admin: 'any' }, (c) => {
   const d = dayOf(), t = now(), wk = t - 7 * DAY, n = oneOf(Number(c.query.days) || 7, [7, 30, 90], 7);
   const users = val(`SELECT COUNT(*) FROM users WHERE ${REAL}`), before = val(`SELECT COUNT(*) FROM users WHERE ${REAL} AND created_at<?`, wk), money30 = revenue(t - 30 * DAY, t + 1), moneyPrev = revenue(t - 60 * DAY, t - 30 * DAY), fin = can(c.user, 'finance');
