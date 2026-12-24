@@ -1,4 +1,4 @@
-"""Builds the files of the «ghamza» look into web/static: the font of the app and the logo in all its forms. Run once; the results are committed.
+"""Builds the files of the «ghamza» look into web/static: the logo in all its forms, from the letters of Baloo Bhaijaan 2 (kept in tools/art). Run once; the results are committed.
    python3 tools/brand.py BalooBhaijaan2[wght].ttf   (from https://github.com/google/fonts, ofl/baloobhaijaan2, SIL Open Font License 1.1)
    After it: node tools/art/icons.mjs   (the PNG icons)"""
 import os
@@ -24,7 +24,8 @@ s.populate(unicodes=[c for a, b in ((0x20, 0x7e), (0xa0, 0x17f), (0x2c6, 0x2dd),
                                     (0xfb50, 0xfdff), (0xfe70, 0xfeff)) for c in range(a, b + 1)])
 s.subset(f)
 f.flavor = 'woff2'
-f.save(f'{OUT}/fonts/baloo-bhaijaan.woff2')
+LETTERS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'art', 'baloo-bhaijaan.woff2')
+f.save(LETTERS)
 
 # ---- the logo: a chat bubble with one eye open and one that winks
 BUBBLE = 'M50 8C77 8 94 26 94 48S76 87 50 87c-7 0-13-1-18-3L12 92l5-19C10 66 6 58 6 48 6 26 23 8 50 8Z'
@@ -67,4 +68,4 @@ def word(text, size, track=0):
 d, (x0, y0, x1, y1) = word('blinkchat', 100, -0.9)
 for name, ink in (('wordmark', PLUM), ('wordmark-dark', '#fff')):
     save(name, f'{x0:.1f} {y0:.1f} {x1 - x0:.1f} {y1 - y0:.1f}', f'<path fill="{ink}" d="{d}"/>')
-print('font', os.path.getsize(f'{OUT}/fonts/baloo-bhaijaan.woff2') // 1024, 'KB; the name is', round((x1 - x0) / (y1 - y0), 2), 'times as wide as high')
+print('font', os.path.getsize(LETTERS) // 1024, 'KB; the name is', round((x1 - x0) / (y1 - y0), 2), 'times as wide as high')

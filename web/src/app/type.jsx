@@ -9,7 +9,7 @@ import { H, W } from './lens.js';
 
 // px: how tall the letters are on a picture 1080 wide; lh: from line to line
 export const TYPE = {
-  bar: { l: 'كلاسيك', f: 'Plex', w: 400, px: 54, lh: 1.5 }, big: { l: 'عريض', f: 'Plex', w: 700, px: 90, lh: 1.34 }, head: { l: 'عنوان', f: 'TypeHead', w: 400, px: 112, lh: 1.22 }, ruqaa: { l: 'رقعة', f: 'TypeRuqaa', w: 700, px: 106, lh: 1.5 },
+  bar: { l: 'كلاسيك', f: 'Helvetica', w: 400, px: 54, lh: 1.5 }, big: { l: 'عريض', f: 'Plex', w: 700, px: 90, lh: 1.34 }, head: { l: 'عنوان', f: 'TypeHead', w: 400, px: 112, lh: 1.22 }, ruqaa: { l: 'رقعة', f: 'TypeRuqaa', w: 700, px: 106, lh: 1.5 },
   hand: { l: 'خط يد', f: 'TypeHand', w: 600, px: 86, lh: 1.5 }, neon: { l: 'نيون', f: 'TypeNeon', w: 500, px: 78, lh: 1.62 }, kufi: { l: 'كوفي', f: 'TypeKufi', w: 700, px: 104, lh: 1.5 }, fun: { l: 'مرح', f: 'TypeFun', w: 700, px: 86, lh: 1.42 }, naskh: { l: 'نسخ', f: 'TypeNaskh', w: 700, px: 92, lh: 1.6 }, deco: { l: 'مزخرف', f: 'TypeDeco', w: 400, px: 108, lh: 1.34 },
 };
 export const COLORS = ['#ffffff', '#120a0c', '#2a0f3a', '#ff6a13', '#e0364c', '#ffc233', '#2f9e62', '#2f7de0', '#8a4fd0', '#ff9ec2'];
@@ -20,7 +20,7 @@ export const strip = (i) => i.f === 'bar' && !!shade(i); // it runs from side to
 const back = (i) => { const c = shade(i); return i.t === 'info' ? 'rgba(42,15,58,.68)' : !c ? '' : i.f === 'bar' ? `rgba(${hex(c).join()},${c === BLACK ? 0.56 : 0.76})` : c; };
 // words and shadow in nearly the same colour cannot be read: then the one that was not touched changes
 const light = (c) => { const [r, g, b] = hex(c).map((x) => (x / 255) ** 2.2); return r * 0.2126 + g * 0.7152 + b * 0.0722 + 0.05; }, clash = (a, b) => !!b && Math.max(light(a), light(b)) / Math.min(light(a), light(b)) < 1.2, against = (c) => (light(c) > 0.35 ? BLACK : '#ffffff');
-const face = (t) => `"${t.f}", Plex, system-ui, sans-serif`, font = (t, px) => `${t.w} ${px}px ${face(t)}`, of = (i) => TYPE[i.f] || TYPE.big;
+const face = (t) => `"${t.f}", ${t.f === 'Helvetica' ? '"Geeza Pro", ' : ''}Plex, system-ui, sans-serif`, font = (t, px) => `${t.w} ${px}px ${face(t)}`, of = (i) => TYPE[i.f] || TYPE.big;
 export const ready = (list) => Promise.all([...new Set(list.map(of))].map((t) => document.fonts?.load(font(t, 40), 'سلام ab'))).catch(() => {}); // a picture is only painted with letters that have arrived
 let mc; const wide_ = (s, f) => { mc ||= canvas(1, 1).getContext('2d'); mc.font = f; mc.fontKerning = 'normal'; return mc.measureText(s).width; }; // kerning as on the page: some letters lean over the space between words
 const dirOf = (s) => { const m = /[A-Za-z\u00c0-\u024f]|[\u0590-\u08ff\ufb1d-\ufefc]/.exec(s); return m && /[A-Za-z\u00c0-\u024f]/.test(m[0]) ? 'ltr' : 'rtl'; };

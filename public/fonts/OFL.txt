@@ -1,5 +1,5 @@
-Fonts in this folder. baloo-bhaijaan.woff2 (the letters of the app): Copyright 2019 The Baloo 2 Project Authors (https://github.com/EkType/Baloo2),
-a smaller version (fewer characters) of Baloo Bhaijaan 2. plex-arabic-*: see the first copyright line below. type-*.woff are smaller versions (fewer characters) of the fonts whose
+Fonts in this folder. dm-sans.woff (Latin letters on phones without Avenir Next): Copyright 2014 The DM Sans Project Authors
+(https://github.com/googlefonts/dm-fonts), a smaller version (fewer characters) of DM Sans. plex-arabic-*: see the first copyright line below. type-*.woff are smaller versions (fewer characters) of the fonts whose
 copyright lines follow it. All of them come under the same licence, the SIL Open Font License 1.1, whose text is below.
 
 الخطوط المضمّنة في النظام — جميعها مرخّصة برخصة SIL Open Font License 1.1 (استخدام وتوزيع مجاني).
