@@ -1,0 +1,22 @@
+# Google's MediaPipe (Apache 2.0): the library and the model that find the features of a face, for the face filters. They wait on a side branch (face-1).
+name: Face
+on:
+  push:
+    branches: [mailfix]
+    paths: ['.github/workflows/face.yml']
+permissions:
+  contents: write
+jobs:
+  get:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - run: |
+          mkdir -p /tmp/f/face && cd /tmp/f
+          npm pack @mediapipe/tasks-vision@latest > name && tar xzf "$(cat name)" && cat package/package.json | head -40 && ls -la package package/wasm
+          cp package/vision_bundle.mjs package/wasm/vision_wasm_internal.js package/wasm/vision_wasm_internal.wasm package/vision.d.ts face/ && cp package/README.md face/README.md; cp package/LICENSE* face/ 2>/dev/null || true; ls package/wasm > face/wasm-files.txt; cp package/package.json face/package.json
+          curl -sSfL -o face/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
+          curl -sSfL -o face/LICENSE https://raw.githubusercontent.com/google-ai-edge/mediapipe/master/LICENSE
+          curl -sSfL -o face/canonical_face_model_uv_visualization.png https://raw.githubusercontent.com/google-ai-edge/mediapipe/master/mediapipe/modules/face_geometry/data/canonical_face_model_uv_visualization.png || true
+          curl -sSfL -o face/canonical_face_model.obj https://raw.githubusercontent.com/google-ai-edge/mediapipe/master/mediapipe/modules/face_geometry/data/canonical_face_model.obj || true
+          ls -la face && sha256sum face/* && rm -rf package *.tgz name && git init -q -b face-1 && git add -A && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "MediaPipe tasks-vision and the face landmarker" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" face-1
