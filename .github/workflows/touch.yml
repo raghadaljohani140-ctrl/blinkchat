@@ -8,9 +8,9 @@ permissions:
   contents: read
 jobs:
   touch:
-    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-26-intel] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15, macos-26-intel] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

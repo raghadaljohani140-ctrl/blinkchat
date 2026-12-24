@@ -43,7 +43,7 @@ export function Explore({ live }) {
 // everything that carries one #word
 export function Tag({ word }) {
   const q = useInfinite((at) => api(`/api/explore?tag=${encodeURIComponent(word)}&off=${at}`), 'tag' + word); useNews(q.set);
-  return <Screen title={'#' + word}><div className="pad">{q.first ? <div className="center"><Spin big /></div> : q.list.length ? <div className="grid2">{q.list.map((s, i) => <Card key={s.id} s={s} seen onClick={() => go('story', { list: q.list.slice(i).map(one) })} />)}</div> : <Empty icon={<PiHashBold />} title="ما فيه بلينكسات بهذا الوسم" text={`اكتب #${word} في تعليق بلينكستك وتظهر هنا.`} />}{q.end}</div></Screen>;
+  return <Screen title={'#' + word}><div className="pad">{q.first ? <div className="center"><Spin big /></div> : q.list.length ? <div className="grid2">{q.list.map((s, i) => <Card key={s.id} s={s} seen onClick={() => go('story', { list: q.list.slice(i).map(one) })} />)}</div> : <Empty icon={<PiHashBold />} title="ما فيه بلينكسات بهذا الوسم" text={`اكتب #${word} في تعليق بلينكستك وتظهر هنا.`} act={() => go('camera', { to: 'story' })} doit="صوّر الحين" />}{q.end}</div></Screen>;
 }
 export function SoundPage({ id }) { // one sound: hear it, take it, and see who uses it
   const q = useLoad('sound' + id, () => api('/api/sounds/' + id)), l = useInfinite((at) => api(`/api/explore?sound=${id}&off=${at}`), 'sndb' + id), [on, setOn] = useState(false), s = q.d?.sound; useNews(l.set); useEffect(() => () => silence(), []);
