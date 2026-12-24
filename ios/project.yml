@@ -8,6 +8,7 @@ settings:
     SWIFT_STRICT_CONCURRENCY: minimal
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
+    BLINK_TEAM: ""
     CODE_SIGN_STYLE: Automatic
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     ENABLE_PREVIEWS: NO
@@ -24,7 +25,9 @@ targets:
     scheme: {}
     entitlements:
       path: Made/BLINKCHAT.entitlements
-      properties: { aps-environment: production }
+      properties:
+        aps-environment: production
+        com.apple.developer.associated-domains: ['applinks:blinkchat.duckdns.org']
     info:
       path: Made/Info.plist
       properties:
@@ -35,6 +38,8 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
+        UIBackgroundModes: [audio]          # a call goes on when the phone is locked
+        BLTeam: "$(BLINK_TEAM)"             # whose app this is; the owner's phone tells the site, so that its links open here
         UILaunchScreen: { UIColorName: Launch, UIImageName: LaunchFace, UIImageRespectsSafeAreaInsets: false }
         UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

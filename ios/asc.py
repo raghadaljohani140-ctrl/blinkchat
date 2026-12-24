@@ -111,18 +111,18 @@ def call(tok, path, body=None, method=None, ok=()):
         raise SystemExit("::error::App Store Connect said %s for %s: %s" % (e.code, path, text[:400]))
 
 
-def push_on(tok, bid, ident):
-    """Push Notifications switched on for this bundle ID (once; it stays on). The build's signing then includes them."""
+def allow(tok, bid, ident, kind, name):
+    """One thing the app may do, switched on for this bundle ID (once; it stays on). The build's signing then includes it."""
     have = call(tok, "bundleIds/%s/bundleIdCapabilities" % bid, ok=(400, 403, 404)) or {}
-    if any(x["attributes"].get("capabilityType") == "PUSH_NOTIFICATIONS" for x in have.get("data", [])):
+    if any(x["attributes"].get("capabilityType") == kind for x in have.get("data", [])):
         return
-    r = call(tok, "bundleIdCapabilities", {"data": {"type": "bundleIdCapabilities", "attributes": {"capabilityType": "PUSH_NOTIFICATIONS"},
+    r = call(tok, "bundleIdCapabilities", {"data": {"type": "bundleIdCapabilities", "attributes": {"capabilityType": kind},
                                            "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bid}}}}}, ok=(400, 403, 409, 422))
     if r is not None:
-        print("Push Notifications switched on for", ident)
+        print(name, "switched on for", ident)
     else:
-        print("::warning::Could not switch Push Notifications on for %s here; signing may still add it. If the app does not get "
-              "notifications, tick Push Notifications for this identifier in developer.apple.com → Identifiers." % ident)
+        print("::warning::Could not switch %s on for %s here; signing may still add it. If it is missing in the app, "
+              "tick it for this identifier in developer.apple.com -> Identifiers." % (name, ident))
 
 
 IDENT, NAME = "org.duckdns.blinkchat", "BLINKCHAT"
@@ -139,7 +139,8 @@ def prepare():
     if not found:
         found = [call(tok, "bundleIds", {"data": {"type": "bundleIds", "attributes": {"identifier": IDENT, "name": NAME, "platform": "IOS"}}})["data"]]
         print("registered the bundle ID", IDENT)
-    push_on(tok, found[0]["id"], IDENT)
+    allow(tok, found[0]["id"], IDENT, "PUSH_NOTIFICATIONS", "Push Notifications")
+    allow(tok, found[0]["id"], IDENT, "ASSOCIATED_DOMAINS", "Associated Domains")
     print("the app exists in App Store Connect" if app_exists(tok) else "::notice::Waiting for the app: App Store Connect, Apps, +, New App, Bundle ID %s" % IDENT)
     return 0
 

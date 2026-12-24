@@ -1,7 +1,7 @@
 import { all, count, one, run, tx, val } from '../db.js';
-import { DAY, ageFrom, bad, dayOf, email, fail, fold, json, latinDigits, log, now, oneOf, phone, text } from '../lib/util.js';
+import { DAY, ageFrom, bad, dayOf, denied, email, fail, fold, json, latinDigits, log, now, oneOf, phone, text } from '../lib/util.js';
 import { DEL, GET, PATCH, POST, forget, limit } from '../lib/http.js';
-import { S } from '../lib/settings.js';
+import { S, save } from '../lib/settings.js';
 import { checkPass, checkTotp, clearCookie, endOthers, endSession, hashPass, makeCode, newTotp, startSession, useCode } from '../lib/auth.js';
 import { counts, isPlus, mergePrefs, owner, pair, prefs, user } from '../lib/people.js';
 import { dropUser } from '../lib/live.js';
@@ -28,7 +28,7 @@ export function meView(u) {
 }
 export function publicConfig() {
   const s = S();
-  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, app: { ios: s.app.ios }, pay: s.pay.iban ? s.pay : null, mail: mailOn(), pushKey: publicKey,
+  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, app: { ios: s.app.ios, links: !!s.apple.teamId }, pay: s.pay.iban ? s.pay : null, mail: mailOn(), pushKey: publicKey,
     ready: !!owner(), ice: undefined };
 }
 const passRule = (p) => { if (typeof p !== 'string' || [...p].length < 8) bad('كلمة المرور 8 خانات على الأقل'); if (p.length > 200) bad('كلمة المرور طويلة'); if (/^(\d)\1+$|^12345678|^password/i.test(p)) bad('كلمة المرور سهلة. اختر أصعب منها'); return p; };
@@ -192,6 +192,8 @@ export const INTERESTS = ['coffee', 'food', 'travel', 'cars', 'sports', 'fitness
 const LOOK = { skin: 6, head: 7, hair: 7, tint: 6, beard: 5, glasses: 4, wear: 6, color: 11, back: 11, mouth: 4 };
 export function lookRule(v) { const o = {}; for (const [k, n] of Object.entries(LOOK)) o[k] = Math.min(n - 1, Math.max(0, Math.trunc(Number(v?.[k]) || 0))); return o; }
 
+// The iPhone app knows the Team ID it was signed with, and our links open in it only once Apple finds that here (index.js, links). It is taken from the owner's own phone, and only while there is none
+POST('/api/me/team', { limit: [6, 3600] }, (c) => { const t = String(c.body.team || ''); if (c.user.admin_role !== 'owner') denied(); if (!/^[A-Z0-9]{10}$/.test(t)) bad('Team ID غير صحيح'); if (!S().apple.teamId) save('apple', { ...S().apple, teamId: t }); return { links: true }; });
 PATCH('/api/me/prefs', (c) => {
   const { prefs: p, needPlus } = mergePrefs(c.user, c.body);
   run('UPDATE users SET prefs=? WHERE id=?', JSON.stringify(p), c.me);

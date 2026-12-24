@@ -172,6 +172,17 @@ POST('/api/snaps/:id/save', (c) => {
   run('UPDATE snap_views SET saved_at=? WHERE msg=? AND user=?', v.saved_at ? null : now(), m.id, c.me); again(m); return { saved: !v.saved_at };
 });
 
+// ---- somebody took a picture of the screen, or films it: the iPhone app says so (web/src/app/peek.js), and it stands in the chat for both to see. A browser is told nothing about it
+const peeked = (c, conv, what) => {
+  const f = c.user.gender === 'f', body = c.body.film ? `🎥 ${c.user.name} ${f ? 'تسجّل' : 'يسجّل'} الشاشة` : `📸 ${c.user.name} ${f ? 'صوّرت' : 'صوّر'} ${what}`;
+  if (!one("SELECT 1 FROM messages WHERE conv=? AND sender=? AND kind='system' AND body=? AND created_at>?", conv, c.me, body, now() - 60e3)) post(conv, c.me, { kind: 'system', body }); // ten pictures one after the other are one line
+};
+POST('/api/chats/:id/shot', { limit: [8, 60] }, (c) => { const { c: v } = openConv(int(c.params.id, 1, 1e12), c.me); if (v.kind === 'dm' && (otherOf(v, c.me) === host() || blocked(c.me, otherOf(v, c.me)))) return { ok: true }; peeked(c, v.id, 'الشاشة'); return { ok: true }; });
+POST('/api/snaps/:id/shot', { limit: [8, 60] }, (c) => {
+  const m = openMsg(c); if (m.kind !== 'snap') notFound(); if (m.sender === c.me || m.sender === host()) return { ok: true }; const v = one('SELECT * FROM snap_views WHERE msg=? AND user=?', m.id, c.me); if (!v?.opened_at) bad('افتح اللقطة أول');
+  const first = !v.shot_at; run('UPDATE snap_views SET shot_at=COALESCE(shot_at,?) WHERE msg=? AND user=?', now(), m.id, c.me); if (first) { peeked(c, m.conv, 'اللقطة'); again(m); } return { ok: true };
+});
+
 // ---- X-O inside the chat
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 POST('/api/games/:id/move', { flag: 'games', limit: [60, 60] }, (c) => {

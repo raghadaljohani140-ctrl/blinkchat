@@ -4,11 +4,13 @@ import { PiAppleLogoFill, PiMapPinFill, PiSpeakerHighFill, PiSpeakerSlashFill, P
 import { api, media } from '../shared/api.js';
 import { Avatar, Btn, Logo, Name } from '../shared/ui.jsx';
 import { isIOS, native } from '../shared/util.js';
-import { useConfig } from './state.js';
+import { bus, useConfig } from './state.js';
 import { Shot, wide } from './bits.jsx';
 
 export const firstName = (u) => u.name.trim().split(/\s+/)[0];
-export function useDoor() { const [here] = useState(() => (/^\/(u|s|p)\/[^/]+/.test(location.pathname) ? location.pathname : null)), [d, set] = useState(here ? undefined : null); useEffect(() => { if (!here) return undefined; const t = setTimeout(() => set((x) => x ?? null), 3500); api('/api/door?at=' + encodeURIComponent(here)).then((r) => set(r.door), () => set(null)); return () => clearTimeout(t); }, []); return d; }
+const at = () => (/^\/(u|s|p)\/[^/]+/.test(location.pathname) ? { p: location.pathname } : null);
+// «door»: another link has come while the page was already here, as the iPhone app brings them (window.blinkOpen)
+export function useDoor() { const [here, look] = useState(at), [d, set] = useState(here ? undefined : null); useEffect(() => bus.on('door', () => { set(undefined); look(at()); }), []); useEffect(() => { if (!here) return undefined; const t = setTimeout(() => set((x) => x ?? null), 3500); api('/api/door?at=' + encodeURIComponent(here.p)).then((r) => set(r.door), () => set(null)); return () => clearTimeout(t); }, [here]); return d; }
 
 // on an iPhone the app comes first, for the camera and the notifications; the browser stays open to everybody
 export function Ways({ go, d }) {

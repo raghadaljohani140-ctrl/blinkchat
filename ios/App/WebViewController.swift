@@ -30,12 +30,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     required init?(coder: NSCoder) { nil }
 
     // the page sees window.BLINK_APP, and asks the phone's position through the app, so iOS asks once and not at every start
+    private static let team = String((Bundle.main.object(forInfoDictionaryKey: "BLTeam") as? String ?? "").filter { $0.isASCII && ($0.isLetter || $0.isNumber) })
     private static let bridge = """
     (function () {
       var post = function (m) { window.webkit.messageHandlers.blink.postMessage(m); }, cbs = {}, n = 0;
       var ask = function (t, o) { return new Promise(function (ok) { var id = ++n; cbs[id] = ok; post(Object.assign({ t: t, id: id }, o)); }); };
       window.__blink = function (id, v) { var c = cbs[id]; if (c) { delete cbs[id]; c(v); } };
-      window.BLINK_APP = { v: 3, push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
+      window.BLINK_APP = { v: 4, team: '\(team)', push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
         cam: function (a, o) { return ask('cam', Object.assign({ a: a }, o)); }, bar: function (on) { post({ t: 'bar', id: 0, light: !!on }); }, ready: function () { post({ t: 'ready', id: 0 }); },
         vid: function (a, o) { return ask('vid', Object.assign({ a: a }, o)); }, tap: function (k) { post({ t: 'tap', id: 0, k: k || '' }); }, badge: function (n) { post({ t: 'badge', id: 0, n: n }); } };
       var once = function (s, e) { ask('place').then(function (v) {
@@ -90,12 +91,19 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        // a picture of the screen, or a film of it: the page knows what was on it, and whose it is
+        let c = NotificationCenter.default
+        c.addObserver(self, selector: #selector(pictured), name: UIApplication.userDidTakeScreenshotNotification, object: nil)
+        c.addObserver(self, selector: #selector(filmed), name: UIScreen.capturedDidChangeNotification, object: nil)
         #if DEBUG
         Trial.begin(web) { [weak self] in self?.begin() }
         #else
         begin()
         #endif
     }
+    @objc private func pictured() { web.evaluateJavaScript("window.blinkShot && window.blinkShot()", completionHandler: nil) }
+    @objc private func filmed() { web.evaluateJavaScript("window.blinkShot && window.blinkShot(\(Self.film))", completionHandler: nil) }
+    private static var film: Bool { UIScreen.main.isCaptured && UIScreen.screens.count == 1 }     // shown on a television is not filmed
     private func begin() {
         ready = false
         let kept = Shell.open(web, Self.start)
@@ -124,7 +132,14 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             ready = true
             hello.removeFromSuperview()
             view.backgroundColor = Face.night
+            if Self.film { filmed() }
+            Push.shared.flush()
         case "settings": if let u = URL(string: m["app"] as? Bool == true ? UIApplication.openSettingsURLString : UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(u) }
+        #if DEBUG
+        case "trial":   // on the simulator, which has no buttons to take a picture with and no WhatsApp to touch a link in
+            if m["do"] as? String == "picture" { NotificationCenter.default.post(name: UIApplication.userDidTakeScreenshotNotification, object: nil) }
+            if let l = m["link"] as? String { Push.shared.open(l) }
+        #endif
         default: break
         }
     }

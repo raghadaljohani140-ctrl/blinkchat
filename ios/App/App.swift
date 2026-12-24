@@ -22,8 +22,16 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let s = scene as? UIWindowScene else { return }
         let w = UIWindow(windowScene: s)
-        w.rootViewController = WebViewController(toCamera: options.notificationResponse == nil)     // a tapped notification opens what it is about
+        let link = options.userActivities.compactMap(Self.path).first
+        w.rootViewController = WebViewController(toCamera: options.notificationResponse == nil && link == nil)     // a tapped notification or link opens what it is about
         w.makeKeyAndVisible()
         window = w
+        if let l = link { Push.shared.open(l) }
+    }
+    /// One of our links, touched in WhatsApp or anywhere else: iOS brings it here instead of to the browser (the site says so, see server/index.js).
+    func scene(_ scene: UIScene, continue activity: NSUserActivity) { if let l = Self.path(activity) { Push.shared.open(l) } }
+    private static func path(_ a: NSUserActivity) -> String? {
+        guard a.activityType == NSUserActivityTypeBrowsingWeb, let u = a.webpageURL, u.host == WebViewController.start.host, u.path.hasPrefix("/"), u.path.count < 200 else { return nil }
+        return u.path
     }
 }

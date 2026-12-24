@@ -35,8 +35,9 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
   walk steps "$(cat trial.js)" 360
   walk again "const ms = Math.round(performance.now()), was = document.documentElement.className; await new Promise((r) => setTimeout(r, 1500)); await fetch('/__shot/a-second-start'); return JSON.stringify({ was, ms, lens: document.documentElement.className, path: location.pathname, tab: !!document.querySelector('.tabbar.dark') });" 90
   xcrun simctl location "$dev" set 24.4672,39.6111 || true; walk new "$(cat trial-new.js)" 600 none -cam.first NO   # a new account, as on a phone that has never had the app: nothing kept, and no camera at the start
+  walk peek "$(cat trial-peek.js)" 300   # a picture of the screen, a link from outside, and a clip that lives in a store like R2
   for f in "$O"/*.jpg; do sips -Z 900 -s formatOptions 45 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo; echo "::endgroup::"; done   # only demo content: this log is public
-  grep -q '"done":true' "$O/steps.log" && grep -q '"done":true' "$O/new.log" || { echo "::error::the app did not get through its steps"; exit 1; }; echo "it went through every step"; exit 0
+  grep -q '"done":true' "$O/steps.log" && grep -q '"done":true' "$O/new.log" && grep -q '"done":true' "$O/peek.log" || { echo "::error::the app did not get through its steps"; exit 1; }; echo "it went through every step"; exit 0
 fi
 
 if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing (repository Settings, Secrets and variables, Actions)"; exit 1; fi
@@ -45,7 +46,7 @@ KEY="$T/AuthKey.p8"; trap 'rm -f "$KEY"' EXIT; printf '%s\n' "$ASC_KEY_P8" > "$K
 ASC_KEY_FILE="$KEY" python3 asc.py prepare   # first, so that a wrong key is known in seconds
 project
 A="$T/App.xcarchive"
-xcodebuild -project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Release -destination 'generic/platform=iOS' -archivePath "$A" CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$BUILD" -quiet archive
+xcodebuild -project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Release -destination 'generic/platform=iOS' -archivePath "$A" CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$BUILD" BLINK_TEAM="$APPLE_TEAM_ID" -quiet archive
 # The archive is unsigned, and Apple's signing reads what the app may do from its signature: a local signature carries the notifications
 # permission, and the export replaces it with Apple's. Without this, phones never register for notifications.
 APP="$A/Products/Applications/BLINKCHAT.app"
@@ -53,7 +54,7 @@ APP="$A/Products/Applications/BLINKCHAT.app"
 python3 - "$T/e.plist" "$APPLE_TEAM_ID" "$ID" <<'PY'
 import plistlib, sys
 f, t, i = sys.argv[1:]
-plistlib.dump({'application-identifier': f'{t}.{i}', 'com.apple.developer.team-identifier': t, 'aps-environment': 'production'}, open(f, 'wb'))
+plistlib.dump({'application-identifier': f'{t}.{i}', 'com.apple.developer.team-identifier': t, 'aps-environment': 'production', 'com.apple.developer.associated-domains': ['applinks:blinkchat.duckdns.org']}, open(f, 'wb'))
 PY
 cp "$T/e.plist" "$APP/archived-expanded-entitlements.xcent"; codesign --force --sign - --entitlements "$T/e.plist" "$APP"
 export_app() {
@@ -65,6 +66,6 @@ PY
   xcodebuild -exportArchive -archivePath "$A" -exportOptionsPlist "$T/o.plist" -exportPath "$T/$1" -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 }
 export_app export; mkdir "$T/signed"; unzip -q "$T"/export/*.ipa -d "$T/signed"
-codesign -d --entitlements - --xml "$T"/signed/Payload/*.app 2>/dev/null | python3 -c 'import plistlib,sys; v=plistlib.loads(sys.stdin.buffer.read()).get("aps-environment"); print("notifications:", v); sys.exit(v != "production")' || { echo "::error::the signed app has no notifications permission; nothing was sent"; exit 1; }
+codesign -d --entitlements - --xml "$T"/signed/Payload/*.app 2>/dev/null | python3 -c 'import plistlib,sys; e=plistlib.loads(sys.stdin.buffer.read()); v=e.get("aps-environment"); print("notifications:", v, "links:", e.get("com.apple.developer.associated-domains")); sys.exit(v != "production")' || { echo "::error::the signed app has no notifications permission; nothing was sent"; exit 1; }
 ASC_KEY_FILE="$KEY" python3 asc.py wait 100
 export_app upload; echo "::notice::BLINKCHAT build $BUILD was sent to TestFlight. Apple prepares it in about 10 to 30 minutes."

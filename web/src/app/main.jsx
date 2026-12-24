@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { PiWifiSlashBold, PiWrenchBold, PiDeviceMobileBold, PiBellBold, PiEnvelopeBold, PiXBold, PiExportBold, PiPlusSquareBold, PiArrowClockwiseBold } from 'react-icons/pi';
 import { Btn, Empty, Face, IconBtn, Layers, Logo, oops, sheet, toast } from '../shared/ui.jsx';
 import { cx, isIOS, keep, native, standalone } from '../shared/util.js';
-import { app, boot, paint, unreadChats } from './state.js';
+import { app, boot, bus, paint, unreadChats } from './state.js';
+import { api } from '../shared/api.js';
 import { Pager, Stack, go, home, nav, openLink, tab } from './nav.jsx';
 import { appCam, seeThrough } from './lens.js';
 import { TabBar } from './bits.jsx';
@@ -63,17 +64,21 @@ const paper = /^\/(privacy|terms)\/?$/.exec(location.pathname)?.[1]; // these tw
 function Root() {
   const { me, config, newBuild, chats, unread } = app.use(), left = me ? unreadChats(chats) + (unread || 0) : 0; useEffect(() => native?.badge?.(left), [left]); // the number on the app's icon
   const { stack } = nav.use(), [err, bad] = useState(null), up = me !== undefined || !!err || !!paper; useLayoutEffect(() => { if (up) document.documentElement.classList.remove('start'); }, [up]); // orange until there is something to see
-  const [net, setNet] = useState(navigator.onLine), first = useRef(location.pathname); const start = () => { bad(null); boot().catch(bad); }; useEffect(() => { start(); const a = () => setNet(true), b = () => setNet(false); addEventListener('online', a); addEventListener('offline', b); return () => { removeEventListener('online', a); removeEventListener('offline', b); }; }, []);
-  useEffect(() => { if (!me || paper) return; const p = first.current; first.current = '/'; nav.set({ stack: [] }); history.replaceState({ d: 0 }, '', '/'); if (p === '/' || /^\/(setup|forgot|admin)/.test(p) || !openLink(p)) tab(home()); if (nav.get().hold) { go('look', { first: true }); nav.set({ hold: false }); } if (native) pushState(); if (appCam) { appCam('start', { on: home() === 'camera' }); const s = nav.get(); if (s.tab !== 'camera' || s.stack.length) { seeThrough(false); appCam('close'); } } }, [me?.id]);
-  const shut = !!err || me === null || !!(me && config?.maintenance.on && !me.admin); useEffect(() => { if (shut && appCam) { seeThrough(false); appCam('start', { on: false }); appCam('close'); } }, [shut]); useEffect(() => { native?.ready?.(); }, []);
+  const [net, setNet] = useState(navigator.onLine), was = useRef(location.pathname); const start = () => { bad(null); boot().catch(bad); }; useEffect(() => { start(); const a = () => setNet(true), b = () => setNet(false); addEventListener('online', a); addEventListener('offline', b); return () => { removeEventListener('online', a); removeEventListener('offline', b); }; }, []);
+  useEffect(() => { if (!me || paper) return; const p = first || was.current; first = null; was.current = '/'; nav.set({ stack: [] }); history.replaceState({ d: 0 }, '', '/'); if (p === '/' || /^\/(setup|forgot|admin)/.test(p) || !openLink(p)) tab(home()); if (nav.get().hold) { go('look', { first: true }); nav.set({ hold: false }); } if (native) pushState(); if (appCam) { appCam('start', { on: home() === 'camera' }); const s = nav.get(); if (s.tab !== 'camera' || s.stack.length) { seeThrough(false); appCam('close'); } } }, [me?.id]);
+  const shut = !!err || me === null || !!(me && config?.maintenance.on && !me.admin); useEffect(() => { if (shut && appCam) { seeThrough(false); appCam('start', { on: false }); appCam('close'); } }, [shut]); useEffect(() => { native?.ready?.(); }, []); const lead = me?.admin === 'owner' && native?.team && config?.app && !config.app.links; useEffect(() => { if (lead) api('/api/me/team', { team: native.team }).catch(() => {}); }, [lead]); // so that Apple lets our links open in this app (server/index.js)
   useEffect(() => { if (!native?.bar) return undefined; const a = [30, 420].map((t) => setTimeout(clock, t)); return () => a.forEach(clearTimeout); });
   if (paper) return <main className="home"><div className="screen"><header className="bar"><span /><div className="bar-t"><h1>{legalTitle(paper)}</h1></div><span /></header><div className="body pad"><Legal page={paper} /></div></div></main>;
   if (err) return <div className="boot"><Logo h={34} /><Empty icon={<PiWifiSlashBold />} title={err.message}><Btn onClick={start}>إعادة المحاولة</Btn></Empty></div>; if (me === undefined) return <div className="boot splash" role="img" aria-label="BLINKCHAT"><Face cls="alive" /></div>;
   if (config?.maintenance.on && !me?.admin) return <div className="boot"><Logo h={34} /><Empty icon={<PiWrenchBold />} title="التطبيق تحت الصيانة" text={config.maintenance.message}><Btn cls="soft" onClick={start}>تحديث</Btn></Empty></div>; if (!me) return <><Auth /><Layers /></>;
   return <><main className={cx('home', stack.length > 0 && 'covered')}><Pager pages={PAGES} /><TabBar /></main><Stack screens={SCREENS} /><Sending />{!net && <div className="offline"><PiWifiSlashBold />ما فيه إنترنت</div>}{newBuild && <button className="offline new" onClick={() => location.reload()}><PiArrowClockwiseBold />تحديث جديد، اضغط للتحديث</button>}<Tips /><CallView /><Layers /></>;
 }
-// a notification tapped on the iPhone: answers false until someone is signed in, and the app asks again
+// a notification or a link tapped on the iPhone. false: not now, and the app asks again
 window.blinkSaved = () => toast('انحفظت في صورك'); window.blinkNew = () => app.set({ newBuild: true });
-window.blinkOpen = (link) => { if (!app.get().me) return false; openLink(link); return true; };
+let first = null; // it came before anybody was there to open it for: opened as soon as somebody is signed in, and whose link it is can be seen until then
+window.blinkOpen = (link) => {
+  const { me } = app.get(), whose = /^\/(u|s|p)\//.test(link); if (me) { openLink(link); return true; } if (me === null && !whose) return false;
+  first = link; if (whose) { history.replaceState(null, '', link); bus.emit('door'); } return true;
+};
 paint(); createRoot(document.getElementById('root')).render(<Root />);
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) { navigator.serviceWorker.register('/sw.js').then((r) => { r.addEventListener('updatefound', () => { const w = r.installing, had = navigator.serviceWorker.controller; /* the very first one is no news, also where the phone is slow to say so */ w?.addEventListener('statechange', () => { if (w.state === 'installed' && had) app.set({ newBuild: true }); }); }); setInterval(() => r.update().catch(() => {}), 30 * 60e3); }).catch(() => {}); navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.link && app.get().me) openLink(e.data.link); }); }

@@ -6,6 +6,7 @@ import { CAT1, ago, clock, copy, cx, date, mmss, uid, ymd } from '../shared/util
 import { choose, send as sendFile, sendImage } from '../shared/picture.js';
 import { sendFilm } from './cut.jsx';
 import { bus, loadChats, setOpenConv, useMe } from './state.js';
+import { usePeek } from './peek.js';
 import { RecTime, startRec } from './rec.jsx';
 import { back, go } from './nav.jsx';
 import { Shot, Thumb, wide } from './bits.jsx';
@@ -21,7 +22,7 @@ export function Chat({ id, active }) {
   const read = () => { if (!document.hidden) api(`/api/chats/${id}/read`, {}).catch(() => {}); };
   useEffect(() => { load(); }, [id]); useEffect(() => { if (!active) return undefined; setOpenConv(id); read(); return () => setOpenConv(0); }, [active, id, d?.list.length]);
   useEffect(() => { const v = () => active && read(); document.addEventListener('visibilitychange', v); return () => document.removeEventListener('visibilitychange', v); }, [active, id]);
-  useEffect(() => bus.on('open', load), [id]);
+  usePeek(active, 'c' + id, (film) => api(`/api/chats/${id}/shot`, { film })); useEffect(() => bus.on('open', load), [id]);
   useEffect(() => bus.on('chat', (e) => { if (e.conv !== id) return; if (e.t === 'conv') { if (e.left) { toast('ما عدت عضو في هذه المجموعة', 'bad'); back(); } else load(); return; } set((x) => { if (!x) return x; if (e.t === 'msg') return { ...x, list: merge(x.list, [e.msg]) }; if (e.t === 'upd') return { ...x, list: x.list.map((m) => (m.id === e.msg.id ? e.msg : m)) }; if (e.t === 'gone') return { ...x, list: x.list.filter((m) => m.id !== e.id) }; if (e.t === 'read' || e.t === 'got') return { ...x, people: x.people.map((p) => (p.id === e.user || (!e.user && p.id !== me.id) ? { ...p, got: Math.max(p.got, e.id), read: e.t === 'read' ? Math.max(p.read, e.id) : p.read } : p)) }; return x; }); if (e.t === 'msg') setTyping(null); }), [id]);
   useEffect(() => bus.on('typing', (e) => { if (e.conv !== id) return; setTyping(e); clearTimeout(tt.current); tt.current = setTimeout(() => setTyping(null), 5000); }), [id]);
   useLayoutEffect(() => { const b = box.current; if (!b) return; if (old.current) { b.scrollTop = b.scrollHeight - old.current; old.current = null; } else if (stick.current) b.scrollTop = b.scrollHeight; }, [d?.list, typing]);
@@ -62,7 +63,7 @@ const jumbo = (s) => s && [...s].length <= 8 && /^(\p{Extended_Pictographic}|\p{
 function Body({ m, mine, me, group }) {
   const x = m.meta || {}; switch (m.kind) {
     case 'text': return <p className={cx('tx', jumbo(m.body) && 'jumbo')} dir="auto">{link(m.body)}</p>; case 'sticker': return <p className="tx jumbo">{m.body}</p>; case 'snap': return <SnapBar m={m} mine={mine} group={group} />; case 'voice': return <Voice m={m} />; case 'game': return <Game m={m} me={me} />;
-    case 'image': case 'video': return <><button className="pic" onClick={() => m.media && go('photo', { m: m.media })}>{m.media ? <Thumb m={m.media} /> : <img src={m.local} alt="" />}{m.kind === 'video' && <PiPlayFill className="playic" />}{m.pending && <Spin big />}</button>{m.body && <p className="tx" dir="auto">{link(m.body)}</p>}</>;
+    case 'image': case 'video': return <><button className="pic" onClick={() => m.media && go('photo', { m: m.media, conv: m.conv })}>{m.media ? <Thumb m={m.media} /> : <img src={m.local} alt="" />}{m.kind === 'video' && <PiPlayFill className="playic" />}{m.pending && <Spin big />}</button>{m.body && <p className="tx" dir="auto">{link(m.body)}</p>}</>;
     case 'place': return <button className="cardm" onClick={() => go('place', { id: x.id })}>{x.cover ? <img src={media(x.cover, true)} alt="" onError={(e) => { e.target.src = media(x.cover); }} /> : <span className="pinic"><PiMapPinBold /></span>}<span><b>{x.name}</b><small>{CAT1[x.category]}{x.city ? ` · ${x.city}` : ''}</small></span></button>;
     case 'profile': return <button className="cardm" onClick={() => go('user', { name: x.user.username })}><Avatar u={x.user} s={52} ring="gold" /><span><b><Name u={x.user} /></b><small>{x.user.username}</small></span></button>;
     case 'ad': return <button className="cardm" onClick={() => go('ad', { id: x.id })}>{x.media && !x.video && <img src={media(x.media)} alt="" />}<span><b>{x.title}</b><small>إعلان</small></span></button>;
@@ -71,7 +72,7 @@ function Body({ m, mine, me, group }) {
 }
 function link(s) { return s.split(/(https?:\/\/[^\s<>"']+)/g).map((t, i) => (i % 2 ? <a key={i} href={t} target="_blank" rel="noopener noreferrer" className="ltr" onClick={(e) => e.stopPropagation()}>{t}</a> : t)); }
 function SnapBar({ m, mine, group }) {
-  const s = m.snap, op = mine ? s.opened.length > 0 : !s.isNew, title = m.pending ? 'جاري الإرسال' : mine ? (op ? (group ? `فتحها ${s.opened.length}` : s.opened[0].saved ? 'انحفظت' : s.opened[0].again ? 'تم الفتح والإعادة' : 'تم الفتح') : 'تم الإرسال') : s.isNew ? 'لقطة جديدة' : s.missed ? 'انتهت اللقطة' : s.saved ? 'محفوظة' : 'تم الاستلام', sub = mine ? (op ? clock(s.opened.at(-1).at) : s.canPlay ? 'اضغط لمشاهدتها' : clock(m.at)) : s.isNew ? 'اضغط للمشاهدة' : s.missed ? 'ما انفتحت في وقتها' : s.canSave ? 'الضغط مطولًا للحفظ أو إعادة التشغيل' : s.left > 0 ? 'الضغط مطولًا لإعادة التشغيل' : clock(m.at);
+  const s = m.snap, op = mine ? s.opened.length > 0 : !s.isNew, title = m.pending ? 'جاري الإرسال' : mine ? (op ? (group ? `فتحها ${s.opened.length}` : s.opened[0].shot ? 'انصوّرت الشاشة 📸' : s.opened[0].saved ? 'انحفظت' : s.opened[0].again ? 'تم الفتح والإعادة' : 'تم الفتح') : 'تم الإرسال') : s.isNew ? 'لقطة جديدة' : s.missed ? 'انتهت اللقطة' : s.saved ? 'محفوظة' : 'تم الاستلام', sub = mine ? (op ? clock(s.opened.at(-1).at) : s.canPlay ? 'اضغط لمشاهدتها' : clock(m.at)) : s.isNew ? 'اضغط للمشاهدة' : s.missed ? 'ما انفتحت في وقتها' : s.canSave ? 'الضغط مطولًا للحفظ أو إعادة التشغيل' : s.left > 0 ? 'الضغط مطولًا لإعادة التشغيل' : clock(m.at);
   return <div className={cx('snapbar', !mine && s.isNew && 'new', op && 'done')}><span><b>{title}</b><small>{sub}</small></span><State mine={mine} open={op} kind="on" s={26} /></div>;
 }
 function tapSnap(m, mine, news) { if (mine) { if (m.snap.canPlay) openSnap(m, []); else if (!m.snap.gone) oops({ code: 'plus', message: 'مشاهدة لقطاتك المرسلة ضمن BLINKCHAT PLUS' }); return; } if (m.snap.isNew) openSnap(m, news); else if (m.snap.left > 0) toast('اضغط مطولًا لإعادة التشغيل'); else toast('انتهت هذه اللقطة'); }
@@ -79,10 +80,10 @@ const openSnap = (m, news) => go('snap', { list: news.length ? news.slice(news.f
 export function SnapView({ list, active }) {
   const [i, set] = useState(0), [s, setS] = useState(null), [t, setT] = useState(0), [rdy, setR] = useState(false), next = () => (i + 1 < list.length ? (setS(null), setR(false), setT(0), set(i + 1)) : back()); useEsc(back); const nx = useRef(next); nx.current = next;
   useEffect(() => { let on = true; api(`/api/snaps/${list[i]}/open`, {}).then((r) => on && setS(r.snap)).catch((e) => { if (on) { oops(e); back(); } }); return () => { on = false; }; }, [i]);
-  useEffect(() => { if (!s?.secs || !rdy || s.media.kind === 'video' || !active) return undefined; const t0 = Date.now(), k = setInterval(() => { const x = (Date.now() - t0) / 1000 / s.secs; setT(x); if (x >= 1) { clearInterval(k); nx.current(); } }, 60); return () => clearInterval(k); }, [s, rdy, active]);
+  usePeek(active && !!s, 's' + s?.id, (film) => api(`/api/snaps/${s.id}/shot`, { film })); useEffect(() => { if (!s?.secs || !rdy || s.media.kind === 'video' || !active) return undefined; const t0 = Date.now(), k = setInterval(() => { const x = (Date.now() - t0) / 1000 / s.secs; setT(x); if (x >= 1) { clearInterval(k); nx.current(); } }, 60); return () => clearInterval(k); }, [s, rdy, active]);
   return <div className="stage-w snapv" onClick={next} onContextMenu={(e) => e.preventDefault()}>{!s ? <Spin big /> : <div className="stage"><Shot m={s.media} k={s.k} fx={s.fx} overlay={s.overlay} sound={s.sound} cover={!wide(s.media)} play={active} onReady={() => setR(true)} onTime={setT} onEnd={next} />{!rdy && <div className="center abs"><Spin big /></div>}<div className="s-top"><div className="s-head"><span className="s-who"><Avatar u={s.from} s={36} ring="gold" /><span><b>{s.from.name}</b><small>{ago(s.at)}</small></span></span><span className="ringt" style={{ '--t': s.secs || s.media.kind === 'video' ? 1 - t : 1 }}>{s.secs ? Math.max(1, Math.ceil(s.secs * (1 - t))) : s.media.kind === 'video' ? '' : '∞'}</span></div></div>{list.length > 1 && <span className="snapn">{i + 1} / {list.length}</span>}</div>}</div>;
 }
-export const Photo = ({ m, active }) => { useEsc(back); return <div className="lightbox" onClick={(e) => e.target.tagName !== 'VIDEO' && back()}><IconBtn label="إغلاق" onClick={back}><PiXBold /></IconBtn>{m.kind === 'video' ? <video src={media(m.id)} controls autoPlay={active} playsInline /> : <img src={media(m.id)} alt="" />}</div>; };
+export const Photo = ({ m, conv, active }) => { useEsc(back); usePeek(active && !!conv, 'c' + conv, (film) => api(`/api/chats/${conv}/shot`, { film })); return <div className="lightbox" onClick={(e) => e.target.tagName !== 'VIDEO' && back()}><IconBtn label="إغلاق" onClick={back}><PiXBold /></IconBtn>{m.kind === 'video' ? <video src={media(m.id)} controls autoPlay={active} playsInline /> : <img src={media(m.id)} alt="" />}</div>; };
 
 // ---- voice notes
 let playing = null;

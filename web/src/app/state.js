@@ -67,6 +67,8 @@ export async function signOut(local) {
 onSignedOut(() => { if (me()) { signOut(true); toast('انتهت جلستك على هذا الجهاز. سجّل الدخول مرة ثانية.', 'bad'); } });
 
 // ---- sounds are made on the spot; there are no audio files
+// The iPhone app may go on sounding while the phone is locked, for a call; apart from that nothing keeps it awake
+document.addEventListener('visibilitychange', () => { if (document.hidden && !app.get().call) ac?.suspend?.().catch(() => {}); });
 let ac; export const audio = () => { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; };
 addEventListener('pointerdown', () => { try { audio(); } catch { /* no sound on this device */ } }, { once: true });
 function tone(f, at, len, vol = 0.12, type = 'sine') { const a = audio(), o = a.createOscillator(), g = a.createGain(), t = a.currentTime + at; o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g).connect(a.destination); o.start(t); o.stop(t + len + 0.03); }

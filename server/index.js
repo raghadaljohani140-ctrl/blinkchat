@@ -55,7 +55,7 @@ const links = () => { const t = S().apple.teamId; return t ? JSON.stringify({ ap
 function site(req, res, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
   if (url.pathname === '/healthz') { const ok = !!one('SELECT 1 x'); res.writeHead(ok ? 200 : 500, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ ok, version: VERSION })); }
-  if (url.pathname === '/.well-known/apple-app-site-association') { const b = links(); res.writeHead(b ? 200 : 404, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' }); return res.end(b || '{}'); }
+  if (url.pathname === '/.well-known/apple-app-site-association') { const b = links(); res.writeHead(b ? 200 : 503, { 'Content-Type': 'application/json', ...(b ? { 'Cache-Control': 'public, max-age=3600' } : { 'Cache-Control': 'no-store', 'Retry-After': '3600' }) }); return res.end(b || '{}'); } // 503 and not 404: Apple comes back for it
   let p; try { p = decodeURIComponent(url.pathname); } catch { p = '/'; }
   let f = files.get(p), page = false;
   if (!f || p.endsWith('.html')) { if (/\.[a-z0-9]{2,11}$/i.test(p) && !p.startsWith('/u/')) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('404'); } f = files.get(/^\/admin(\/|$)/.test(p) ? '/admin.html' : '/index.html'); page = true; f = told(f); }

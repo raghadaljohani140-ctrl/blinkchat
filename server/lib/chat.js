@@ -59,10 +59,10 @@ export function view(m, me, u) {
 export const extraPlays = (u) => (isPlus(u) ? 3 : 1);
 function snapState(m, meta, me, u) {
   const v = one('SELECT * FROM snap_views WHERE msg=? AND user=?', m.id, me);
-  const views = all('SELECT user,opened_at,saved_at,plays FROM snap_views WHERE msg=? AND opened_at IS NOT NULL', m.id);
+  const views = all('SELECT user,opened_at,saved_at,plays,shot_at FROM snap_views WHERE msg=? AND opened_at IS NOT NULL', m.id);
   const s = { video: meta.kind === 'video', mode: meta.mode, secs: meta.secs || 0, gone: !m.media };
   if (m.sender === me) {
-    s.opened = views.filter((x) => x.user !== me).map((x) => ({ user: x.user, at: x.opened_at, again: x.plays > 1, saved: !!x.saved_at }));
+    s.opened = views.filter((x) => x.user !== me).map((x) => ({ user: x.user, at: x.opened_at, again: x.plays > 1, saved: !!x.saved_at, shot: !!x.shot_at || undefined }));
     s.canPlay = !!m.media && isPlus(u || user(me));
   } else {
     s.isNew = !v?.opened_at && !!m.media; s.missed = !v?.opened_at && !m.media; s.saved = !!v?.saved_at;

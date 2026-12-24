@@ -108,6 +108,8 @@ final class Push: NSObject, UNUserNotificationCenterDelegate {
             }
         }
     }
+    /// Something in the app, by its address: now if the page is there, or as soon as it is.
+    func open(_ path: String) { tapped = path; flush() }
     func flush() {
         guard let u = tapped, let web = web, !web.isLoading,
               let d = try? JSONSerialization.data(withJSONObject: [u]), let s = String(data: d, encoding: .utf8) else { return }

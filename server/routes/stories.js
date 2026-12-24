@@ -167,6 +167,7 @@ POST('/api/stories/:id/watched', { limit: [600, 60] }, (c) => { // sent when the
   const s = find(c), part = Math.max(0, Math.min(5, Number(c.body.part) || 0)), secs = Math.max(0, Math.min(600, Number(c.body.secs) || 0)); if (s.user === c.me) return { ok: true };
   run('UPDATE story_views SET watched=MAX(COALESCE(watched,0),?) WHERE story=? AND user=?', part, s.id, c.me); learn(c.me, s, watchedPoints(part, secs)); return { ok: true };
 });
+POST('/api/stories/:id/shot', { limit: [20, 60] }, (c) => { const s = find(c); if (s.user !== c.me && s.audience !== 'public') run('UPDATE story_views SET shot_at=COALESCE(shot_at,?) WHERE story=? AND user=?', now(), s.id, c.me); return { ok: true }; }); // a picture was taken of the screen: its owner sees it in the list of who watched. What is public anybody may keep
 POST('/api/stories/:id/repost', { limit: [60, 600] }, (c) => { // passed on to my own people: friends and whoever follows me see it with my name on it. My own too, but that does not count for the trend
   const s = find(c); if (s.audience !== 'public') fail(403, 'closed', 'إعادة النشر للبلينكسات العامة'); const had = !!one('SELECT 1 FROM reposts WHERE story=? AND user=?', s.id, c.me), on = wish(c, had); if (on === had) return { passed: had, reposts: s.reposts };
   if (had) run('DELETE FROM reposts WHERE story=? AND user=?', s.id, c.me); else { run('INSERT INTO reposts(story,user,at) VALUES(?,?,?)', s.id, c.me, now()); if (s.user !== c.me) note(s.user, 'like', { actor: c.me, title: 'أعاد نشر بلينكس لك', link: `/s/${s.id}` }); }
@@ -186,7 +187,7 @@ GET('/api/stories/:id/viewers', (c) => {
   const s = find(c); if (s.user !== c.me) denied(); const plus = isPlus(c.user);
   const rows = all('SELECT v.*, (SELECT 1 FROM story_likes l WHERE l.story=v.story AND l.user=v.user) liked FROM story_views v WHERE story=? ORDER BY last_at DESC LIMIT 500', s.id);
   // the time of each view and how often it was watched again are PLUS features
-  return { plus, list: rows.map((v) => ({ ...card(user(v.user)), liked: !!v.liked, at: plus ? v.first_at : undefined, times: plus && v.times > 1 ? v.times : undefined })) };
+  return { plus, list: rows.map((v) => ({ ...card(user(v.user)), liked: !!v.liked, shot: !!v.shot_at || undefined, at: plus ? v.first_at : undefined, times: plus && v.times > 1 ? v.times : undefined })) };
 });
 POST('/api/stories/:id/reply', { flag: 'chat', limit: [60, 600] }, (c) => {
   const s = find(c); if (s.user === c.me) bad('هذه بلينكستك'); mayMessage(c.me, s.user);
