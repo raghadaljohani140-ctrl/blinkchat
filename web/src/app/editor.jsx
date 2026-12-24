@@ -6,7 +6,7 @@ import { clock, cx, keep, uid } from '../shared/util.js';
 import { bake, canvas, toBlob } from '../shared/picture.js';
 import { FX, fxCss, wide } from './bits.jsx';
 import { H, W } from './lens.js';
-import { Strip, canCut, cut, isCut, letGo } from './cut.jsx';
+import { MINUTE, Strip, canCut, cut, isCut, letGo } from './cut.jsx';
 import { SoundBar, pickSound } from './sounds.jsx';
 import { soundUrl, useTune } from './tune.js';
 import { COLORS, Writer, Written, layout, paint, ready, strip } from './type.jsx';
@@ -22,9 +22,9 @@ const Item = ({ i, k, on }) => <div className={cx('item', on && 'on')} style={st
 
 // shot: { kind, src (object URL), base? (the untouched photo, 1080 × 1920), blob?, secs, fx, fill? }; onFit: a gallery picture can fill the screen or be shown whole; open: the story button publishes to everyone, and says so
 export function Editor({ shot, tune: first, onBack, onNext, onStory, open, onFit, place, next = 'إرسال إلى' }) {
-  const me = useMe(), [fx, setFx] = useState(shot.fx || ''), [items, setI] = useState([]), [strokes, setS] = useState([]), [mode, setM] = useState(''), [color, setC] = useState(COLORS[0]), [edit, setE] = useState(null), [sel, setSel] = useState(null), [held, setHeld] = useState(false), [bin, setBin] = useState(false), [k, setK] = useState(0.35), [busy, setB] = useState(''), pane = useRef(), ptr = useRef(new Map()), g = useRef(null), cv = useRef();
+  const me = useMe(), [fx, setFx] = useState(shot.fx || ''), [items, setI] = useState([]), [strokes, setS] = useState([]), [mode, setM] = useState(canCut && shot.kind === 'video' && shot.secs > MINUTE + 0.5 ? 'cut' : ''), [color, setC] = useState(COLORS[0]), [edit, setE] = useState(null), [sel, setSel] = useState(null), [held, setHeld] = useState(false), [bin, setBin] = useState(false), [k, setK] = useState(0.35), [busy, setB] = useState(''), pane = useRef(), ptr = useRef(new Map()), g = useRef(null), cv = useRef();
   useEffect(() => { const o = new ResizeObserver(([e]) => setK(e.contentRect.width / W)); o.observe(pane.current); return () => o.disconnect(); }, []);
-  const film = shot.kind === 'video', [how, setHow] = useState(() => ({ from: 0, to: shot.secs || 0, speed: 1, mute: false })), v = useRef(), SPEEDS = [1, 1.5, 2, 0.5];
+  const film = shot.kind === 'video', [how, setHow] = useState(() => ({ from: 0, to: Math.min(MINUTE, shot.secs || 0), speed: 1, mute: false })), v = useRef(), SPEEDS = [1, 1.5, 2, 0.5];
   const [tune, setTune] = useState(first ? { ...first, at: first.at || 0 } : null), [away, setAway] = useState(false), len = film ? Math.max(0.7, (how.to - how.from) / how.speed) : 10, heard = useTune(tune, { on: !!tune && !away && !busy, v: film ? v : undefined, clock: film ? (e) => (e.currentTime - how.from) / how.speed : undefined });
   const choose = async () => { setAway(true); v.current?.pause(); try { const s = await pickSound(); if (s) { setTune(s); setM('snd'); } } finally { setAway(false); v.current?.play().catch(() => {}); } };
   useEffect(() => { if (film && canCut) return letGo; return undefined; }, []); useEffect(() => { if (v.current) v.current.playbackRate = how.speed; }, [how.speed]);
@@ -48,7 +48,7 @@ export function Editor({ shot, tune: first, onBack, onNext, onStory, open, onFit
     await ready(items); const has = strokes.length || items.length;
     if (shot.kind === 'image') { const c = canvas(W, H), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(shot.base, 0, 0); if (fx) bake(x, W, H, FX[fx][1]); draw(x, strokes, items); return { kind: 'image', blob: await toBlob(c), canvas: c, w: W, h: H, sound: tune ? { id: tune.id, at: tune.at } : undefined }; }
     let overlay = null; if (has) { const c = canvas(W, H); draw(c.getContext('2d'), strokes, items); overlay = await toBlob(c, 'image/png'); } const own = { blob: shot.blob, w: shot.w, h: shot.h, secs: shot.secs, thumb: shot.thumb }, song = async () => (tune ? { at: tune.at, blob: await (await fetch(soundUrl(tune))).blob() } : null); let r = own, inside = 0; // the phone mixes the sound into the video itself; a browser plays it beside
-    if (canCut && (tune || isCut(how, shot.secs))) { try { r = await cut(shot.blob, how, await song()); inside = tune ? 1 : 0; } catch (e) { if (!tune || isCut({ ...how, mute: false }, shot.secs)) throw e; } } // it would not mix: then beside it as well
+    const heavy = shot.blob.size > 40 * 1048576; if (canCut && (tune || heavy || isCut(how, shot.secs))) { try { r = await cut(shot.blob, how, await song()); inside = tune ? 1 : 0; } catch (e) { if (!tune || heavy || isCut({ ...how, mute: false }, shot.secs)) throw e; } } // it would not mix: then beside it as well
     return { kind: 'video', ...r, fx, overlay, hush: how.mute, sound: tune ? { id: tune.id, at: tune.at, in: inside || (how.mute ? 0 : 2) } : undefined };
   };
   const run = (fn, k) => async () => { if (busy) return; setB(k); try { await fn(await finish()); } catch (e) { oops(e); } finally { setB(''); } };

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { mmss, native } from '../shared/util.js';
 import { bytes } from './lens.js';
 
-export const canCut = !!native?.vid;
+export const canCut = !!native?.vid, MINUTE = 60; // no more than a minute goes out
 const N = 768 * 1024, ask = async (a, o) => { const r = (await native.vid(a, o)) || {}; if (r.err) throw new Error('ما قدرنا نجهز الفيديو. جرّب مرة ثانية.'); return r; };
 const b64 = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = no; r.readAsDataURL(b); });
 let has = null; // the video that the phone has got, or is getting
@@ -28,7 +28,7 @@ export function Strip({ v, blob, secs, how, set }) {
   useEffect(() => { let on = true; hand(blob).then(() => ask('look', { n: 9 })).then((r) => on && setP(r.stills)).catch(() => {}); let id; const f = () => { if (v.current && !drag.current) setAt(v.current.currentTime); id = requestAnimationFrame(f); }; f(); return () => { on = false; cancelAnimationFrame(id); }; }, []);
   const time = (e) => { const r = box.current.getBoundingClientRect(); return Math.max(0, Math.min(secs, ((e.clientX - r.left) / r.width) * secs)); };
   const down = (e) => { const t = time(e), which = Math.abs(t - how.from) <= Math.abs(t - how.to) ? 'from' : 'to'; drag.current = { which }; e.currentTarget.setPointerCapture?.(e.pointerId); native?.tap?.('notch'); v.current?.pause(); move(e); };
-  const move = (e) => { const d = drag.current; if (!d) return; const t = time(e), x = d.which === 'from' ? Math.min(t, how.to - LEAST) : Math.max(t, how.from + LEAST); set((h) => ({ ...h, [d.which]: Math.round(x * 100) / 100 })); if (v.current) v.current.currentTime = d.which === 'from' ? x : Math.max(how.from, x - 0.05); setAt(x); };
+  const move = (e) => { const d = drag.current; if (!d) return; const t = time(e), x = d.which === 'from' ? Math.min(t, how.to - LEAST) : Math.max(t, how.from + LEAST); set((h) => { const n = { ...h, [d.which]: Math.round(x * 100) / 100 }; if (n.to - n.from > MINUTE) n[d.which === 'from' ? 'to' : 'from'] = d.which === 'from' ? n.from + MINUTE : n.to - MINUTE; return n; }); if (v.current) v.current.currentTime = d.which === 'from' ? x : Math.max(how.from, x - 0.05); setAt(x); };
   const up = () => { if (!drag.current) return; drag.current = null; if (v.current) { v.current.currentTime = how.from; v.current.play().catch(() => {}); } }, pc = (x) => `${(x / secs) * 100}%`;
   return <div className="cutbar"><small>{mmss(Math.max(1, Math.round((how.to - how.from) / how.speed)))}</small><div className="strip" dir="ltr" ref={box} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>{Array.from({ length: 9 }, (_, i) => <span key={i} style={pics[i] ? { backgroundImage: `url(data:image/jpeg;base64,${pics[i]})` } : undefined} />)}<i className="off" style={{ left: 0, width: pc(how.from) }} /><i className="off" style={{ right: 0, width: pc(secs - how.to) }} /><b className="keep" style={{ left: pc(how.from), right: pc(secs - how.to) }}><u /><u /></b><em style={{ left: pc(Math.max(how.from, Math.min(how.to, at))) }} /></div></div>;
 }
