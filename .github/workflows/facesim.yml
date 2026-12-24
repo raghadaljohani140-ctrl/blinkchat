@@ -1,0 +1,18 @@
+# The face filters in the iPhone app on a simulator (ios/trial-face.js). Its log carries the pictures.
+name: Face on a phone
+on:
+  push:
+    branches: [mailfix]
+    paths: ['ios/trial-face.js', '.github/workflows/facesim.yml']
+permissions:
+  contents: read
+jobs:
+  app:
+    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: bash ios/build.sh check

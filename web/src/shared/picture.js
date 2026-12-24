@@ -23,15 +23,14 @@ export function small(src, w = 480) { const [a, b] = size(src), k = Math.min(1, 
 // A video file: its size, its length and a still picture of it. An iPhone reads no more than the size and the length until the video is asked to play, and a video that is
 // not in the page may wait for ever: so it is put there, too small to be seen, and played without a sound until its first picture has come
 const until = (v, name, level, ms) => new Promise((ok, no) => { const end = (f, x) => { clearTimeout(t); v.removeEventListener(name, yes); v.removeEventListener('error', bad); f(x); }, yes = () => end(ok), bad = () => end(no, new Error('هذا الفيديو غير مدعوم')), t = setTimeout(() => (v.readyState >= level ? yes() : end(no, new Error('ما قدرنا نفتح الفيديو'))), ms); v.addEventListener(name, yes); v.addEventListener('error', bad); if (v.readyState >= level) yes(); });
-export async function videoInfo(blob) {
+export async function videoInfo(blob, most = 15e3) {
   const u = URL.createObjectURL(blob), v = document.createElement('video'); v.muted = v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.style.cssText = 'position:fixed;top:0;left:0;width:4px;height:4px;opacity:.01;pointer-events:none;z-index:-1'; v.src = u; document.body.append(v);
   try {
-    await until(v, 'loadedmetadata', 1, 15e3); v.play()?.catch(() => {}); await until(v, 'loadeddata', 2, 9e3); v.pause(); const len = Number.isFinite(v.duration) ? v.duration : 0;
+    await until(v, 'loadedmetadata', 1, most); v.play()?.catch(() => {}); await until(v, 'loadeddata', 2, most / 2); v.pause(); const len = Number.isFinite(v.duration) ? v.duration : 0;
     await new Promise((ok) => { v.onseeked = ok; v.currentTime = Math.min(0.15, (len || 1) / 2); setTimeout(ok, 2500); }); return { w: v.videoWidth, h: v.videoHeight, secs: len, thumb: await small(v) };
   } finally { v.pause(); v.remove(); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(u); }
 }
 // uploads the file and its small preview; returns the server's description of it
 export async function send(blob, kind, { w, h, secs, thumb, onProgress } = {}) { const m = await upload(blob, kind, { w, h, secs, onProgress }); if (thumb) { try { return await upload(thumb, 'image', { path: `/api/media/${m.id}/thumb` }); } catch { /* the full picture is used instead */ } } return m; }
 export async function sendImage(file, { max = 1600, square, onProgress } = {}) { const b = await bitmap(file), [w, h] = size(b); let c; if (square) { c = canvas(Math.min(max, w, h), Math.min(max, w, h)); cover(c.getContext('2d'), b, c.width, c.height); } else { const k = Math.min(1, max / Math.max(w, h)); c = canvas(w * k, h * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, c.width, c.height); } return send(await toBlob(c), 'image', { thumb: await small(c, 420), onProgress }); }
-export async function sendVideo(file, o = {}) { if (file.size > 60 * 1048576) throw new Error('الفيديو كبير (الحد 60 ميجا)'); const i = await videoInfo(file); if (i.secs > 180) throw new Error('الفيديو طويل (الحد 3 دقائق)'); return send(file, 'video', { ...i, ...o }); }
 export const choose = (accept, multiple) => new Promise((ok) => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.multiple = !!multiple; i.style.display = 'none'; i.onchange = () => { ok([...i.files]); i.remove(); }; i.oncancel = () => { ok([]); i.remove(); }; document.body.append(i); i.click(); });

@@ -219,6 +219,7 @@ export function migrate() {
 }
 export const count = (name, n = 1, day) => run('INSERT INTO counters(day,name,n) VALUES(?,?,?) ON CONFLICT(day,name) DO UPDATE SET n=n+excluded.n', day, name, n);
 // columns that came later without a new version number: an earlier version of the app does not mind them, so the owner can always go back to it with today's data
-const MORE = { offers: { days: 'INTEGER NOT NULL DEFAULT 127', from_min: 'INTEGER', to_min: 'INTEGER', pin: "TEXT NOT NULL DEFAULT ''", kind: "TEXT NOT NULL DEFAULT ''" } }; // see lib/when.js
+const MORE = { sounds: { lock: 'INTEGER NOT NULL DEFAULT 0', rank: 'INTEGER', work: "TEXT NOT NULL DEFAULT ''", licence: "TEXT NOT NULL DEFAULT ''", link: "TEXT NOT NULL DEFAULT ''" }, tickets: { auto: 'TEXT', note: "TEXT NOT NULL DEFAULT ''", urgent: 'INTEGER NOT NULL DEFAULT 0', told: 'INTEGER NOT NULL DEFAULT 1' }, offers: { days: 'INTEGER NOT NULL DEFAULT 127', from_min: 'INTEGER', to_min: 'INTEGER', pin: "TEXT NOT NULL DEFAULT ''", kind: "TEXT NOT NULL DEFAULT ''" } }; // see lib/when.js
 migrate();
 for (const [t, cols] of Object.entries(MORE)) { const has = new Set(all(`PRAGMA table_info(${t})`).map((c) => c.name)); for (const [k, v] of Object.entries(cols)) if (!has.has(k)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${k} ${v}`); }
+db.exec('CREATE TABLE IF NOT EXISTS sound_uses(sound INTEGER NOT NULL REFERENCES sounds(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, at INTEGER NOT NULL, PRIMARY KEY(sound,user)) WITHOUT ROWID'); // who has put a sound under a public blink

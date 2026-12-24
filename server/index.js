@@ -27,12 +27,12 @@ import { startJobs } from './jobs.js';
 
 load(); plant();
 const PUB = path.join(ROOT, 'public');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff': 'font/woff', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.ico': 'image/x-icon' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff': 'font/woff', '.mjs': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.ico': 'image/x-icon' };
 const files = new Map();
-(function walk(dir, base) { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name), u = `${base}/${e.name}`; if (e.isDirectory()) walk(p, u); else { const body = fs.readFileSync(p), type = TYPES[path.extname(e.name)] || 'application/octet-stream', small = /text|json|svg|manifest/.test(type) && body.length > 1000; files.set(u, { body, type, tag: `"${crypto.createHash('sha1').update(body).digest('base64url')}"`, br: small ? zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }) : null, gz: small ? zlib.gzipSync(body) : null }); } } }(PUB, ''));
+(function walk(dir, base) { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name), u = `${base}/${e.name}`; if (e.isDirectory()) walk(p, u); else if (e.name.endsWith('.br')) { /* squeezed already, and too large to do it here: the face filters */ const br = fs.readFileSync(p), n = u.slice(0, -3); files.set(n, { br, type: TYPES[path.extname(n)] || 'application/octet-stream', tag: `"${crypto.createHash('sha1').update(br).digest('base64url')}"` }); } else { const body = fs.readFileSync(p), type = TYPES[path.extname(e.name)] || 'application/octet-stream', small = /text|json|svg|manifest/.test(type) && body.length > 1000; files.set(u, { body, type, tag: `"${crypto.createHash('sha1').update(body).digest('base64url')}"`, br: small ? zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }) : null, gz: small ? zlib.gzipSync(body) : null }); } } }(PUB, ''));
 
 const tiles = () => { try { return new URL(load().map.tiles.replace(/\{s\}/, '*').replace(/\{.\}/g, '0')).origin.replace('%2A', '*'); } catch { return ''; } };
-const csp = () => `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: ${tiles()}; media-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+const csp = () => `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: ${tiles()}; media-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // a shared link shows a name and picture in WhatsApp; only things that are public anyway
@@ -48,13 +48,13 @@ function site(req, res, url) {
   let p; try { p = decodeURIComponent(url.pathname); } catch { p = '/'; }
   let f = files.get(p), page = false;
   if (!f || p.endsWith('.html')) { if (/\.[a-z0-9]{2,11}$/i.test(p) && !p.startsWith('/u/')) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('404'); } f = files.get(/^\/admin(\/|$)/.test(p) ? '/admin.html' : '/index.html'); page = true; }
-  const h = { 'Content-Type': f.type, ETag: f.tag, 'Cache-Control': page || /^\/(sw\.js|manifest)/.test(p) ? 'no-cache' : /-[A-Z0-9]{8}\./.test(p) ? 'public, max-age=31536000, immutable' : 'public, max-age=86400', Vary: 'Accept-Encoding' };
+  const h = { 'Content-Type': f.type, ETag: f.tag, 'Cache-Control': page || /^\/(sw\.js|manifest)/.test(p) ? 'no-cache' : /-[A-Z0-9]{8}\.|^\/face\/\d/.test(p) ? 'public, max-age=31536000, immutable' : 'public, max-age=86400', Vary: 'Accept-Encoding' };
   if (page) h['Content-Security-Policy'] = csp();
   const pv = page && preview(p);
   if (pv) { const b = Buffer.from(f.body.toString('utf8').replace('<title>BLINKCHAT</title>', `<title>${esc(pv.title)}</title>`).replace(/<meta property="og:title"[^>]*>/, `<meta property="og:title" content="${esc(pv.title)}">`).replace(/<meta property="og:description"[^>]*>/, `<meta property="og:description" content="${esc(pv.text)}">`).replace(/<meta property="og:image"[^>]*>/, pv.img ? `<meta property="og:image" content="${esc(pv.img)}">` : '')); delete h.ETag; h['Content-Length'] = b.length; res.writeHead(200, h); return res.end(req.method === 'HEAD' ? undefined : b); }
   if (req.headers['if-none-match'] === f.tag) { res.writeHead(304, h); return res.end(); }
   const ae = String(req.headers['accept-encoding'] || ''); let body = f.body;
-  if (f.br && /\bbr\b/.test(ae)) { body = f.br; h['Content-Encoding'] = 'br'; } else if (f.gz && /\bgzip\b/.test(ae)) { body = f.gz; h['Content-Encoding'] = 'gzip'; }
+  if (f.br && /\bbr\b/.test(ae)) { body = f.br; h['Content-Encoding'] = 'br'; } else if (f.gz && /\bgzip\b/.test(ae)) { body = f.gz; h['Content-Encoding'] = 'gzip'; } else if (!body) body = zlib.brotliDecompressSync(f.br); // hardly anybody
   h['Content-Length'] = body.length; res.writeHead(200, h); return res.end(req.method === 'HEAD' ? undefined : body);
 }
 setHooks({ session: readSession, can, fallback: site });

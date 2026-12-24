@@ -11,7 +11,7 @@ import { can } from '../lib/auth.js';
 import { S } from '../lib/settings.js';
 import { pickAds } from '../lib/adserver.js';
 import { learn, odds, tagsIn, watchedPoints } from '../lib/taste.js';
-import { brief, find as findSound, partSound, useOf, used } from '../lib/sounds.js';
+import { brief, find as findSound, isOpen, partSound, useOf, used } from '../lib/sounds.js';
 import * as talk from '../lib/talk.js';
 
 const LIFE = DAY;
@@ -28,7 +28,7 @@ export function canSee(me, s) {
 // supervisors see public posts; a private one only when someone reported it (the report keeps its own copy)
 media.allow('story', (u, ref) => { const s = one('SELECT * FROM stories WHERE id=?', ref); return canSee(u.id, s) || (!!s && s.audience === 'public' && can(u, 'content')); });
 // a sound: open to all, my own, or under something that I may see
-media.allow('sound', (u, ref) => { const s = one('SELECT * FROM sounds WHERE id=?', ref); return !!s && (can(u, 'content') || s.owner === u.id || (s.state === 'live' && (!!s.open || all('SELECT * FROM stories WHERE sound=? LIMIT 200', s.id).some((x) => canSee(u.id, x))))); });
+media.allow('sound', (u, ref) => { const s = one('SELECT * FROM sounds WHERE id=?', ref); return !!s && (can(u, 'content') || s.owner === u.id || (s.state === 'live' && (isOpen(s) || all('SELECT * FROM stories WHERE sound=? LIMIT 200', s.id).some((x) => canSee(u.id, x))))); });
 media.allow('memory', (u, ref) => !!one('SELECT 1 FROM memories WHERE id=? AND user=?', ref, u.id));
 
 export function storyView(s, me) {
@@ -50,7 +50,7 @@ POST('/api/stories', { flag: 'stories', limit: [40, 3600] }, (c) => {
   const id = tx(() => {
     const id = Number(run('INSERT INTO stories(user,kind,media,fx,overlay,caption,search,audience,place,secs,created_at,expires_at,comments_on,sound,sound_at,sound_in) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       c.me, f.kind, f.id, fxRule(c.user, b.fx), o?.id || null, caption, fold(caption), audience, place, f.kind === 'video' ? Math.max(1, f.secs || 1) : snd ? 10 : 6, t, keep ? null : t + LIFE, b.talk === false || prefs(c.user).story.comments === 'off' ? 0 : 1, snd?.id ?? null, snd?.at || 0, f.kind === 'video' ? snd?.inside || 0 : 0).lastInsertRowid);
-    used(c, snd, audience === 'public'); media.link(f.id, 'story', id); if (o) media.link(o.id, 'story', id); for (const [tag, word] of tagsIn(caption)) run('INSERT INTO story_tags(story,tag,word) VALUES(?,?,?)', id, tag, word);
+    used(c, snd, audience === 'public', b.voice); media.link(f.id, 'story', id); if (o) media.link(o.id, 'story', id); for (const [tag, word] of tagsIn(caption)) run('INSERT INTO story_tags(story,tag,word) VALUES(?,?,?)', id, tag, word);
     return id;
   });
   points(c.me, 1); count('story', 1, dayOf()); count(f.kind === 'video' ? 'video' : 'photo', 1, dayOf());

@@ -14,7 +14,7 @@ export const cfg = {
   // the public address is always https; only a local run without https turns this off
   cookieSecure: env.COOKIE_SECURE !== '0',
   maxImage: 12 * 1024 * 1024,
-  maxVideo: Number(env.MAX_VIDEO_MB || 60) * 1024 * 1024,
+  maxVideo: Number(env.MAX_VIDEO_MB || 140) * 1024 * 1024,
   maxAudio: 10 * 1024 * 1024,
   // uploads stop while less than this is free, and one account may send only so much in a day (see lib/media.js)
   minFree: Number(env.MIN_FREE_MB || 1500) * 1024 * 1024,
@@ -23,6 +23,10 @@ export const cfg = {
   turnSecret: env.TURN_SECRET || '',
   logLevel: env.LOG_LEVEL || 'info',
   overpass: env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter',
+  // who answers first in the chat with the team (lib/robot.js): how long Claude may take, and how long one waits for the rest of what somebody is writing
+  claude: env.CLAUDE_URL || 'https://api.anthropic.com/v1/messages',
+  claudeMs: Number(env.CLAUDE_MS || 25e3),
+  robotWait: Number(env.ROBOT_WAIT_MS || 1600),
   brevo: env.BREVO_URL || 'https://api.brevo.com/v3/smtp/email',
   apns: env.APNS_URL || 'https://api.push.apple.com',
   apnsTopic: env.APNS_TOPIC || 'org.duckdns.blinkchat',

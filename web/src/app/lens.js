@@ -33,32 +33,33 @@ export function appLens(place) { // place(): where the picture lies on the page,
 const MIMES = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
 // video(): the element that shows the picture; fresh(): a new one in its place. iPhones draw the picture small and turned when a second
 // stream is put into the element that showed the first, so every stream gets its own.
-export function webLens(video, fresh, { white, note }) {
+// face: what draws the face filters over that picture (face.js), if somebody wants them. Then the photo and the film are taken from its canvas
+export function webLens(video, fresh, { white, note, face }) {
   let s = null, rec = null, side = 'user', turn = 0;
   const stop = () => { s?.getTracks().forEach((t) => t.stop()); s = null; }, eye = () => s?.getVideoTracks()[0], can = () => eye()?.getCapabilities?.() || {};
   const torch = async (on) => { try { if (can().torch) { await eye().applyConstraints({ advanced: [{ torch: on }] }); return true; } } catch { /* no lamp */ } return false; };
-  const open = async (to, audio) => {
-    if (!navigator.mediaDevices?.getUserMedia) throw say('none', 'المتصفح ما يدعم الكاميرا. اختر صورة من الجهاز.'); const my = ++turn; let x;
-    try { x = await navigator.mediaDevices.getUserMedia({ video: { facingMode: to, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: audio ? { echoCancellation: true, noiseSuppression: true } : false }); } catch (e) { if (my !== turn) return null; throw e?.name === 'NotAllowedError' ? say('denied', 'اسمح للتطبيق باستخدام الكاميرا من إعدادات المتصفح، أو اختر صورة من الجهاز.') : say('none', 'ما لقينا كاميرا على هذا الجهاز. اختر صورة من الجهاز.'); }
+  const ear = { echoCancellation: true, noiseSuppression: true }, open = async (to, audio) => {
+    if (!navigator.mediaDevices?.getUserMedia) throw say('none', 'المتصفح ما يدعم الكاميرا. اختر صورة من الجهاز.'); const my = ++turn; let x; if (face && appCam) { await sleep(180); if (my !== turn) return null; } // the app's own camera has just been asked to let go
+    try { x = await navigator.mediaDevices.getUserMedia({ video: { facingMode: to, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: audio && !face ? ear : false }); } catch (e) { if (my !== turn) return null; throw e?.name === 'NotAllowedError' ? say('denied', 'اسمح للتطبيق باستخدام الكاميرا من إعدادات المتصفح، أو اختر صورة من الجهاز.') : say('none', 'ما لقينا كاميرا على هذا الجهاز. اختر صورة من الجهاز.'); }
     if (my !== turn) { x.getTracks().forEach((t) => t.stop()); return null; } // the screen was left meanwhile
     stop(); s = x; side = to; const v = fresh(); if (!v) { stop(); return null; } v.srcObject = x; await v.play().catch(() => {}); if (my !== turn) return null;
     const z = can().zoom; return z ? { min: z.min || 1, max: Math.min(8, z.max) } : {};
   };
   return {
-    open, close() { turn++; if (rec?.r.state === 'recording') rec.r.stop(); rec = null; stop(); },
+    open, close() { turn++; if (rec?.r.state === 'recording') rec.r.stop(); rec = null; stop(); face?.film(false); },
     async photo({ flash, mirror }) {
       const v = video(); if (!v?.videoWidth) return null; let lamp = false;
       if (flash) { lamp = side !== 'user' && (await torch(true)); if (!lamp) white(true); await sleep(lamp ? 320 : 700); }
-      const c = canvas(W, H); cover(c.getContext('2d'), v, W, H, side === 'user' && mirror); if (lamp) torch(false); white(false); buzz(); return { kind: 'image', blob: await toBlob(c, 'image/jpeg', 0.92), base: c };
+      let c = face?.still(W, H, side === 'user' && mirror); if (!c) { c = canvas(W, H); cover(c.getContext('2d'), v, W, H, side === 'user' && mirror); } if (lamp) torch(false); white(false); buzz(); return { kind: 'image', blob: await toBlob(c, 'image/jpeg', 0.92), base: c };
     },
     async rec({ flash }) {
       if (!window.MediaRecorder) throw say('none', 'جهازك ما يدعم تسجيل الفيديو من هنا. اختر فيديو من الصور.');
-      if (!s?.getAudioTracks().length) { try { await open(side, true); } catch { note('ما قدرنا نفتح المايك، التصوير بدون صوت'); } } if (!s) throw say('busy', WHY.busy); if (flash && side !== 'user') torch(true);
-      const mimeType = MIMES.find((m) => MediaRecorder.isTypeSupported(m)), r = new MediaRecorder(s, { mimeType, videoBitsPerSecond: 3.2e6, audioBitsPerSecond: 96e3 }), parts = []; r.ondataavailable = (e) => e.data.size && parts.push(e.data); r.start(500); rec = { r, parts, at: performance.now() };
+      if (!s?.getAudioTracks().length) { try { if (face) (await navigator.mediaDevices.getUserMedia({ audio: ear })).getAudioTracks().forEach((t) => (s ? s.addTrack(t) : t.stop())); else await open(side, true); } catch { note('ما قدرنا نفتح المايك، التصوير بدون صوت'); } } if (!s) throw say('busy', WHY.busy); if (flash && side !== 'user') torch(true);
+      const mimeType = MIMES.find((m) => MediaRecorder.isTypeSupported(m)), from = face?.film(true) ? new MediaStream([...face.stream().getVideoTracks(), ...s.getAudioTracks()]) : s, r = new MediaRecorder(from, { mimeType, videoBitsPerSecond: from === s ? 3.2e6 : 4.5e6, audioBitsPerSecond: 96e3 }), parts = []; r.ondataavailable = (e) => e.data.size && parts.push(e.data); r.start(500); rec = { r, parts, at: performance.now() };
     },
     async stop() {
       if (!rec) return null; const { r, parts, at } = rec, secs = (performance.now() - at) / 1000; rec = null; await new Promise((ok) => { r.onstop = ok; if (r.state === 'recording') r.stop(); else ok(); }); torch(false);
-      const blob = new Blob(parts, { type: (r.mimeType || 'video/webm').split(';')[0] }), v = video(); if (secs < 0.7 || blob.size < 2000 || !v?.videoWidth) return null; const c = canvas(v.videoWidth, v.videoHeight); c.getContext('2d').drawImage(v, 0, 0); return { kind: 'video', blob, thumb: await small(c), w: c.width, h: c.height, secs };
+      const blob = new Blob(parts, { type: (r.mimeType || 'video/webm').split(';')[0] }), v = video(); if (secs < 0.7 || blob.size < 2000 || !v?.videoWidth) { face?.film(false); return null; } let c = face?.still(720, 1280, false); face?.film(false); if (!c) { c = canvas(v.videoWidth, v.videoHeight); c.getContext('2d').drawImage(v, 0, 0); } return { kind: 'video', blob, thumb: await small(c), w: c.width, h: c.height, secs };
     },
     zoom: (z) => { if (can().zoom) eye().applyConstraints({ advanced: [{ zoom: z }] }).catch(() => {}); },
   };

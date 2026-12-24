@@ -1,13 +1,16 @@
 // What can be done with a blink, the same wherever it is shown; every place that shows it hears of the change («blink» on the bus)
-import { PiChatSlashBold, PiChatTextBold, PiDownloadSimpleBold, PiEyeBold, PiEyeSlashBold, PiFlagBold, PiLinkSimpleBold, PiPushPinBold, PiRocketLaunchBold, PiSpeakerSlashBold, PiTrashBold, PiUserBold } from 'react-icons/pi';
+import { PiChatSlashBold, PiChatTextBold, PiDownloadSimpleBold, PiEyeBold, PiEyeSlashBold, PiFlagBold, PiGlobeBold, PiLinkSimpleBold, PiLockBold, PiMusicNotesPlusBold, PiPushPinBold, PiRocketLaunchBold, PiSpeakerSlashBold, PiTrashBold, PiUserBold } from 'react-icons/pi';
 import { api, del, put } from '../shared/api.js';
 import { ask, forgetAll, oops, pick, tryIt } from '../shared/ui.jsx';
 import { buzz } from '../shared/util.js';
-import { bus } from './state.js';
-import { go } from './nav.jsx';
+import { app, bus } from './state.js';
+import { go, tab } from './nav.jsx';
 import { share } from './bits.jsx';
 import { reportSheet } from './report.jsx';
 
+// a sound: put under something new, or given to everybody and taken back by whoever made it
+export const takeSound = (s) => { app.set({ tune: { ...s, at: 0 } }); tab('camera'); };
+export const freeSound = (s, open) => tryIt(() => put('/api/sounds/' + s.id, { open }), open ? 'صوتك صار عام، يقدر أي أحد يستخدمه' : 'صوتك صار خاص، بس أنت تستخدمه');
 const tell = (id, r) => bus.emit('blink', { id, ...r }), turns = new Map();
 // A touch is seen at once and the server is told meanwhile. It is told how things should be, so a second touch before its answer does no harm: the last
 // one counts. If the server says no, everything is as it was.
@@ -20,6 +23,7 @@ export function repost(s) { const on = !s.passed; buzz(on ? 'firm' : ''); return
 // change(p): the blink is different now; drop(): it is gone from the list; less: offered where the app chose it, not the person; hush: its sound off
 export const blinkMenu = (s, { mine, change, drop, viewers, less, hush }) => pick(mine ? [
   viewers && { icon: <PiEyeBold />, label: 'من شاهدها', do: viewers }, hush && { icon: <PiSpeakerSlashBold />, label: 'كتم الصوت', do: hush }, s.public && { icon: <PiPushPinBold />, label: s.keep ? 'إلغاء التثبيت في ملفي' : 'تثبيت دائم في ملفي العام', do: () => tryIt(async () => change((await put(`/api/stories/${s.id}`, { keep: !s.keep })).story), 'تم') }, s.public && { icon: <PiRocketLaunchBold />, label: 'تعزيز البلينكس', sub: 'PLUS: ظهور أعلى في اكسبلور ليوم كامل', do: () => tryIt(async () => change((await api(`/api/stories/${s.id}/boost`, {})).story), 'انطلق التعزيز') },
+  s.sound?.own === s.user.id && s.public && { icon: s.sound.open ? <PiLockBold /> : <PiGlobeBold />, label: s.sound.open ? 'خلّ صوتك خاص' : 'خلّ صوتك عام', sub: s.sound.open ? 'الحين يقدر أي أحد يستخدمه' : 'الحين بس أنت تقدر تستخدمه', do: async () => { const r = await freeSound(s.sound, !s.sound.open); if (r) change({ sound: { ...s.sound, open: r.sound.open || undefined } }); } },
   { icon: s.talk ? <PiChatSlashBold /> : <PiChatTextBold />, label: s.talk ? 'إقفال التعليقات' : 'فتح التعليقات', do: () => tryIt(async () => change((await put(`/api/stories/${s.id}`, { talk: !s.talk })).story)) }, { icon: <PiDownloadSimpleBold />, label: 'حفظ في الذكريات', do: () => tryIt(() => api('/api/memories', { media: s.media.id, overlay: s.overlay, fx: s.fx, caption: s.caption, sound: s.sound }), 'انحفظت في الذكريات') },
   { icon: <PiTrashBold />, label: 'حذف', danger: true, do: async () => { if (await ask('حذف البلينكس؟', 'تختفي عند الجميع ولا ترجع.', { ok: 'حذف', danger: true })) if (await tryIt(() => del(`/api/stories/${s.id}`))) { forgetAll(); drop(); } } }]
-  : [less && s.public && { icon: <PiEyeSlashBold />, label: 'مو مهتم', sub: 'ما ترجع لك، ونقلل من مثلها', do: () => tryIt(async () => { await api(`/api/stories/${s.id}/less`, {}); drop(); }, 'تمام، بنقلل من هذا النوع') }, hush && { icon: <PiSpeakerSlashBold />, label: 'كتم الصوت', do: hush }, s.public && { icon: <PiLinkSimpleBold />, label: 'نسخ أو مشاركة الرابط', do: () => share(`/s/${s.id}`, s.caption) }, { icon: <PiUserBold />, label: `ملف ${s.user.name}`, do: () => go('user', { name: s.user.username }) }, { icon: <PiFlagBold />, label: 'إبلاغ', danger: true, do: () => reportSheet('story', s.id) }]);
+  : [s.sound?.open && { icon: <PiMusicNotesPlusBold />, label: 'استخدم هذا الصوت', sub: `${s.sound.title}${s.sound.by ? ` · ${s.sound.by}` : ''}`, do: () => takeSound(s.sound) }, less && s.public && { icon: <PiEyeSlashBold />, label: 'مو مهتم', sub: 'ما ترجع لك، ونقلل من مثلها', do: () => tryIt(async () => { await api(`/api/stories/${s.id}/less`, {}); drop(); }, 'تمام، بنقلل من هذا النوع') }, hush && { icon: <PiSpeakerSlashBold />, label: 'كتم الصوت', do: hush }, s.public && { icon: <PiLinkSimpleBold />, label: 'نسخ أو مشاركة الرابط', do: () => share(`/s/${s.id}`, s.caption) }, { icon: <PiUserBold />, label: `ملف ${s.user.name}`, do: () => go('user', { name: s.user.username }) }, { icon: <PiFlagBold />, label: 'إبلاغ', danger: true, do: () => reportSheet('story', s.id) }]);

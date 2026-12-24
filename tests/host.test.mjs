@@ -25,7 +25,7 @@ test('it is nobody that can be counted, found among people to know, added, calle
   eq((await a.get('/api/people/search?q=' + encodeURIComponent('فريق بلينك'))).list[0].host, true); // but whoever looks for it finds it
 });
 test('what is written to it becomes one question for the panel, and the answer comes back into the chat', async () => {
-  const t = await team(a), send = (body) => a.ok(a.post(`/api/chats/${t.id}/messages`, body)); await a.listen(); await owner.listen();
+  await owner.ok(owner.post('/api/admin/robot', { on: false })); const t = await team(a), send = (body) => a.ok(a.post(`/api/chats/${t.id}/messages`, body)); await a.listen(); await owner.listen();
   const m = (await send({ body: 'الكاميرا ما تفتح عندي' })).msg; await owner.wait((e) => e.t === 'admin' && e.what === 'ticket'); eq((await owner.wait((e) => e.t === 'note')).note.link, '/admin/tickets');
   let d = await talk(a); assert.match(d.list.at(-1).body, /^وصلت رسالتك/); let h = d.people.find((p) => p.id === t.user.id); assert.ok(h.got >= m.id); assert.ok(h.read < m.id, 'nobody has read it yet');
   const f = await a.upload(jpeg()), f2 = await a.upload(jpeg({ exif: false })); await send({ kind: 'image', media: f.id, body: 'هذي صورتها' }); await send({ kind: 'image', media: f2.id });
@@ -33,7 +33,7 @@ test('what is written to it becomes one question for the panel, and the answer c
   eq((await a.post(`/api/chats/${t.id}/messages`, { kind: 'game' })).status, 400); eq((await a.get('/api/tickets')).list.length, 0); eq((await owner.get('/api/admin/waiting')).tickets, 1);
   await owner.ok(owner.post('/api/admin/tickets/' + l[0].id, { reply: 'جرّب تقفل التطبيق وتفتحه.' })); eq((await a.wait((e) => e.t === 'msg' && e.msg.body?.startsWith('جرّب'))).who.host, true); await a.wait((e) => e.t === 'read' && e.user === t.user.id);
   d = await talk(a); h = d.people.find((p) => p.id === t.user.id); assert.ok(h.read > m.id); eq((await Q()).length, 0);
-  await send({ body: 'ضبطت، شكرا' }); eq((await talk(a)).list.filter((x) => x.body?.startsWith('وصلت رسالتك')).length, 1, 'said once a day'); l = await Q(); eq(l.length, 1); await owner.ok(owner.post('/api/admin/tickets/' + l[0].id, { done: true })); eq((await Q()).length, 0); eq((await talk(a)).list.at(-1).body, 'ضبطت، شكرا'); eq((await Q('?f=closed')).length, 2);
+  await send({ body: 'ضبطت، شكرا' }); eq((await Q()).length, 0, 'thanks are no question'); await send({ body: 'وعندي سؤال ثاني عن الخريطة' }); eq((await talk(a)).list.filter((x) => x.body?.startsWith('وصلت رسالتك')).length, 1, 'said once a day'); l = await Q(); eq(l.length, 1); await owner.ok(owner.post('/api/admin/tickets/' + l[0].id, { done: true })); eq((await Q()).length, 0); eq((await talk(a)).list.at(-1).body, 'وعندي سؤال ثاني عن الخريطة'); eq((await Q('?f=closed')).length, 2);
 });
 test('news can come as a message from it, without a push for those who do not want news', async () => {
   const r = await owner.ok(owner.post('/api/admin/broadcast', { to: 'all', title: 'تحديث جديد', body: 'العروض صارت بالأيام والساعات', as: 'chat' })); eq(r.sent, 3); for (const x of [a, b, owner]) eq((await talk(x)).list.at(-1).body, 'تحديث جديد\nالعروض صارت بالأيام والساعات'); eq((await b.get('/api/notes')).list.length, 0);

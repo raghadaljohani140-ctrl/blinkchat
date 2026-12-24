@@ -1,17 +1,19 @@
 // The app's own account. It greets whoever signs up with a few words and a first snap, so that nobody opens an empty app. What people write to it
-// comes to the support page of the panel, and the answer goes back into the same chat. Nobody can sign in to it, and it is in none of the numbers.
+// is answered at once by the robot where it can, comes to the support page of the panel where it cannot, and the answer goes back into the same chat.
+// Nobody can sign in to it, and it is in none of the numbers.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT } from '../config.js';
-import { one, run } from '../db.js';
-import { DAY, fold, now, rid } from './util.js';
+import { ROOT, cfg } from '../config.js';
+import { all, count, one, run } from '../db.js';
+import { DAY, dayOf, fold, log, now, rid } from './util.js';
 import { S, save } from './settings.js';
 import { emit } from './live.js';
 import * as media from './media.js';
 import { note } from './notify.js';
 import { blocked, owner, prefs, user } from './people.js';
 import { dm, member, post } from './chat.js';
+import { aiOn, answered, decide, thanks } from './robot.js';
 
 const NAME = 'فريق بلينك', PIC = path.join(ROOT, 'server/host/hello.jpg'), GOT = 'وصلت رسالتك لفريق بلينك. نقرأها ونرد عليك هنا.';
 let id = 0, sum = '';
@@ -40,18 +42,45 @@ export function hello(uid, again = false) { // once for everybody; again: whoeve
   return conv;
 }
 // words that nobody wrote after reading the chat: they do not make its messages look read
-function say(conv, body, silent) { const h = host(), was = member(conv, h).read_id; post(conv, h, { body, silent }); run('UPDATE members SET read_id=? WHERE conv=? AND user=?', was, conv, h); }
+function say(conv, body, { silent = false, meta = {} } = {}) { const h = host(), was = member(conv, h).read_id; post(conv, h, { body, silent, meta }); run('UPDATE members SET read_id=? WHERE conv=? AND user=?', was, conv, h); }
 const open = (uid) => { const h = hostUp(), u = user(uid); return h && u && u.state !== 'deleted' && !blocked(h, uid) ? dm(h, uid) : 0; };
-export function tell(uid, body) { const c = open(uid); if (c) say(c, body, !prefs(user(uid)).notify.news); } // the same news for many
-export function answer(uid, body) { const c = open(uid); if (!c) return; const m = post(c, host(), { body }); emit(uid, 'read', { conv: c, id: m.id, user: host() }); }
+export function tell(uid, body) { const c = open(uid); if (c) say(c, body, { silent: !prefs(user(uid)).notify.news }); } // the same news for many
+export function answer(uid, body) { hush(uid); const c = open(uid); if (!c) return; const m = post(c, host(), { body }); emit(uid, 'read', { conv: c, id: m.id, user: host() }); }
 
-// somebody wrote to it: one open question on the support page for each person, however many messages it takes
+// ---- somebody wrote to it. One question on the support page for each person, however many messages it takes: first the robot answers (lib/robot.js), and
+// what it settles is only there to be looked at (state auto); the rest is open and the owner is told (told). While a person of the team talks with somebody, the robot keeps out of it
+const busy = new Map(), PERSON = 30 * 60e3; // user → the answer that is being written
+function hush(uid) { const b = busy.get(uid); if (b) { clearTimeout(b.t); b.stop.abort(); busy.delete(uid); } }
 export function heard(u, m) {
-  const h = host(), pic = m.kind === 'image' ? m.media : null, line = [m.body, pic && '[صورة]'].filter(Boolean).join(' '), cur = one("SELECT id FROM tickets WHERE user=? AND kind='chat' AND state='open' ORDER BY id DESC LIMIT 1", u.id);
-  if (cur) run('UPDATE tickets SET body=substr(body||char(10)||?,1,6000), media=COALESCE(media,?) WHERE id=?', line, pic, cur.id);
-  const k = cur?.id || Number(run("INSERT INTO tickets(user,kind,body,media,created_at) VALUES(?,'chat',?,?,?)", u.id, line, pic, now()).lastInsertRowid);
-  if (pic) media.link(pic, 'ticket', k);
-  run('UPDATE members SET got_id=? WHERE conv=? AND user=?', m.id, m.conv, h); emit(u.id, 'got', { conv: m.conv, id: m.id }); if (cur) return;
-  const o = owner(); if (o) { emit(o.id, 'admin', { what: 'ticket' }); if (o.id !== u.id) note(o.id, 'system', { title: `${u.name} كتب لفريق بلينك`, body: line.slice(0, 140), link: '/admin/tickets' }); }
-  if (!one('SELECT 1 FROM messages WHERE conv=? AND sender=? AND body=? AND created_at>?', m.conv, h, GOT, now() - DAY)) say(m.conv, GOT, true);
+  const h = host(), pic = m.kind === 'image' ? m.media : null, line = [m.body, pic && '[صورة]'].filter(Boolean).join(' '), t = now(); run('UPDATE members SET got_id=? WHERE conv=? AND user=?', m.id, m.conv, h); emit(u.id, 'got', { conv: m.conv, id: m.id });
+  let cur = one("SELECT id,state,handled_at FROM tickets WHERE user=? AND kind='chat' AND state IN ('open','auto') ORDER BY id DESC LIMIT 1", u.id); if (cur?.state === 'auto' && cur.handled_at < t - DAY) { run("UPDATE tickets SET state='closed' WHERE id=?", cur.id); cur = null; }
+  const live = !!one("SELECT 1 FROM tickets WHERE user=? AND kind='chat' AND reply IS NOT NULL AND handled_at>?", u.id, t - PERSON); if (live && !cur && !pic && thanks(m.body)) return; // «thank you» to a person of the team
+  if (cur) run("UPDATE tickets SET state='open', body=substr(body||char(10)||?,1,6000), media=COALESCE(media,?) WHERE id=?", line, pic, cur.id);
+  const k = cur?.id || Number(run("INSERT INTO tickets(user,kind,body,media,told,created_at) VALUES(?,'chat',?,?,0,?)", u.id, line, pic, t).lastInsertRowid); if (pic) media.link(pic, 'ticket', k);
+  if (!S().robot.on || live) { settle(u, m.conv, k, null, live); return; } hush(u.id);
+  const b = { stop: new AbortController() }; busy.set(u.id, b); b.t = setTimeout(() => think(u, m.conv, k, b), aiOn() ? cfg.robotWait : Math.min(700, cfg.robotWait));
 }
+async function think(u, conv, k, b) {
+  let dots; try {
+    const h = host(), t = one('SELECT * FROM tickets WHERE id=?', k); if (!t || t.state !== 'open') return; if (aiOn()) { const d = () => emit(u.id, 'typing', { conv, user: h }); d(); dots = setInterval(d, 4000); }
+    const rows = all("SELECT sender,kind,body,media,meta FROM messages WHERE conv=? AND deleted=0 AND kind IN ('text','image','sticker') AND created_at>? ORDER BY id DESC LIMIT 16", conv, now() - 2 * DAY).reverse(), turns = rows.map((x) => ({ me: x.sender === h, text: x.body || '', pics: x.kind === 'image' && x.media ? [x.media] : [] }));
+    let i = turns.length; while (i && !turns[i - 1].me) i--; const said = turns.slice(i).map((x) => x.text).filter(Boolean).join('\n');
+    const r = await decide({ u, turns, said, often: answered(u.id, conv, h), signal: b.stop.signal, state: t.told ? 'حالة المحادثة: محوّلة للفريق وتنتظر ردهم. إذا كلامه إضافة على نفس الموضوع خل reply نصًا فاضيًا، وإذا سؤال جديد تعرف جوابه جاوبه.' : '' });
+    if (!b.stop.signal.aborted) settle(u, conv, k, r);
+  } catch (e) { if (!b.stop.signal.aborted) { log('robot', e?.stack || e); settle(u, conv, k, null); } } finally { clearInterval(dots); if (busy.get(u.id) === b) busy.delete(u.id); }
+}
+function settle(u, conv, k, r, live) { // r: what the robot has to say; nothing when it does not know, or when it is not its turn
+  const t = one('SELECT * FROM tickets WHERE id=?', k); if (!t || t.state === 'closed') return; if (r?.reply) { say(conv, r.reply, { meta: { auto: true, hand: r.hand || undefined } }); count('robot', 1, dayOf()); }
+  const wait = t.told > 0, need = !r || r.hand; run('UPDATE tickets SET auto=COALESCE(?,auto), note=?, urgent=MAX(urgent,?), told=?, state=?, handled_at=? WHERE id=?', r?.reply || null, r?.note || t.note, r?.urgent ? 1 : 0, wait ? t.told : need ? now() : 0, wait || need ? 'open' : r.done ? 'closed' : 'auto', wait || need ? null : now(), k);
+  if (!r && !wait && !live && !one('SELECT 1 FROM messages WHERE conv=? AND sender=? AND body=? AND created_at>?', conv, host(), GOT, now() - DAY)) say(conv, GOT, { silent: true });
+  const o = owner(); if (!o || (wait && !(r?.urgent && !t.urgent)) || !need) { if (o) emit(o.id, 'admin', { what: 'ticket' }); return; }
+  emit(o.id, 'admin', { what: 'ticket' }); if (o.id !== u.id) note(o.id, 'system', { title: r?.urgent ? `عاجل: ${u.name} يحتاج الفريق` : `${u.name} كتب لفريق بلينك`, body: (r?.note || t.body).slice(0, 140), link: '/admin/tickets' });
+}
+// the form of «الدعم والمساعدة»: it is always for the team, and the robot says at once what it can
+const FORM = { bug: 'الإبلاغ عن خطأ', idea: 'اقتراح', streak: 'فقدت سلسلة اللقطات', safety: 'السلامة والخصوصية', payment: 'مشكلة في الدفع', account: 'الحساب', other: 'رسالة' };
+export async function form(u, k) {
+  if (!S().robot.on) return; const t = one('SELECT * FROM tickets WHERE id=?', k); let r; try { r = await decide({ u, turns: [{ me: false, text: `[من نموذج «${FORM[t.kind] || FORM.other}»]\n${t.body}`, pics: t.media ? [t.media] : [] }], said: t.body, state: 'هذي رسالة من نموذج الدعم، مو من المحادثة. وصلت للفريق وبيقرؤونها، ويرد عليه الفريق في صفحة «الدعم والمساعدة». طمّنه بجملة، وإذا فيه خطوة تفيده الحين اكتبها. لا تسأله أسئلة.' }); } catch (e) { log('robot', e?.stack || e); }
+  if (!r?.reply || !one("SELECT 1 FROM tickets WHERE id=? AND state='open'", k)) return; run('UPDATE tickets SET auto=?, note=?, urgent=? WHERE id=?', r.reply, r.note || '', r.urgent ? 1 : 0, k); count('robot', 1, dayOf()); note(u.id, 'system', { title: 'رد آلي من الدعم', body: r.reply.slice(0, 200), link: '/settings/support' });
+}
+// what was left lying when the server stopped, and what was settled days ago
+export function sweepTickets() { for (const t of all("SELECT * FROM tickets WHERE kind='chat' AND state='open' AND told=0 AND created_at<?", now() - 2 * 60e3)) { const u = user(t.user); if (u && !busy.has(t.user)) settle(u, dm(host(), t.user), t.id, null); } run("UPDATE tickets SET state='closed' WHERE state='auto' AND handled_at<?", now() - 3 * DAY); }

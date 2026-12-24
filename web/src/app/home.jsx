@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { PiUsersThreeBold, PiCompassBold, PiCaretLeftBold, PiCaretDownBold, PiPlayFill, PiPlusBold, PiCameraBold, PiUserPlusBold, PiHashBold, PiHeartBold, PiPencilSimpleBold, PiTrashBold, PiDotsThreeBold, PiCameraFill, PiBookmarkSimpleBold, PiBookmarkSimpleFill, PiEyeBold } from 'react-icons/pi';
 import { api, del, put } from '../shared/api.js';
-import { Avatar, Btn, Empty, IconBtn, Seg, Spin, Wait, ask, pick, tryIt, useInfinite, useLoad } from '../shared/ui.jsx';
-import { cx, keep, mmss, n, plural } from '../shared/util.js';
+import { Avatar, Btn, Empty, IconBtn, Name, Seg, Spin, Wait, ask, pick, tryIt, useInfinite, useLoad } from '../shared/ui.jsx';
+import { cx, full, keep, mmss, n, plural } from '../shared/util.js';
 import { app, bus, me, useMe } from './state.js';
 import { back, go, tab } from './nav.jsx';
 import { Bars, Cover } from './sounds.jsx';
 import { hear, silence } from './tune.js';
+import { freeSound, takeSound } from './acts.jsx';
 import { Screen, TabHead, Tale, Thumb } from './bits.jsx';
 import { AdCard, AdTile } from './adbits.jsx';
 import { Feed, useMix } from './feed.jsx';
@@ -47,10 +48,15 @@ export function Tag({ word }) {
 }
 export function SoundPage({ id }) { // one sound: hear it, take it, and see who uses it
   const q = useLoad('sound' + id, () => api('/api/sounds/' + id)), l = useInfinite((at) => api(`/api/explore?sound=${id}&off=${at}`), 'sndb' + id), [on, setOn] = useState(false), s = q.d?.sound; useNews(l.set); useEffect(() => () => silence(), []);
-  const flip = () => { if (on) silence(); else hear({ ...s, at: 0 }, { end: () => setOn(false) }); setOn(!on); }, use = () => { silence(); app.set({ tune: { ...s, at: 0 } }); tab('camera'); };
+  const flip = () => { if (on) silence(); else hear({ ...s, at: 0 }, { end: () => setOn(false) }); setOn(!on); }, use = () => { silence(); takeSound(s); };
   const more = () => pick([{ icon: <PiPencilSimpleBold />, label: 'تغيير الاسم', do: async () => { const v = await ask('اسم الصوت', '', { field: true, value: s.title, max: 60, ok: 'حفظ' }); if (v?.trim()) tryIt(async () => { await put('/api/sounds/' + id, { title: v }); q.reload(); }, 'تغيّر الاسم'); } }, { icon: <PiTrashBold />, label: 'حذف الصوت', danger: true, do: async () => { if (await ask('حذف الصوت؟', 'ينشال من كل البلينكسات اللي تستخدمه.', { ok: 'حذف', danger: true })) if (await tryIt(() => del('/api/sounds/' + id), 'انحذف')) back(); } }]);
-  return <Screen title="الصوت" end={s?.mine && <IconBtn label="خيارات" onClick={more}><PiDotsThreeBold /></IconBtn>}><div className="pad"><Wait q={q}>{() => <div className="sndpage"><button className="playb" aria-label={on ? 'إيقاف' : 'تشغيل'} onClick={flip}><Cover s={s} size={132} />{on ? <Bars /> : <PiPlayFill />}</button><div><h2>{s.title}</h2>{s.user ? <button className="link" onClick={() => go('user', { name: s.user.username })}>{s.by}</button> : <span className="sub">{s.by}</span>}<p className="sub">{mmss(s.secs)}{s.uses ? ` · ${plural(s.uses, 'بلينكس واحدة', 'بلينكستين', 'بلينكسات', 'بلينكس')}` : ''}</p></div>
-    <div className="two"><Btn cls="gold" icon={<PiCameraFill />} onClick={use}>استخدم هذا الصوت</Btn><Btn cls="soft" icon={s.saved ? <PiBookmarkSimpleFill /> : <PiBookmarkSimpleBold />} onClick={() => tryIt(async () => { await api(`/api/sounds/${id}/save`, {}); q.reload(); }, s.saved ? 'انشال من المحفوظة' : 'انحفظ')}>{s.saved ? 'محفوظ' : 'حفظ'}</Btn></div></div>}</Wait>{q.d && !l.first && (l.list.length ? <div className="grid2">{l.list.map((x, i) => <Card key={x.id} s={x} seen onClick={() => { silence(); setOn(false); go('story', { list: l.list.slice(i).map(one) }); }} />)}</div> : <p className="note mid">كن أول من يستخدمه</p>)}{l.end}</div></Screen>;
+  return <Screen title="الصوت" end={s?.mine && <IconBtn label="خيارات" onClick={more}><PiDotsThreeBold /></IconBtn>}><div className="pad"><Wait q={q}>{() => <div className="sndpage"><button className="playb" aria-label={on ? 'إيقاف' : 'تشغيل'} onClick={flip}><Cover s={s} size={132} />{on ? <Bars /> : <PiPlayFill />}</button><div><h2>{s.title}</h2>{s.user ? <button className="link" onClick={() => go('user', { name: s.user.username })}>{s.by}</button> : <span className="sub">{s.by}</span>}<p className="sub">{mmss(s.secs)}{!s.mine && s.uses >= 1000 ? ` · استخدموه ${n(s.uses)}` : ''}</p></div>
+    <div className="two"><Btn cls="gold" icon={<PiCameraFill />} onClick={use}>استخدم هذا الصوت</Btn><Btn cls="soft" icon={s.saved ? <PiBookmarkSimpleFill /> : <PiBookmarkSimpleBold />} onClick={() => tryIt(async () => { await api(`/api/sounds/${id}/save`, {}); q.reload(); }, s.saved ? 'انشال من المحفوظة' : 'انحفظ')}>{s.saved ? 'محفوظ' : 'حفظ'}</Btn></div>{s.mine && <Mine s={s} people={q.d.people} done={q.reload} />}{s.licence && <p className="sndlic">{s.work ? `«${s.work}»` : 'التسجيل'} من {s.by}. <a href={s.link || LICENCE[s.licence] || undefined} target="_blank" rel="noopener">المصدر</a>{LICENCE[s.licence] ? <>، برخصة <a href={LICENCE[s.licence]} target="_blank" rel="noopener" className="ltr">{s.licence}</a></> : '، ملك عام'}. أخذنا منه مقطع.</p>}</div>}</Wait>{q.d && !l.first && (l.list.length ? <div className="grid2">{l.list.map((x, i) => <Card key={x.id} s={x} seen onClick={() => { silence(); setOn(false); go('story', { list: l.list.slice(i).map(one) }); }} />)}</div> : <p className="note mid">كن أول من يستخدمه</p>)}{l.end}</div></Screen>;
+}
+export const LICENCE = { 'CC0': 'https://creativecommons.org/publicdomain/zero/1.0/', 'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/', 'CC BY 3.0': 'https://creativecommons.org/licenses/by/3.0/' };
+// what only its maker sees: who may use it, how many have, and who they are
+function Mine({ s, people = [], done }) {
+  return <div className="sndmine"><Seg value={s.open ? 'all' : 'me'} onChange={async (v) => { if ((v === 'all') !== s.open && (await freeSound(s, v === 'all'))) done(); }} items={[{ v: 'all', label: 'عام' }, { v: 'me', label: 'خاص' }]} /><p className="sub">{s.open ? 'أي أحد يقدر يستخدم صوتك.' : 'بس أنت تقدر تستخدمه. واللي استخدموه قبل يبقى عندهم.'}</p><div className="sndused"><b>{full(s.uses)}</b><small>{s.uses ? 'عدد مرات الاستخدام' : 'ما استخدمه أحد للحين'}</small></div>{people.length > 0 && <div className="card list">{people.map((u) => <button key={u.id} className="prow" onClick={() => go('user', { name: u.username })}><Avatar u={u} s={44} /><span className="prow-t"><b><Name u={u} /></b><small className="ltr">{u.username}</small></span></button>)}</div>}</div>;
 }
 export function Liked() {
   const q = useLoad('liked', () => api('/api/stories/liked'));
