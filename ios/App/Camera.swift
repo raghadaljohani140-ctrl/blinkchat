@@ -111,25 +111,33 @@ final class Camera: NSObject {
         guard lay(m) else { done(["err": "none"]); return }
         rest?.cancel()
         turn += 1
-        let turning = !view.isHidden && !side.isEmpty && to != side
+        let turning = !view.isHidden && !side.isEmpty && to != side, my = turn, began = CACurrentMediaTime()
         saved.set(to, forKey: "cam.side")
         permit(.video) { ok in
             guard ok else { done(["err": "denied"]); return }
             self.view.isHidden = false
             self.freeze(false)
             self.shutterKeys(true)
-            #if targetEnvironment(simulator)
-            self.pretend(to)
-            self.side = to
-            done(["ok": true, "min": 0.5, "max": 8])
-            #else
             if turning { UIView.transition(with: self.view, duration: 0.38, options: [.transitionFlipFromLeft, .allowUserInteraction], animations: nil) }
+            #if targetEnvironment(simulator)
+            self.side = to
+            if turning {                                                    // as slow as a real one, and dark at first: what the page lays over that can be seen here
+                DispatchQueue.main.asyncAfter(deadline: .now() + max(0.9, self.saved.double(forKey: "cam.slow"))) {   // -cam.slow 4: slow enough for a picture of it
+                    guard my == self.turn else { return }
+                    self.pretend(to, dark: true)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { if my == self.turn { self.pretend(to); self.tell?(["t": "calm"]) } }
+                }
+            } else { self.pretend(to) }
+            done(["ok": true, "min": to == "user" ? 1 : 0.5, "max": to == "user" ? 4 : 8, "calm": turning])
+            #else
             self.queue.async {
-                guard self.aim(to) else { self.answer(done, ["err": "none"]); return }
+                let how = turning ? self.way(to) : 0
+                guard self.aim(to, how) else { self.answer(done, ["err": "none"]); return }
                 self.hear()
                 self.run()
                 guard let d = self.eye?.device, self.session.isRunning else { self.answer(done, ["err": "none"]); return }
-                self.answer(done, ["ok": true, "min": Double(d.minAvailableVideoZoomFactor / self.base), "max": min(Double(d.maxAvailableVideoZoomFactor / self.base), to == "user" ? 4 : 10)])
+                if turning { self.watch(d, to, how, began, my) }
+                self.answer(done, ["ok": true, "min": Double(d.minAvailableVideoZoomFactor / self.base), "max": min(Double(d.maxAvailableVideoZoomFactor / self.base), to == "user" ? 4 : 10), "calm": turning])
             }
             self.permit(.audio) { if $0 { self.queue.async { self.hear() } } }      // asked once, right after the camera, so the first video has sound
             #endif
@@ -185,9 +193,13 @@ final class Camera: NSObject {
         return nil
     }
 
-    private func aim(_ to: String) -> Bool {
+    /// how: 0 changes the camera while the session runs; 1 stops it for that and starts it again (see way)
+    private func aim(_ to: String, _ how: Int = 0) -> Bool {
         if eye != nil && side == to { return true }
         guard !filming, let d = Camera.find(to), let i = try? AVCaptureDeviceInput(device: d) else { return eye != nil }
+        let again = how == 1 && session.isRunning
+        if again { session.stopRunning() }
+        defer { if again { session.startRunning() } }                       // whatever comes of it, the picture goes on
         session.beginConfiguration()
         let old = eye
         if let o = old { session.removeInput(o) }
@@ -199,20 +211,61 @@ final class Camera: NSObject {
         session.addInput(i)
         eye = i
         side = to
+        base = 1
+        if d.constituentDevices.first?.deviceType == .builtInUltraWideCamera, let z = d.virtualDeviceSwitchOverVideoZoomFactors.first { base = CGFloat(truncating: z) }
+        ready()                                                             // so the first picture is at 1× already, and does not come from the widest lens and jump
         for o in [photo, movie] as [AVCaptureOutput] where !session.outputs.contains(o) && session.canAddOutput(o) { session.addOutput(o) }
         session.sessionPreset = session.canSetSessionPreset(.hd1920x1080) ? .hd1920x1080 : .high
         for c in [photo.connection(with: .video), movie.connection(with: .video)] { if let c = c, c.isVideoOrientationSupported { c.videoOrientation = .portrait } }
         if let c = movie.connection(with: .video), c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = to == "user" ? .off : .standard }
         session.commitConfiguration()
-        base = 1
-        if d.constituentDevices.first?.deviceType == .builtInUltraWideCamera, let z = d.virtualDeviceSwitchOverVideoZoomFactors.first { base = CGFloat(truncating: z) }
+        ready()                                                             // a new format begins at its widest again
+        return true
+    }
+
+    private func ready() {
         change { d in
-            d.videoZoomFactor = max(d.minAvailableVideoZoomFactor, min(self.base, d.maxAvailableVideoZoomFactor))
+            let z = max(d.minAvailableVideoZoomFactor, min(self.base, d.maxAvailableVideoZoomFactor))
+            if d.videoZoomFactor != z { d.videoZoomFactor = z }
             if d.isLowLightBoostSupported { d.automaticallyEnablesLowLightBoostWhenAvailable = true }
             self.settle(d)
         }
-        return true
     }
+
+    // MARK: from one camera to the other. That takes an iPhone about a second: the last picture stands still, and the first new ones are dark
+
+    /// Tells the page when the other camera's picture is there and has found its light: a blur lies over it until then. And remembers how long that took.
+    private func watch(_ d: AVCaptureDevice, _ to: String, _ how: Int, _ began: Double, _ my: Int) {
+        var last = Camera.pulse(d), beats = 0, still = false, came = 0.0
+        func look() {
+            guard my == turn, !view.isHidden else { return }
+            let t = CACurrentMediaTime(), p = Camera.pulse(d)
+            if p != last { last = p; beats += 1 }
+            if !view.picture.isPreviewing { still = true }
+            if came == 0, beats > 2 || (still && view.picture.isPreviewing) { came = t; learn(to, how, t - began) }
+            if (came > 0 && t - came > 0.06 && (t - came > 0.36 || (!d.isAdjustingExposure && !d.isAdjustingWhiteBalance))) || t - began > 1.8 {
+                tell?(["t": "calm", "how": how, "ms": Int(((came > 0 ? came : t) - began) * 1000)])
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.025) { look() }
+        }
+        DispatchQueue.main.async { look() }
+    }
+
+    /// What a camera measures changes with every picture that it takes, and stands still while it takes none.
+    private static func pulse(_ d: AVCaptureDevice) -> [UInt32] {
+        let g = d.deviceWhiteBalanceGains
+        return [d.exposureTargetOffset, d.iso, Float(d.exposureDuration.value), g.redGain, g.blueGain].map { $0.bitPattern }
+    }
+
+    /// There are two ways, and which one is quicker depends on the phone and its iOS. Each is tried twice, and from then on the quicker one is taken, for each side by itself.
+    private func way(_ to: String) -> Int {
+        let a = times(to, 0), b = times(to, 1)
+        if a.count < 2 || b.count < 2 { return b.count <= a.count ? 1 : 0 }
+        return b.reduce(0, +) / Double(b.count) < a.reduce(0, +) / Double(a.count) ? 1 : 0
+    }
+    private func times(_ to: String, _ how: Int) -> [Double] { saved.array(forKey: "cam.turn.\(to).\(how)") as? [Double] ?? [] }
+    private func learn(_ to: String, _ how: Int, _ secs: Double) { if secs > 0.05 && secs < 4 { saved.set(Array((times(to, how) + [secs]).suffix(6)), forKey: "cam.turn.\(to).\(how)") } }
 
     private func change(_ f: (AVCaptureDevice) -> Void) {
         guard let d = eye?.device, (try? d.lockForConfiguration()) != nil else { return }
@@ -436,12 +489,13 @@ final class Camera: NSObject {
     #if targetEnvironment(simulator)
     // a simulator has no camera: a drawn picture stands in for it, so that everything around it can be tried
     private var drawn: UIImageView?
-    private func pretend(_ side: String) {
+    private func pretend(_ side: String, dark: Bool = false) {
         drawn?.removeFromSuperview()
         let i = UIImageView(image: Camera.pattern(side))
         i.contentMode = .scaleAspectFill
         i.frame = view.bounds
         i.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        if dark { let night = UIView(frame: view.bounds); night.backgroundColor = UIColor.black.withAlphaComponent(0.85); i.addSubview(night) }
         view.addSubview(i)
         drawn = i
     }
