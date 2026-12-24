@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [main]   # what comes to main has been through this on its own branch
-    paths: ['ios/**', '.github/workflows/simulator.yml']
+    paths: ['ios/App/**', 'ios/trial.js', 'ios/trial-new.js']
 permissions:
   contents: read
 concurrency: { group: 'simulator-${{ github.ref }}', cancel-in-progress: true }

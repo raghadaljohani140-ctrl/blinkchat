@@ -39,6 +39,19 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
   grep -q '"done":true' "$O/steps.log" && grep -q '"done":true' "$O/new.log" || { echo "::error::the app did not get through its steps"; exit 1; }; echo "it went through every step"; exit 0
 fi
 
+if [ "${1:-}" = touch ]; then # real taps on the simulator (ios/Touch), beside the same server: what does a finger do to the writing tool?
+  project; /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true' Made/Info.plist
+  dev="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; a=[x for k in sorted(d) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")]; print(([x for x in a if x["name"].endswith("Pro")] or a)[-1]["udid"])')"; xcrun simctl list devices | grep "$dev"; defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false; xcrun simctl boot "$dev"
+  xcodebuild build-for-testing -project BLINKCHAT.xcodeproj -scheme TOUCH -configuration Debug -destination "id=$dev" -derivedDataPath "$T/dd" CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= -quiet
+  xcrun simctl bootstatus "$dev" >/dev/null; O="$T/trial"; mkdir -p "$O"; chmod 777 "$O"; date "+%T the simulator is up"; xcrun simctl install "$dev" "$T/dd/Build/Products/Debug-iphonesimulator/BLINKCHAT.app"; for p in photos-add location microphone camera; do xcrun simctl privacy "$dev" grant "$p" "$ID" || true; done
+  (cd .. && exec node --disable-warning=ExperimentalWarning ios/trial.mjs "$dev" "$O" > "$O/server.log" 2>&1 < /dev/null) & srv=$!; trap 'kill "$srv" 2>/dev/null || true' EXIT
+  for _ in $(seq 1 60); do [ -s "$O/ready.json" ] && break; sleep 1; done; cat "$O/server.log"
+  TEST_RUNNER_BLINK_URL="$(node -p "require('$O/ready.json').url")" TEST_RUNNER_BLINK_COOKIE="$(node -p "require('$O/ready.json').cookie")" TEST_RUNNER_BLINK_JS_FILE="$PWD/touch.js" TEST_RUNNER_OUT="$O" \
+    xcodebuild test-without-building -project BLINKCHAT.xcodeproj -scheme TOUCH -configuration Debug -destination "id=$dev" -derivedDataPath "$T/dd" > "$O/test.log" 2>&1 || true
+  grep -E "error|failed|passed|NOTE|crash" "$O/test.log" | cut -c1-300 | tail -80; echo "::group::notes"; cat "$O/notes.txt" || true; echo "::endgroup::"
+  for f in "$O"/*.jpg; do sips -Z 900 -s formatOptions 45 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo; echo "::endgroup::"; done; exit 0
+fi
+
 if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing (repository Settings, Secrets and variables, Actions)"; exit 1; fi
 APPLE_TEAM_ID="$(tr -d '[:space:]' <<< "$APPLE_TEAM_ID")"; ASC_KEY_ID="$(tr -d '[:space:]' <<< "$ASC_KEY_ID")"; ASC_ISSUER_ID="$(tr -d '[:space:]' <<< "$ASC_ISSUER_ID")"; export ASC_KEY_ID ASC_ISSUER_ID
 KEY="$T/AuthKey.p8"; trap 'rm -f "$KEY"' EXIT; printf '%s\n' "$ASC_KEY_P8" > "$KEY"

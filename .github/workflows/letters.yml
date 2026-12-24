@@ -2,6 +2,7 @@ name: Letters
 on:
   push:
     branches: [mailfix]
+    paths: ['tools/look/**']
 permissions:
   contents: read
 jobs:

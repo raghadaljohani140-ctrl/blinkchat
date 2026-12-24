@@ -99,10 +99,10 @@ export const Face = ({ cls, body = 'var(--plum)', eyes = 'var(--orange)' }) => <
 
 // a button beside a text field that leaves the keyboard open: an iPhone takes the focus away with the mouse events it makes up after a touch. A touch
 // that stayed where it began is a tap; where the button lies is not asked, since with the keyboard up an iPhone counts the two from different corners
-let began = null;
+let began = null, answered = -1e4; // when a touch was last answered: a click that a phone still sends after it is not a second touch
 export const keyed = (fn) => ({
   onTouchStart: (e) => { const t = e.changedTouches[0]; began = e.touches.length === 1 ? [t.clientX, t.clientY] : null; }, onTouchCancel: () => { began = null; },
-  onTouchEnd: (e) => { const t = e.changedTouches[0], a = began; began = null; if (e.cancelable) e.preventDefault(); if (a && Math.hypot(t.clientX - a[0], t.clientY - a[1]) < 18) fn(e); }, onMouseDown: (e) => e.preventDefault(), onClick: fn,
+  onTouchEnd: (e) => { const t = e.changedTouches[0], a = began; began = null; if (e.cancelable) e.preventDefault(); answered = performance.now(); if (a && Math.hypot(t.clientX - a[0], t.clientY - a[1]) < 18) fn(e); }, onMouseDown: (e) => e.preventDefault(), onClick: (e) => { if (performance.now() - answered > 700) fn(e); },
 });
 // press and hold (the browser's own menu is kept out of the way)
 export function useHold(fn, tap) { const t = useRef(), fired = useRef(false), p = useRef(null); const stop = () => clearTimeout(t.current); useEffect(() => stop, []); return { onPointerDown: (e) => { if (e.button) return; fired.current = false; p.current = [e.clientX, e.clientY]; stop(); t.current = setTimeout(() => { fired.current = true; buzz('firm'); fn(); }, 420); }, onPointerMove: (e) => { if (p.current && Math.hypot(e.clientX - p.current[0], e.clientY - p.current[1]) > 9) stop(); }, onPointerUp: stop, onPointerCancel: stop, onPointerLeave: stop, onContextMenu: (e) => { e.preventDefault(); if (!fired.current) { stop(); fired.current = true; fn(); } }, onClick: (e) => { if (fired.current) { e.preventDefault(); e.stopPropagation(); fired.current = false; } else tap?.(e); } }; }

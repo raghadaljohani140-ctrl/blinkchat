@@ -42,3 +42,18 @@ targets:
         NSMicrophoneUsageDescription: "لصوت الفيديو والرسائل الصوتية والمكالمات."
         NSPhotoLibraryAddUsageDescription: "لحفظ صورك وفيديوهاتك في ألبوم الصور."
         NSLocationWhenInUseUsageDescription: "لإظهار الأماكن القريبة منك، ومشاركة موقعك مع أصدقائك إذا اخترت."
+  TOUCH:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Touch]
+    dependencies: [{ target: BLINKCHAT }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.duckdns.blinkchat.touch
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads: YES
+        TEST_TARGET_NAME: BLINKCHAT
+schemes:
+  TOUCH:
+    build: { targets: { BLINKCHAT: all, TOUCH: [test] } }
+    test: { targets: [TOUCH] }
