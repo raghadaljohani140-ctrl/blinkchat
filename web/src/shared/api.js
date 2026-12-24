@@ -21,7 +21,9 @@ export function upload(blob, kind, { w, h, secs, onProgress, path } = {}) {
     x.onload = () => (x.status === 200 ? ok(x.response) : no(new ApiError(x.status, x.response))); x.onerror = () => no(new ApiError(0)); x.send(blob);
   });
 }
-export const media = (id, thumb) => (id ? `/media/${id}${thumb ? '/thumb' : ''}` : '');
+// the page itself says whether it may load from the store where the heavy files live (server/index.js): then it is sent there. What it has to read itself it asks for without that
+const far = document.querySelector('meta[name=far]') ? '/far' : '';
+export const media = (id, thumb) => (id ? `/media/${id}${thumb ? '/thumb' : far}` : '');
 // the smaller picture when there is one
 export const pic = (m, big) => (m ? media(m.id, !big && (m.thumb || m.kind === 'video')) : '');
 

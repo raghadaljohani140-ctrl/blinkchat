@@ -12,6 +12,7 @@ import { makeBackup } from './lib/backup.js';
 import { clearHalfUploads } from './lib/media.js';
 import { owner } from './lib/people.js';
 import { pushTest } from './lib/push.js';
+import * as store from './lib/store.js';
 import { log } from './lib/util.js';
 import { createUser, setupCode } from './routes/auth.js';
 import './routes/social.js';
@@ -32,8 +33,14 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const files = new Map();
 (function walk(dir, base) { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name), u = `${base}/${e.name}`; if (e.isDirectory()) walk(p, u); else if (e.name.endsWith('.br')) { /* squeezed already, and too large to do it here: the face filters */ const br = fs.readFileSync(p), n = u.slice(0, -3); files.set(n, { br, type: TYPES[path.extname(n)] || 'application/octet-stream', tag: `"${crypto.createHash('sha1').update(br).digest('base64url')}"` }); } else { const body = fs.readFileSync(p), type = TYPES[path.extname(e.name)] || 'application/octet-stream', small = /text|json|svg|manifest/.test(type) && body.length > 1000; files.set(u, { body, type, tag: `"${crypto.createHash('sha1').update(body).digest('base64url')}"`, br: small ? zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }) : null, gz: small ? zlib.gzipSync(body) : null }); } } }(PUB, ''));
 
+// Where the heavy files live in a store (lib/store.js), a page is told in itself that it may load from there (web/src/shared/api.js). One that a phone kept from before does not say so, and goes on asking here
+const fars = new Map();
+function told(f) {
+  const o = store.origin(); if (!o) return f; const k = f.tag + o; let x = fars.get(k); if (x) return x;
+  const body = Buffer.from(f.body.toString('utf8').replace('</head>', `<meta name="far" content="1"><link rel="preconnect" href="${o}"></head>`)); x = { ...f, body, tag: `"${crypto.createHash('sha1').update(body).digest('base64url')}"`, br: zlib.brotliCompressSync(body), gz: zlib.gzipSync(body) }; if (fars.size > 8) fars.clear(); fars.set(k, x); return x;
+}
 const tiles = () => { try { return new URL(load().map.tiles.replace(/\{s\}/, '*').replace(/\{.\}/g, '0')).origin.replace('%2A', '*'); } catch { return ''; } };
-const csp = () => `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: ${tiles()}; media-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+const csp = () => `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: ${tiles()} ${store.origin()}; media-src 'self' blob: ${store.origin()}; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // a shared link shows a name and picture in WhatsApp; only things that are public anyway
@@ -51,7 +58,7 @@ function site(req, res, url) {
   if (url.pathname === '/.well-known/apple-app-site-association') { const b = links(); res.writeHead(b ? 200 : 404, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' }); return res.end(b || '{}'); }
   let p; try { p = decodeURIComponent(url.pathname); } catch { p = '/'; }
   let f = files.get(p), page = false;
-  if (!f || p.endsWith('.html')) { if (/\.[a-z0-9]{2,11}$/i.test(p) && !p.startsWith('/u/')) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('404'); } f = files.get(/^\/admin(\/|$)/.test(p) ? '/admin.html' : '/index.html'); page = true; }
+  if (!f || p.endsWith('.html')) { if (/\.[a-z0-9]{2,11}$/i.test(p) && !p.startsWith('/u/')) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('404'); } f = files.get(/^\/admin(\/|$)/.test(p) ? '/admin.html' : '/index.html'); page = true; f = told(f); }
   const h = { 'Content-Type': f.type, ETag: f.tag, 'Cache-Control': page || /^\/(sw\.js|manifest)/.test(p) ? 'no-cache' : /-[A-Z0-9]{8}\.|^\/face\/\d/.test(p) ? 'public, max-age=31536000, immutable' : 'public, max-age=86400', Vary: 'Accept-Encoding' };
   if (page) h['Content-Security-Policy'] = csp();
   const pv = page && preview(p);

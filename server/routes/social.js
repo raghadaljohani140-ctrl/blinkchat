@@ -210,6 +210,7 @@ GET('/api/tickets', (c) => ({ list: all('SELECT id,kind,body,state,reply,auto,cr
 POST('/api/media', { raw: true, stream: true }, (c) => media.upload(c));
 POST('/api/media/:id/thumb', { raw: true }, (c) => media.uploadThumb(c));
 GET('/media/:id', { auth: false, always: true, stream: true }, (c) => media.serve(c, false));
+GET('/media/:id/far', { auth: false, always: true, stream: true }, (c) => media.serve(c, false, true));
 GET('/media/:id/thumb', { auth: false, always: true, stream: true }, (c) => media.serve(c, true));
 media.allow('ticket', (u, ref) => u.admin_role || one('SELECT 1 FROM tickets WHERE id=? AND user=?', ref, u.id));
 media.allow('report', (u) => !!u.admin_role);

@@ -15,6 +15,7 @@ export const DEFAULTS = {
   support: { email: '', whatsapp: '' },
   app: { ios: 'https://testflight.apple.com/join/Dqp9VwTv', open: true }, // ios: where an iPhone gets the app; open: a public blink opens from its link without an account
   mail: { key: '', from: '', name: 'BLINKCHAT' },
+  store: { on: false, url: '', bucket: '', id: '', key: '' }, // where the heavy files live: lib/store.js
   apple: { key: '', keyId: '', teamId: '' },
   keep: { snapHours: 24, snapDays: 30, backups: 7 },
   hello: { on: true, pic: '', text: 'هلا {الاسم} 👋\nمعك فريق بلينك. أي سؤال أو مشكلة اكتبها هنا ونرد عليك.\n\nابدأ بهذي الثلاث:\n1. افتح اللقطة اللي تحت، وشوفها وهي تختفي.\n2. أضف أصدقاءك من زر الأصدقاء فوق.\n3. افتح «حولك» وشوف العروض القريبة منك.' }, // what a new account finds in its chats: lib/host.js
@@ -22,7 +23,7 @@ export const DEFAULTS = {
   filter: { on: true, words: '' },
 };
 // never sent to the app, and shown masked in the admin panel
-export const SECRET = new Set(['mail', 'apple', 'robot']);
+export const SECRET = new Set(['mail', 'store', 'apple', 'robot']);
 
 let cur;
 export function load() {

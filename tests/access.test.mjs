@@ -12,7 +12,7 @@ after(async () => { await S.stop(); S.wipe(); });
 
 test('the list of routes was read', () => { assert.ok(routes.length > 180, String(routes.length)); });
 test('without an account only these answer', async () => {
-  const open = ['GET /api/config', 'GET /api/door', 'GET /api/me', 'GET /api/names/check', 'POST /api/auth/register', 'POST /api/auth/login', 'POST /api/auth/forgot', 'POST /api/auth/reset', 'GET /api/setup', 'POST /api/setup', 'GET /media/:id', 'GET /media/:id/thumb'];
+  const open = ['GET /api/config', 'GET /api/door', 'GET /api/me', 'GET /api/names/check', 'POST /api/auth/register', 'POST /api/auth/login', 'POST /api/auth/forgot', 'POST /api/auth/reset', 'GET /api/setup', 'POST /api/setup', 'GET /media/:id', 'GET /media/:id/far', 'GET /media/:id/thumb'];
   assert.deepEqual(routes.filter((r) => /auth: false/.test(r.opts)).map((r) => `${r.method} ${r.path}`).sort(), [...open].sort());
   const anon = new Client(S.base); for (const r of routes) if (!/auth: false/.test(r.opts)) eq((await hit(anon, r)).status, 401, `${r.method} ${r.path}`);
   eq((await anon.raw('GET', '/media/' + 'a'.repeat(24))).status >= 400, true);

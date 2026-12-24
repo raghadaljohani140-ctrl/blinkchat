@@ -26,6 +26,7 @@ import { demoState } from '../demo.js';
 import { answer, hello, helloPic, host, tell } from '../lib/host.js';
 import { aiOn, decide, facts, numbers, tryKey } from '../lib/robot.js';
 import { dropComment } from '../lib/talk.js';
+import * as store from '../lib/store.js';
 
 export function audit(c, action, target = '', details = '') { run('INSERT INTO audit(admin,action,target,details,ip,created_at) VALUES(?,?,?,?,?,?)', c.me, action, String(target), String(details).slice(0, 500), c.ip, now()); }
 const page = (c, size = 40) => ({ size, off: int(c.query.off, 0, 1e6, 0) });
@@ -291,28 +292,33 @@ DEL('/api/admin/team/:id', { admin: 'admins' }, (c) => { if (c.user.admin_role !
 GET('/api/admin/audit', { admin: 'system' }, (c) => { const p = page(c, 60); return paged(all("SELECT a.*, u.name FROM audit a LEFT JOIN users u ON u.id=a.admin WHERE a.action NOT LIKE 'me.%' ORDER BY a.id DESC LIMIT ? OFFSET ?", p.size + 1, p.off).map((a) => ({ id: a.id, by: a.name, action: a.action, target: a.target, details: a.details, ip: a.ip, at: a.created_at })), p.size); });
 
 // ---- settings
-const GROUPS = { hello: 'broadcast', names: 'settings', signup: 'settings', review: 'settings', plus: 'finance', ads: 'finance', pay: 'finance', map: 'settings', support: 'settings', app: 'settings', mail: 'settings', apple: 'settings', keep: 'system', filter: 'settings', flags: 'system', maintenance: 'system' };
-const shown = () => { const s = structuredClone(S()); s.mail.key = s.mail.key ? '••••' + s.mail.key.slice(-4) : ''; s.apple.key = s.apple.key ? '•••• محفوظ' : ''; return s; };
+const GROUPS = { hello: 'broadcast', names: 'settings', signup: 'settings', review: 'settings', plus: 'finance', ads: 'finance', pay: 'finance', map: 'settings', support: 'settings', app: 'settings', store: 'system', mail: 'settings', apple: 'settings', keep: 'system', filter: 'settings', flags: 'system', maintenance: 'system' };
+const shown = () => { const s = structuredClone(S()); s.mail.key = s.mail.key ? '••••' + s.mail.key.slice(-4) : ''; s.apple.key = s.apple.key ? '•••• محفوظ' : ''; s.store.key = s.store.key ? '•••• محفوظ' : ''; return s; };
 // each supervisor gets the groups he may change; the map is needed by every page that draws one
 const forWho = (u) => { const s = shown(); return Object.fromEntries(Object.keys(s).filter((g) => g === 'map' || (GROUPS[g] && can(u, GROUPS[g]))).map((g) => [g, s[g]])); };
-GET('/api/admin/settings', { admin: 'any' }, (c) => ({ settings: forWho(c.user), mailOn: mailOn() }));
+GET('/api/admin/settings', { admin: 'any' }, (c) => ({ settings: forWho(c.user), mailOn: mailOn(), store: can(c.user, 'system') ? store.state() : undefined }));
 POST('/api/admin/settings/:group', { admin: 'any' }, async (c) => {
   const g = c.params.group; if (!GROUPS[g]) notFound(); if (!can(c.user, GROUPS[g])) denied(); const cur = S()[g], out = { ...cur }, d = DEFAULTS[g];
   for (const [k, v] of Object.entries(c.body)) { if (!(k in d)) continue; if (typeof d[k] === 'boolean') out[k] = !!v; else if (typeof d[k] === 'number') out[k] = num(v, k === 'lat' ? -85 : k === 'lng' ? -180 : 0, 1e6); else out[k] = text(v, g === 'filter' ? 4000 : g === 'hello' ? 800 : 400, { lines: g === 'hello' }); }
   if (g === 'hello') { if (!out.text) bad('اكتب رسالة الترحيب'); if ('pic' in c.body && c.body.pic !== cur.pic) { const f = media.take(c, c.body.pic, ['image'], { optional: true }); out.pic = f?.id || ''; if (f) media.relink(f.id, 'host', 2); else media.unlink('host', 2); } }
-  if (['mail', 'apple'].includes(g) && /^••••/.test(out.key)) out.key = cur.key;
+  if (['mail', 'apple', 'store'].includes(g) && /^••••/.test(out.key)) out.key = cur.key;
+  if (g === 'store') { // the files that are there already hang on the address and the bucket; and nothing is kept that has not written, read and deleted there
+    for (const k of ['url', 'bucket', 'id', 'key']) out[k] = out[k].replace(/\s/g, ''); const was = store.shape(cur), to = store.shape(out);
+    if (store.state().files && (!to || !was || to.origin !== was.origin || to.bucket !== was.bucket)) bad('فيه ملفات محفوظة هناك. وقّف التخزين أول، وانتظر ترجع كلها لسيرفرك، وبعدها غيّره.');
+    if (to && out.id && out.key) { if (out.on || out.key !== cur.key || out.id !== cur.id) { const say = await store.tryOut(out); if (say) bad(say); } out.bucket = to.bucket; out.url = to.origin; } else if (out.on || out.url || out.key) bad(!to ? 'رابط S3 API غير صحيح. انسخه كامل من صفحة الـ bucket.' : 'عبّ المفتاحين');
+  }
   if (g === 'apple') { out.keyId = out.keyId.replace(/\s/g, '').toUpperCase(); out.teamId = out.teamId.replace(/\s/g, '').toUpperCase(); if (out.key && !readKey(out.key)) bad('المفتاح غير صحيح. انسخ كل محتوى ملف ‎.p8 مع سطري BEGIN وEND.'); for (const [v, n] of [[out.keyId, 'Key ID'], [out.teamId, 'Team ID']]) if (v && !/^[A-Z0-9]{10}$/.test(v)) bad(`${n} يكون 10 خانات`); }
   if (g === 'names') { out.min = Math.min(8, Math.max(2, out.min)); out.max = Math.min(32, Math.max(12, out.max)); } if (g === 'app') { out.ios = out.ios.trim(); if (out.ios && !/^https:\/\/(testflight|apps)\.apple\.com\/[^\s"'<>]+$/.test(out.ios)) bad('حط رابط TestFlight أو App Store كامل'); } if (g === 'signup') out.minAge = Math.min(21, Math.max(13, out.minAge)); if (g === 'map' && !/^https:\/\/[^\s"'<>]+\{z\}[^\s"'<>]*$/.test(out.tiles)) bad('رابط الخريطة غير صحيح'); if (g === 'pay') out.iban = out.iban.replace(/\s/g, '').toUpperCase(); if (g === 'pay' && out.iban && !/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(out.iban)) bad('رقم الآيبان غير صحيح'); if (g === 'ads') { out.cpm = Math.max(0.1, out.cpm); out.cap = Math.max(1, out.cap); out.every = Math.min(60, Math.max(2, Math.round(out.every))); } if (g === 'keep') { out.snapHours = Math.max(1, out.snapHours); out.snapDays = Math.max(1, out.snapDays); out.backups = Math.min(60, Math.max(2, out.backups)); }
   let apple; if (g === 'apple' && out.key && out.keyId && out.teamId && JSON.stringify(out) !== JSON.stringify(cur)) { save(g, out); apple = await checkKey(); if (apple.say) { save(g, cur); bad(apple.say); } } // Apple itself says whether the key will do
-  save(g, out); audit(c, 'settings.' + g, '', Object.keys(c.body).join(' ')); if (['flags', 'maintenance', 'plus', 'names', 'map', 'support', 'pay', 'app'].includes(g)) emitAll('config', {});
-  return { settings: forWho(c.user), mailOn: mailOn(), apple: apple && { ok: apple.ok } };
+  save(g, out); if (g === 'store') { if (out.on) store.everything(); else store.wake(); } audit(c, 'settings.' + g, '', Object.keys(c.body).join(' ')); if (['flags', 'maintenance', 'plus', 'names', 'map', 'support', 'pay', 'app'].includes(g)) emitAll('config', {});
+  return { settings: forWho(c.user), mailOn: mailOn(), store: g === 'store' ? store.state() : undefined, apple: apple && { ok: apple.ok } };
 });
 GET('/api/admin/hello', { admin: 'broadcast' }, () => ({ ...S().hello, shown: media.info(helloPic()) }));
 POST('/api/admin/hello', { admin: 'broadcast', limit: [20, 600] }, (c) => ({ id: hello(c.me, true) })); // the greeting comes to whoever changes it, to be looked at
 POST('/api/admin/mail/test', { admin: 'settings', limit: [6, 600] }, async (c) => { const to = c.user.email; if (!to) bad('أضف إيميلك في حسابك أول'); const r = await sendMail(to, 'تجربة الإيميل في بلينك شات', { title: 'الإيميل جاهز', peek: 'إرسال الإيميل يعمل.', before: ['هذه رسالة تجربة من لوحة الإدارة. وصولها يعني أن بلينك شات صار يرسل رموز الاستعادة والتأكيد إلى المستخدمين.'] }); if (!r.ok) fail(502, 'mail', r.message); return { ok: true, to }; });
 
 // ---- the server itself
-GET('/api/admin/system', { admin: 'system' }, () => ({ ...sysLoad(), node: process.version, version: VERSION, site: cfg.siteUrl, turn: !!cfg.turnUrl, push: val('SELECT COUNT(*) FROM push_subs'), mail: mailOn(), errorsList: stats.lastErrors, backups: listBackups(), demo: demoState(), flags: S().flags, maintenance: S().maintenance, started: stats.started }));
+GET('/api/admin/system', { admin: 'system' }, () => ({ ...sysLoad(), node: process.version, version: VERSION, site: cfg.siteUrl, turn: !!cfg.turnUrl, push: val('SELECT COUNT(*) FROM push_subs'), mail: mailOn(), errorsList: stats.lastErrors, backups: listBackups(), store: store.state(), demo: demoState(), flags: S().flags, maintenance: S().maintenance, started: stats.started }));
 POST('/api/admin/backup', { admin: 'system', limit: [6, 600] }, async (c) => { const b = await makeBackup(S().keep.backups); audit(c, 'backup.make', b.name); return { backups: listBackups() }; });
 GET('/api/admin/backup/:name', { admin: 'system' }, (c) => { if (c.user.admin_role !== 'owner') denied('المالك فقط ينزّل النسخة'); const p = backupPath(c.params.name); if (!p) notFound(); audit(c, 'backup.download', c.params.name); c.res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': fs.statSync(p).size, 'Content-Disposition': `attachment; filename="${c.params.name}"`, 'Cache-Control': 'no-store' }); fs.createReadStream(p).pipe(c.res); });
 POST('/api/admin/demo', { admin: 'system', limit: [10, 600] }, async (c) => { const m = await import('../demo.js'); if (c.body.on) await m.loadDemo(c.me); else m.clearDemo(); audit(c, c.body.on ? 'demo.load' : 'demo.clear'); return { demo: demoState() }; });

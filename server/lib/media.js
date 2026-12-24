@@ -7,6 +7,7 @@ import { cfg } from '../config.js';
 import { all, one, run, val } from '../db.js';
 import { DAY, Fail, bad, denied, fail, hmac, int, notFound, now, num, rid, same } from './util.js';
 import { hit } from './http.js';
+import * as store from './store.js';
 
 export const DIR = path.join(cfg.dataDir, 'media');
 const TMP = path.join(cfg.dataDir, 'tmp');
@@ -166,15 +167,15 @@ export function take(ctx, id, kinds, { optional = false } = {}) {
   if (!kinds.includes(m.kind)) bad('نوع الملف غير مناسب');
   return m;
 }
-export const link = (media, scope, ref) => { if (media) run('INSERT OR IGNORE INTO media_refs(media,scope,ref) VALUES(?,?,?)', media, scope, ref); };
+export const link = (media, scope, ref) => { if (media) { run('INSERT OR IGNORE INTO media_refs(media,scope,ref) VALUES(?,?,?)', media, scope, ref); store.wanted(media); } };
 export const unlink = (scope, ref) => run('DELETE FROM media_refs WHERE scope=? AND ref=?', scope, ref);
 export const unlinkOne = (media, scope, ref) => run('DELETE FROM media_refs WHERE media=? AND scope=? AND ref=?', media, scope, ref);
 export function relink(media, scope, ref) { unlink(scope, ref); link(media, scope, ref); }
 
 // a picture as it is, for the one who reads what people write to the team
 export function bytes(id, most) { const m = one('SELECT mime,size,kind FROM media WHERE id=?', id); if (m?.kind !== 'image' || m.size > most || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(m.mime)) return null; try { return { mime: m.mime, data: fs.readFileSync(fileOf(id)) }; } catch { return null; } }
-export const onDisk = (id) => !!id && fs.existsSync(fileOf(id));
-export function removeFile(id) { for (const t of [false, true]) fs.rmSync(fileOf(id, t), { force: true }); run('DELETE FROM media WHERE id=?', id); }
+export const onDisk = (id) => !!id && (fs.existsSync(fileOf(id)) || !!one('SELECT away FROM media WHERE id=?', id)?.away);
+export function removeFile(id) { store.gone(id); for (const t of [false, true]) fs.rmSync(fileOf(id, t), { force: true }); run('DELETE FROM media WHERE id=?', id); }
 // a use disappears with the thing that used the file, however that thing was deleted
 const HOME = { sound: 'sounds', msg: 'messages', story: 'stories', memory: 'memories', place: 'places', review: 'reviews', offer: 'offers', ad: 'ads', ticket: 'tickets', report: 'reports', group: 'convs', avatar: 'users', cover: 'users', wall: 'users' };
 export function tidy() { for (const [scope, table] of Object.entries(HOME)) run(`DELETE FROM media_refs WHERE scope=? AND ref NOT IN (SELECT id FROM ${table})`, scope); }
@@ -198,7 +199,8 @@ function keyOk(k, media, user) {
 }
 const SHARED = new Set(['avatar', 'cover', 'place', 'review', 'offer', 'ad']);
 
-export function serve(ctx, thumb) {
+// far: this page may load from the store by itself (index.js tells it so), and is sent there
+export async function serve(ctx, thumb, far) {
   const { req, res } = ctx, m = one('SELECT * FROM media WHERE id=?', ctx.params.id);
   if (!m || (thumb && !m.thumb)) notFound();
   const refs = all('SELECT scope,ref FROM media_refs WHERE media=?', m.id);
@@ -209,8 +211,9 @@ export function serve(ctx, thumb) {
     const ok = guest || keyed || (m.owner === ctx.me && !refs.some((r) => r.scope === 'msg')) || refs.some((r) => rules[r.scope]?.(ctx.user, r.ref, m));
     if (!ok) denied('ما تقدر تشوف هذا الملف');
   }
-  const file = fileOf(m.id, thumb); let size;
-  try { size = fs.statSync(file).size; } catch { notFound(); }
+  const file = fileOf(m.id, thumb), gone = m.away && !thumb; let size;
+  if (gone && far) { res.writeHead(302, { Location: store.link(m.id, !!keyed) || `/media/${m.id}`, 'Cache-Control': keyed ? 'no-store' : 'private, max-age=3000' }); res.end(); return undefined; }
+  if (gone) size = m.size; else try { size = fs.statSync(file).size; } catch { notFound(); }
   const head = { 'Content-Type': thumb ? 'image/jpeg' : m.mime, 'Accept-Ranges': 'bytes', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cross-Origin-Resource-Policy': 'same-origin',
     'Cache-Control': keyed ? 'no-store' : open ? 'public, max-age=604800, immutable' : ctx.user ? 'private, max-age=3600' : 'private, max-age=300' };
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
@@ -221,8 +224,9 @@ export function serve(ctx, thumb) {
     status = 206; head['Content-Range'] = `bytes ${from}-${to}/${size}`;
   }
   head['Content-Length'] = to - from + 1;
+  if (gone && req.method !== 'HEAD') { const r = await store.through(m.id, `bytes=${from}-${to}`); if (res.destroyed) { r.destroy(); return undefined; } res.writeHead(status, head); r.on('error', () => res.destroy()); r.on('aborted', () => res.destroy()); res.on('close', () => r.destroy()); r.pipe(res); return undefined; }
   res.writeHead(status, head);
-  if (req.method === 'HEAD') return res.end();
+  if (req.method === 'HEAD') { res.end(); return undefined; }
   const s = fs.createReadStream(file, { start: from, end: to });
   s.on('error', () => res.destroy()); res.on('close', () => s.destroy()); s.pipe(res);
   return undefined;
