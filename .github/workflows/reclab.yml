@@ -1,9 +1,9 @@
-# does Safari on an iPhone record what a canvas shows?
-name: Recording lab
+# a tap on a filter of the row, in Safari on a simulator
+name: Taps on the row
 on:
   push:
     branches: [mailfix]
-    paths: ['ios/rec/lab.html', 'ios/rec/lab.sh', '.github/workflows/reclab.yml']
+    paths: ['ios/trial-tap.js', '.github/workflows/reclab.yml']
 permissions:
   contents: read
 jobs:
@@ -15,5 +15,5 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
-      - run: xcrun simctl list runtimes; bash ios/rec/lab.sh
-        env: { IOS: "${{ matrix.ios }}" }
+      - run: bash ios/web.sh
+        env: { IOS: "${{ matrix.ios }}", TRIAL: trial-tap.js }
