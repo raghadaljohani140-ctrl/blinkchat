@@ -15,11 +15,11 @@ import phone  # noqa: E402
 from phone import asc  # noqa: E402
 
 GROUP, SITE, LANG = "الأصدقاء", "https://blinkchat.duckdns.org", "ar-SA"
-ABOUT = ("بلينك شات: صوّر وأرسل لأصدقائك لقطات تختفي، وكلمهم صوت وفيديو، وشوف بلينكسات الناس في اكسبلور. "
+ABOUT = ("بلينك شات: صوّر وأرسل لأصدقائك لقطات تختفي، وكلمهم صوت وفيديو، وشوف مقاطع الناس في «بلينك». "
          "هذه نسخة تجريبية: جرّب كل شي، وأي خطأ يطلع لك صوّر الشاشة وأرسلها من TestFlight.")
 ABOUT_EN = ("BLINKCHAT: take photos and videos that disappear, chat and call your friends, and watch what people post in Explore. The app is in Arabic. "
             "This is a test version: if something goes wrong, take a screenshot and send it from TestFlight.")
-NEWS = ("شكل جديد للتطبيق كله، وقسم «حولك»: عروض المحلات القريبة على الخريطة بأيامها وساعاتها. والحساب الجديد يلقى ترحيب ولقطة أولى. جرّب التصوير والمحادثات والمكالمات واكسبلور. "
+NEWS = ("شكل جديد للتطبيق كله، وقسم «حولك»: عروض المحلات القريبة على الخريطة بأيامها وساعاتها. والحساب الجديد يلقى ترحيب ولقطة أولى. جرّب التصوير والمحادثات والمكالمات وصفحة «بلينك». "
         "أي شي ما يضبط أو شكله غلط: اكتبه في محادثة «فريق بلينك»، أو لقطة شاشة ثم «إرسال ملاحظات».")
 NOTES = ("BLINKCHAT is an Arabic (right-to-left) social app: photos and videos that disappear, chat, voice and video calls, public posts in Explore. "
          "The screens are in Arabic. Please sign in with the account given here. Reporting and blocking: hold a post, a comment or a message, or open a "

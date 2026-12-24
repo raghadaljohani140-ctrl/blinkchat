@@ -38,7 +38,7 @@ export function Explore({ live }) {
   useEffect(() => bus.on('story', (e) => { if (!up.current && (on.current.friends || e?.user === me()?.id)) on.current.begin().catch(() => {}); }), []); // something new of mine or of my friends, while this page is out of sight
   useEffect(() => bus.on('again', () => again.current?.()), []); // the section was touched once more
   const pub = tab === 'public', empty = <Empty icon={<PiCompassBold />} title={q.e?.message || (pub ? 'ما فيه محتوى عام للحين' : 'أصدقاؤك ما نشروا شي')} text={pub ? 'كن أول من ينشر بلينكس للجميع.' : 'أضف أصدقاء وبتشوف بلينكساتهم هنا.'}><Btn cls="small gold" icon={pub ? <PiCameraBold /> : <PiUsersThreeBold />} onClick={() => go(pub ? 'camera' : 'friends')}>{pub ? 'صوّر الحين' : 'إضافة أصدقاء'}</Btn></Empty>;
-  return <><TabHead glass title={<Seg cls="quiet" value={tab} onChange={set} items={[{ v: 'public', label: 'اكسبلور' }, { v: 'friends', label: 'أصدقائي' }]} />} news={() => again.current?.()} pull={{ least: 0, begin: () => on.current.ahead() }} /><Feed q={q} live={live} empty={empty} again={again} /></>;
+  return <><TabHead glass title={<Seg cls="quiet" value={tab} onChange={set} items={[{ v: 'public', label: 'بلينك' }, { v: 'friends', label: 'أصدقائي' }]} />} news={() => again.current?.()} pull={{ least: 0, begin: () => on.current.ahead() }} /><Feed q={q} live={live} empty={empty} again={again} /></>;
 }
 // everything that carries one #word
 export function Tag({ word }) {

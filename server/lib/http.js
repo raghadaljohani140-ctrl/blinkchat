@@ -90,7 +90,7 @@ function ownPage(req) {
 let hooks = { session: () => null, can: () => false, fallback: null };
 export const setHooks = (h) => { hooks = { ...hooks, ...h }; };
 
-const OFF = { signup: 'التسجيل موقف مؤقتًا', explore: 'اكسبلور موقف مؤقتًا', stories: 'البلينكسات موقفة مؤقتًا', snaps: 'اللقطات موقفة مؤقتًا', chat: 'المحادثات موقفة مؤقتًا', calls: 'المكالمات موقفة مؤقتًا',
+const OFF = { signup: 'التسجيل موقف مؤقتًا', explore: 'صفحة «بلينك» موقفة مؤقتًا', stories: 'البلينكسات موقفة مؤقتًا', snaps: 'اللقطات موقفة مؤقتًا', chat: 'المحادثات موقفة مؤقتًا', calls: 'المكالمات موقفة مؤقتًا',
   map: 'الخريطة موقفة مؤقتًا', places: 'الأماكن موقفة مؤقتًا', ads: 'الإعلانات موقفة مؤقتًا', comments: 'التعليقات موقفة مؤقتًا', games: 'الألعاب موقفة مؤقتًا' };
 
 async function handle(req, res) {
