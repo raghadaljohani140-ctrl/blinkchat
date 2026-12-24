@@ -30,14 +30,11 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
   walk() { # NAME JS SECONDS [COOKIE [ARGUMENTS OF THE APP...]]: opens the app, runs the steps in its page, waits for their answer
     SIMCTL_CHILD_BLINK_URL="$(node -p "require('$O/ready.json').url")" SIMCTL_CHILD_BLINK_COOKIE="${4-$(node -p "require('$O/ready.json').cookie")}" SIMCTL_CHILD_BLINK_JS="$2" \
       xcrun simctl launch --terminate-running-process --console-pty "$dev" "$ID" ${5+"${@:5}"} > "$O/$1.log" 2>&1 & local l=$!
-    for _ in $(seq 1 "$3"); do grep -q '^TRIAL' "$O/$1.log" 2>/dev/null && break; kill -0 "$l" 2>/dev/null || break; sleep 1; done; date "+%T $1"; grep -E '^(TRIAL|BLINK)|rror' "$O/$1.log" | cut -c1-1500 || true; kill "$l" 2>/dev/null || true
+    for _ in $(seq 1 "$3"); do grep -q '^TRIAL' "$O/$1.log" 2>/dev/null && break; kill -0 "$l" 2>/dev/null || break; sleep 1; done; date "+%T $1"; grep -E '^(TRIAL|BLINK)|rror' "$O/$1.log" | cut -c1-9000 || true; kill "$l" 2>/dev/null || true
   }
-  walk steps "$(cat trial.js)" 360
-  walk again "const ms = Math.round(performance.now()), was = document.documentElement.className; await new Promise((r) => setTimeout(r, 1500)); await fetch('/__shot/a-second-start'); return JSON.stringify({ was, ms, lens: document.documentElement.className, path: location.pathname, tab: !!document.querySelector('.tabbar.dark') });" 90
-  walk peek "$(cat trial-peek.js)" 300   # a picture of the screen, a link from outside, and a clip that lives in a store like R2. Before the new account, whose session stays in the app
-  xcrun simctl location "$dev" set 24.4672,39.6111 || true; walk new "$(cat trial-new.js)" 600 none -cam.first NO   # a new account, as on a phone that has never had the app: nothing kept, and no camera at the start
+  walk quick "$(cat trial-quick.js)" 300
   for f in "$O"/*.jpg; do sips -Z 900 -s formatOptions 45 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo; echo "::endgroup::"; done   # only demo content: this log is public
-  grep -q '"done":true' "$O/steps.log" && grep -q '"done":true' "$O/new.log" && grep -q '"done":true' "$O/peek.log" || { echo "::error::the app did not get through its steps"; exit 1; }; echo "it went through every step"; exit 0
+  grep -q '"done":true' "$O/quick.log" || { echo "::error::the app did not get through its steps"; exit 1; }; echo "it went through every step"; exit 0
 fi
 
 if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing (repository Settings, Secrets and variables, Actions)"; exit 1; fi

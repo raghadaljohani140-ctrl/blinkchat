@@ -24,6 +24,8 @@ export function upload(blob, kind, { w, h, secs, onProgress, path } = {}) {
 // the page itself says whether it may load from the store where the heavy files live (server/index.js): then it is sent there. What it has to read itself it asks for without that
 const far = document.querySelector('meta[name=far]') ? '/far' : '';
 export const media = (id, thumb) => (id ? `/media/${id}${thumb ? '/thumb' : far}` : '');
+/** A file as the server has described it: straight from where it lies, while that address holds. */
+export const mediaOf = (m) => (far && m.url && m.till > Date.now() + 60e3 ? m.url : media(m.id));
 // the smaller picture when there is one
 export const pic = (m, big) => (m ? media(m.id, !big && (m.thumb || m.kind === 'video')) : '');
 

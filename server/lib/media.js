@@ -156,8 +156,8 @@ export function importFile(file, { owner = null, kind = 'image', mime = 'image/j
 }
 
 export function info(id) {
-  const m = id && one('SELECT id,kind,w,h,secs,thumb FROM media WHERE id=?', id);
-  return m ? { id: m.id, kind: m.kind, w: m.w, h: m.h, secs: m.secs, thumb: !!m.thumb } : null;
+  const m = id && one('SELECT id,kind,w,h,secs,thumb,away FROM media WHERE id=?', id);
+  return m ? { id: m.id, kind: m.kind, w: m.w, h: m.h, secs: m.secs, thumb: !!m.thumb, ...(m.away ? store.direct(m.id) : {}) } : null;
 }
 // a file the person uploaded themselves, of one of the allowed kinds
 export function take(ctx, id, kinds, { optional = false } = {}) {

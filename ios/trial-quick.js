@@ -1,0 +1,13 @@
+// Between the clips of a story: how long until there is a picture, and until the video itself, when each question costs a phone's round trip
+const out = {}, $ = (q) => document.querySelector(q), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = [], now = () => Math.round(performance.now()); window.onerror = (m) => { if (!/pointer/i.test(String(m))) out.error = String(m); };
+const until = async (f, what, ms = 60000) => { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) throw new Error('waited in vain for ' + what); await sleep(40); } };
+const top = () => { const s = [...document.querySelectorAll('.layer')].pop()?.querySelector('.slot:not(.next):not(.prev)'); return s?.querySelector('.turn:not(.wait)') || s; };
+const look = () => { const t = top(); if (!t) return 'nothing'; const v = t.querySelector('.stage video'), u = t.querySelector('.stage .under-pic'); if (v && v.readyState > 1 && !v.seeking) return 'video'; return u && u.complete && u.naturalWidth ? 'picture' : 'empty'; };
+try {
+  await until(() => $('.tabbar'), 'the row'); document.querySelector('.tabbar [aria-label="البلينكسات"]').click(); const b = await until(() => [...document.querySelectorAll('.page.on .bubble')].find((x) => x.textContent.includes('سريع')), 'the bubble'); await sleep(2500);
+  const f = () => { const x = look(), l = log.at(-1); if (!l || l[1] !== x) log.push([now(), x]); requestAnimationFrame(f); }; f(); for (const k of ['playing', 'loadeddata', 'error', 'stalled', 'waiting']) document.addEventListener(k, (e) => { const t = e.target.closest?.('.turn'); if (t) log.push([now(), k + (t.classList.contains('wait') ? ' (waits)' : '') + (e.target.closest('.slot.next') ? ' (next person)' : '') + ' ' + e.target.readyState]); }, true);
+  log.push([now(), 'open']); b.click(); await sleep(4500);
+  for (let i = 0; i < 6; i++) { const z = top()?.querySelector('.tapzone'); if (!z) break; const r = z.getBoundingClientRect(), o = { bubbles: true, cancelable: true, pointerId: 9, pointerType: 'touch', isPrimary: true, clientX: r.x + r.width * 0.25, clientY: r.y + r.height * 0.6 }; log.push([now(), 'touch']); z.dispatchEvent(new PointerEvent('pointerdown', o)); z.dispatchEvent(new PointerEvent('pointerup', o)); await sleep(i < 3 ? 2200 : 400); if (i === 0) await fetch('/__shot/q1'); }
+  await sleep(1500); out.videos = document.querySelectorAll('video').length; out.seen = await (await fetch('/__seen')).json(); out.done = true;
+} catch (e) { out.failed = String(e && e.message || e); await fetch('/__shot/q9'); }
+const t0 = log[0]?.[0] || 0; out.log = log.map(([t, x]) => [t - t0, x]); return JSON.stringify(out);

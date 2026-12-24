@@ -110,5 +110,7 @@ export const begin = () => { if (S().store.on && conf()) everything(); };
 
 // ---- to the phone. The address stays the same within the hour, so that the phone keeps what it has; it works for an hour more
 export const link = (id, secret) => { const c = conf(); if (!c) return null; const t = now(); return secret ? pass(c, `/${c.bucket}/${id}`, 300, t) : pass(c, `/${c.bucket}/${id}`, 7200, t - (t % HOUR)); };
+/** What goes with a file's description (media.js, info): its own address, and until when it opens. To be sent on by the server costs the phone a round trip for each part of a video. */
+export const direct = (id) => { const url = link(id); return url ? { url, till: now() - (now() % HOUR) + 7200e3 } : {}; };
 /** The same through the server: for pages that may not load from there, and for what a page has to read itself. */
 export async function through(id, range) { const c = conf(); if (!c) throw new Fail(503, 'store', 'الملف غير متاح الآن'); try { return await ask(c, 'GET', id, { raw: true, headers: {}, more: range ? { range } : {} }); } catch (e) { if (e.status === 404) throw new Fail(404, 'not_found', 'غير موجود'); if (e.status === 416) throw new Fail(416, 'range', 'غير موجود'); failed(e); throw new Fail(502, 'store', 'الملف غير متاح الآن. جرّب بعد شوي.'); } }
