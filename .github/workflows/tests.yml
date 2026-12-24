@@ -23,5 +23,6 @@ jobs:
       - run: |
           sudo docker run -d --name caddy caddy:2-alpine > /dev/null
           line="$(grep -m1 '^bash <(curl' README.md)"; echo "$line"
-          out="$(sudo bash -c "$line" 2>&1 || true)"; echo "$out"
+          # right after a push GitHub now and then answers 503 for a few seconds
+          for i in 1 2 3 4 5; do out="$(sudo bash -c "$line" 2>&1 || true)"; echo "$out"; grep -q "returned error: 5" <<< "$out" || break; sleep 15; done
           grep -q "does not point at this server" <<< "$out" && test ! -e /opt/blinkchat
