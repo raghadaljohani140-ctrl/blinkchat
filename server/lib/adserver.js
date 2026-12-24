@@ -3,7 +3,7 @@ import { all, one, run, tx, val } from '../db.js';
 import { KEY, info } from './media.js';
 import { ageFrom, dayOf, fail, hmac, json, money, now, same } from './util.js';
 import { S } from './settings.js';
-import { card, prefs, user } from './people.js';
+import { card, isPlus, prefs, user } from './people.js';
 import { note } from './notify.js';
 
 export const daysOf = (a) => Math.max(1, a.ends - a.starts + 1);
@@ -34,12 +34,15 @@ export function adView(a, me) {
   return { id: a.id, type: a.type, title: a.title, body: a.body, kind: a.kind, media: info(a.media), category: a.category, cta: a.cta, url: a.url, by: card(o), place: p || undefined, likes: a.likes, shares: a.shares, demo: !!o?.demo || undefined,
     liked: !!one('SELECT 1 FROM ad_likes WHERE ad=? AND user=?', a.id, me), saved: !!one('SELECT 1 FROM ad_saves WHERE ad=? AND user=?', a.id, me), alerts: !!one('SELECT 1 FROM ad_alerts WHERE merchant=? AND user=?', a.owner, me), t: token(a.id, me) };
 }
-export function pickAds(u, types, n) {
-  if (!S().flags.ads) return [];
-  const d = dayOf(), cap = S().ads.cap;
-  const list = running(types).filter((a) => a.owner !== u.id && matches(a, u) && (val('SELECT views FROM ad_seen WHERE ad=? AND user=? AND day=?', a.id, u.id, d) || 0) < cap);
-  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
-  return list.slice(0, n).map((a) => adView(a, u.id));
+// Ads lie between the clips, one after so many of them (the panel says how many). Whoever subscribes sees none.
+const BETWEEN = ['story', 'infeed', 'featured'];
+export const gapOf = () => Math.max(2, Math.min(60, Math.round(Number(S().ads.every)) || 6));
+export function between(u, clips) { // for a stretch of that many clips: different ones, those that paid for more first, and the same one again only as often as a person may see it in a day
+  if (!S().flags.ads || isPlus(u) || clips < 1) return [];
+  const d = dayOf(), n = Math.ceil(clips / gapOf()), left = new Map(), out = [], list = running(BETWEEN).filter((a) => a.owner !== u.id && matches(a, u) && left.set(a.id, S().ads.cap - (val('SELECT views FROM ad_seen WHERE ad=? AND user=? AND day=?', a.id, u.id, d) || 0)).get(a.id) > 0);
+  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } list.sort((a, b) => (b.type === 'featured') - (a.type === 'featured'));
+  while (out.length < n) { const more = list.filter((a) => left.get(a.id) > 0); if (!more.length) break; for (const a of more.slice(0, n - out.length)) { out.push(a); left.set(a.id, left.get(a.id) - 1); } }
+  return out.map((a) => adView(a, u.id));
 }
 // one row per ad, person and day decides what is charged: views up to the cap, one click a day (more taps count as engagement and are free)
 export function adEvent(u, id, what, tok) {

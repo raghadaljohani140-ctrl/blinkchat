@@ -9,7 +9,6 @@ import { Bars, Cover } from './sounds.jsx';
 import { hear, silence } from './tune.js';
 import { freeSound, takeSound } from './acts.jsx';
 import { Screen, TabHead, Tale, Thumb } from './bits.jsx';
-import { AdCard, AdTile } from './adbits.jsx';
 import { Feed, useMix } from './feed.jsx';
 
 const Head = ({ title, more, onMore, down }) => <div className="sechead"><h2>{title}</h2>{more && <button onClick={onMore}>{more}{down ? <PiCaretDownBold /> : <PiCaretLeftBold />}</button>}</div>;
@@ -67,15 +66,14 @@ export function Blinks({ here }) {
   const my = useMe(), q = useLoad('stories', () => api('/api/stories')), [f, setF] = useState('all'), d = q.d, tales = app.use((s) => s.tales); useEffect(() => { if (here && tales) { keep.set('tales', tales); app.set({ talesSeen: tales }); } }, [here, tales]); /* what is new has been looked at: its point goes */ useEffect(() => { if (here) q.reload(); }, [here]); useEffect(() => bus.on('story', () => q.reload()), []); // it was got ready earlier: each visit asks again
    useEffect(() => bus.on('open', () => q.reload()), []); useEffect(() => bus.on('seen', () => q.reload()), []);
   const latest = (d?.latest || []).filter((s) => f === 'all' || (f === 'friends' ? s.friend : f === 'subs' ? !s.friend : f === 'image' ? s.kind === 'image' : s.kind === 'video')), kind = () => pick(Object.entries(KINDS).map(([v, label]) => ({ label, on: f === v, do: () => setF(v) })));
-  // people, two in a row and never a hole; an ad with a picture is one of them; after two rows the most watched ones come by, then it goes on
-  const list = byPerson(latest), ad = d?.ads[0], inside = !!ad?.media && list.length > 2, cells = list.map((g, i) => <Tile key={g.user.id} g={g} onClick={() => go('story', { list: list.slice(i) })} />); if (inside) cells.splice(3, 0, <AdTile key="ad" a={ad} />); if (cells.length % 2) cells.push(<Yours key="yours" />); const cut = cells.length > 6 ? 4 : cells.length, slim = !!d?.latest.length; // nobody's stories yet: then the most watched ones fill the page
+  // people, two in a row and never a hole; after two rows the most watched ones come by, then it goes on. Ads are not here: they lie between the clips
+  const list = byPerson(latest), cells = list.map((g, i) => <Tile key={g.user.id} g={g} onClick={() => go('story', { list: list.slice(i) })} />); if (cells.length % 2) cells.push(<Yours key="yours" />); const cut = cells.length > 6 ? 4 : cells.length, slim = !!d?.latest.length; // nobody's stories yet: then the most watched ones fill the page
   return <><TabHead title="البلينكسات" news={q.reload} /><div className="body pad blinks"><Wait q={q}>{() => <>
     <div className="hs bubbles big"><Own my={my} mine={d.mine} size={86} /><People list={d.friends} size={86} /></div>
     {d.subs.length > 0 && <><Head title="أتابعهم" more={d.subs.length > 3 ? 'عرض الكل' : null} onMore={() => go('story', { list: d.subs })} /><div className="hs slims">{d.subs.map((g, i) => <Tile key={g.user.id} g={g} slim onClick={() => go('story', { list: d.subs.slice(i) })} />)}</div></>}
     {d.latest.length > 0 && <><Head title="الأحدث" more={KINDS[f]} down onMore={kind} />{list.length ? <div className="grid2">{cells.slice(0, cut)}</div> : <p className="hint">ما فيه بلينكسات من هذا النوع.</p>}</>}
     {!d.latest.length && !d.friends.length && (d.top.length ? <button className="invite" onClick={() => go('friends', { tab: 'add' })}><PiUserPlusBold /><span><b>أضف أصدقاءك</b><small>وكل ما نشروا شي تشوفه هنا</small></span><PiCaretLeftBold /></button>
       : <Empty icon={<PiPlayFill />} title="بلينكسات أصدقائك تظهر هنا" text="أضف أصدقاءك، وكل ما نشروا شي تشوفه لمدة 24 ساعة."><Btn cls="small" icon={<PiUserPlusBold />} onClick={() => go('friends', { tab: 'add' })}>إضافة أصدقاء</Btn></Empty>)}
-    {ad && !inside && <AdCard a={ad} cls="mt" />}
     {d.top.length > 0 && <><Head title="الأكثر مشاهدة" /><div className={slim ? 'hs slims' : 'grid2'}>{d.top.map((s, i) => <Watched key={s.id} s={s} slim={slim} onClick={() => go('story', { list: d.top.slice(i).map(one) })} />)}{!slim && d.top.length % 2 > 0 && <Yours />}</div></>}
     {cells.length > cut && <><Head title="المزيد" /><div className="grid2">{cells.slice(cut)}</div></>}</>}</Wait></div></>;
 }

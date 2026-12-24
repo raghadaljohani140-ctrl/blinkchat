@@ -9,7 +9,7 @@ import { buzz, ago, cx, n, native, uid } from '../shared/util.js';
 import { bus, me } from './state.js';
 import { go } from './nav.jsx';
 import { Shot, Words, fxCss, wide } from './bits.jsx';
-import { openCta, sawAd } from './adbits.jsx';
+import { NoAds, openCta, sawAd } from './adbits.jsx';
 import { blinkMenu, likeStory } from './acts.jsx';
 import { SoundTag, Tune } from './sounds.jsx';
 import { HeartBtn, PassBtn, PlusBtn, SendBtn, TalkBtn, Why } from './touch.jsx';
@@ -27,7 +27,7 @@ const FEW = 8, KEEP = 45e3, nap = (ms) => new Promise((ok) => setTimeout(ok, ms)
 const unpack = (u) => { let h = held.get(u); if (!h) { const i = new Image(); i.src = u; held.set(u, (h = { i, p: i.decode().catch(() => { held.delete(u); }) })); if (held.size > 9) held.delete(held.keys().next().value); } return h.p; };
 const warm = (s) => { const m = s?.media; if (!m) return Promise.resolve(); const all = [m.thumb && unpack(media(m.id, true)), m.kind !== 'video' && unpack(media(m.id)), s.user.avatar && unpack(media(s.user.avatar, true))]; return Promise.race([Promise.all(all), nap(900)]); };
 export function useMix(tab) {
-  const [s, set] = useState({ list: NONE, ads: NONE, first: true, busy: false, end: false, round: 0, e: null }), st = useRef(s), w = useRef(null); st.current = s;
+  const [s, set] = useState({ list: NONE, ads: NONE, gap: 6, first: true, busy: false, end: false, round: 0, e: null }), st = useRef(s), w = useRef(null); st.current = s;
   const x = (w.current ||= { ver: 0, round: 0, gone: [], past: [], seed: 0, off: 0, more: false, busy: false, ahead: null }), friends = tab === 'friends';
   const ask = (off, gone, seed) => api(`/api/explore?tab=${tab}&off=${off}${seed ? `&seed=${seed}` : ''}${gone.length ? `&gone=${gone.join(',')}` : ''}`), mark = (l) => { x.round++; return l.map((r) => ({ ...r, key: `${x.round}.${r.id}` })); }, ready = (key) => x.ahead?.key === key && Date.now() - x.ahead.at < KEEP;
   const ahead = () => { const key = x.gone.join(); if (ready(key)) return; const p = ask(0, x.gone), my = (x.ahead = { key, p, at: Date.now() }); p.then((r) => warm(r.list[0])).catch(() => { if (x.ahead === my) x.ahead = null; }); };
@@ -35,14 +35,14 @@ export function useMix(tab) {
     const v = ++x.ver, past = [...x.gone], a = ready(past.join()) ? x.ahead.p : null; x.ahead = null; x.busy = true; set((o) => ({ ...o, busy: true }));
     try {
       const r = await (a ? a.catch(() => ask(0, past)) : ask(0, past)); await warm(r.list[0]); if (v !== x.ver) return undefined; const same = r.list.length === 1 && st.current.list.length === 1 && r.list[0].id === st.current.list[0].id;
-      Object.assign(x, { seed: r.seed, off: r.next, more: r.more, past }); const list = same ? st.current.list : mark(r.list); set((o) => ({ ...o, list, ads: r.ads || NONE, end: !r.more && (friends || list.length < FEW), first: false, busy: false, round: o.round + (same ? 0 : 1), e: null })); return list.length ? list[0].id !== past[0] : undefined;
+      Object.assign(x, { seed: r.seed, off: r.next, more: r.more, past }); const list = same ? st.current.list : mark(r.list); set((o) => ({ ...o, list, ads: r.ads || NONE, gap: r.gap || 6, end: !r.more && (friends || list.length < FEW), first: false, busy: false, round: o.round + (same ? 0 : 1), e: null })); return list.length ? list[0].id !== past[0] : undefined;
     } catch (e) { if (v === x.ver) set((o) => ({ ...o, busy: false, first: false, e })); throw e; } finally { if (v === x.ver) x.busy = false; }
   };
   const grow = async () => { // what follows in this mix, or another mix after it
     const o = st.current; if (x.busy || o.first || o.end) return; x.busy = true; const v = x.ver;
     try {
       const past = x.more ? x.past : [...new Set(o.list.map((k) => k.id).reverse())].slice(0, 120), r = await (x.more ? ask(x.off, past, x.seed) : ask(0, past)); if (v !== x.ver) return;
-      Object.assign(x, { seed: r.seed, off: r.next, more: r.more, past }); const list = mark(r.list); set((k) => ({ ...k, list: [...k.list, ...list], end: friends ? !r.more : !list.length }));
+      Object.assign(x, { seed: r.seed, off: r.next, more: r.more, past }); const list = mark(r.list); set((k) => ({ ...k, list: [...k.list, ...list], ads: r.ads?.length ? [...k.ads, ...r.ads] : k.ads, end: friends ? !r.more : !list.length }));
     } catch { /* the next step asks again */ } finally { if (v === x.ver) x.busy = false; }
   };
   useEffect(() => { Object.assign(x, { gone: [], ahead: null, more: false }); set((o) => ({ ...o, list: NONE, ads: NONE, first: true, end: false, e: null })); begin().catch(() => {}); }, [tab]);
@@ -72,13 +72,14 @@ const AdBlink = memo(function AdBlink({ a, on }) {
   const snd = loud.use((x) => x.on), video = a.media?.kind === 'video'; useEffect(() => { if (!on) return undefined; const k = setTimeout(() => sawAd(a), 1000); return () => clearTimeout(k); }, [on]);
   return <div className="stage-w fb"><div className="stage"><Under m={a.media} />{a.media && <Shot m={a.media} cover={!wide(a.media)} play={on} loop muted={!snd} />}<div className="f-shade" />
     <div className="f-side">{video && <button aria-label={snd ? 'كتم الصوت' : 'تشغيل الصوت'} onClick={() => loud.set({ on: !snd })}>{snd ? <PiSpeakerHighFill /> : <PiSpeakerSlashFill />}</button>}<SendBtn kind="ad" x={a} url={`/ad/${a.id}`} text={a.title} /></div>
-    <div className="f-cap ad"><span className="f-why">إعلان</span><button className="f-name" onClick={() => (a.place ? go('place', { id: a.place.id }) : go('user', { name: a.by.username }))}><b>{a.place?.name || a.by.name}</b></button><p>{a.title}{a.body && <small>{a.body}</small>}</p><Btn cls="gold wide" onClick={() => openCta(a)}>{a.cta || 'اعرف أكثر'}</Btn></div></div></div>;
+    <div className="f-cap ad"><span className="f-why">إعلان</span><button className="f-name" onClick={() => (a.place ? go('place', { id: a.place.id }) : go('user', { name: a.by.username }))}><b>{a.place?.name || a.by.name}</b></button><p>{a.title}{a.body && <small>{a.body}</small>}</p><Btn cls="gold wide" onClick={() => openCta(a)}>{a.cta || 'اعرف أكثر'}</Btn><NoAds /></div></div></div>;
 });
 
 // q: the mix as it grows; live: this page is what the person sees; again: hands out the way to bring another one (a pull, or a touch on the section below)
 export function Feed({ q, live, empty, again }) {
   const box = useRef(), [at, setAt] = useState(0), [open, setOpen] = useState(!document.hidden), [round, setRound] = useState(q.round), [fall, setFall] = useState(null), now = useRef(null);
-  const rows = useMemo(() => { const r = q.list.map((s) => ({ k: s.key, s })); q.ads.forEach((a, i) => { const p = 3 + i * 8; if (r.length > p) r.splice(p, 0, { k: `ad${q.round}.${a.id}`, a }); }); return r; }, [q.list, q.ads]), drop = useCallback((id) => q.set((l) => l.filter((x) => x.id !== id)), [q.set]);
+  // an ad after the third clip (the second, where there are only three), and then after as many as the panel says; never the last thing there is
+  const rows = useMemo(() => { const r = [], first = Math.max(2, Math.min(3, q.list.length - 1)); let k = 0; q.list.forEach((s, i) => { r.push({ k: s.key, s }); const n = i + 1 - first, a = q.ads[k]; if (a && n >= 0 && n % q.gap === 0 && q.list[i + 1]) r.push({ k: `ad${q.round}.${k++}.${a.id}`, a }); }); return r; }, [q.list, q.ads, q.gap]), drop = useCallback((id) => q.set((l) => l.filter((x) => x.id !== id)), [q.set]);
   if (round !== q.round) { setRound(q.round); setAt(0); setFall(live && now.current && rows[0] && rows[0].s?.id !== now.current.s?.id ? now.current : null); } // another mix: its first one comes from above, and what was there goes down with it
   const cur = rows[at]; useLayoutEffect(() => { const b = box.current; if (b && b.scrollTop > 0) b.scrollTop = 0; }, [q.round]); useEffect(() => { now.current = cur || null; if (live && open && cur?.s) q.shown(cur.s.id); });
   useEffect(() => { if (!fall) return undefined; const t = setTimeout(() => setFall(null), 420); return () => clearTimeout(t); }, [fall]);

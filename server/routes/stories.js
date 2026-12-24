@@ -9,7 +9,7 @@ import { dm, mayMessage, post } from '../lib/chat.js';
 import { fxRule } from './chats.js';
 import { can } from '../lib/auth.js';
 import { S } from '../lib/settings.js';
-import { pickAds } from '../lib/adserver.js';
+import { between, gapOf } from '../lib/adserver.js';
 import { learn, odds, tagsIn, watchedPoints } from '../lib/taste.js';
 import { brief, find as findSound, isOpen, partSound, useOf, used } from '../lib/sounds.js';
 import * as talk from '../lib/talk.js';
@@ -75,7 +75,7 @@ GET('/api/stories', { flag: 'stories' }, (c) => {
   const subs = groups(all(`SELECT * FROM stories WHERE (user IN (SELECT target FROM follows WHERE user=?1) OR place IN (SELECT place FROM place_follows WHERE user=?1)) AND user<>?1 AND audience IN ('public','followers') AND state='live' AND (expires_at IS NULL OR expires_at>?2) AND created_at>?3 ORDER BY id`, me, t, t - 3 * DAY), me, (s) => s.user, (s) => ({ user: card(user(s.user)) })).filter((g) => !f.has(g.user.id));
   const latest = all(`SELECT * FROM stories WHERE user<>? AND ${LIVE} AND created_at>? ORDER BY id DESC LIMIT 200`, me, t, day).filter((s) => (f.has(s.user) || follows(me, s.user) || (s.place && one('SELECT 1 FROM place_follows WHERE place=? AND user=?', s.place, me))) && canSee(me, s)).slice(0, 40).map((s) => ({ ...storyView(s, me), friend: f.has(s.user) || undefined }));
   const top = all(`SELECT * FROM stories WHERE audience='public' AND ${LIVE} AND created_at>? ORDER BY views DESC, likes DESC LIMIT 20`, t, t - 7 * DAY).filter((s) => canSee(me, s)).slice(0, 12).map((s) => storyView(s, me));
-  return { mine, friends, subs, latest, top, ads: pickAds(c.user, ['story', 'infeed'], 3) };
+  return { mine, friends, subs, latest, top, ads: between(c.user, 24), gap: gapOf() };
 });
 GET('/api/stories/new', { flag: 'stories' }, (c) => { // when the newest thing my friends posted, that I have not opened, went out: the point on the section
   const fr = friendIds(c.me); return { at: fr.length ? all(`SELECT * FROM stories WHERE user IN (${marks(fr)}) AND ${LIVE} AND created_at>? AND NOT EXISTS (SELECT 1 FROM story_views v WHERE v.story=stories.id AND v.user=?) ORDER BY id DESC LIMIT 60`, ...fr, now(), now() - 3 * DAY, c.me).find((s) => canSee(c.me, s))?.created_at || 0 : 0 };
@@ -124,7 +124,7 @@ GET('/api/explore', { flag: 'explore' }, (c) => {
       WHERE audience='public' AND state='live' AND (expires_at IS NULL OR expires_at>?1) AND (?2='' OR search LIKE ?3 ESCAPE '\\' OR user IN (SELECT id FROM users WHERE search LIKE ?3 ESCAPE '\\') OR place IN (SELECT id FROM places WHERE search LIKE ?3 ESCAPE '\\'))
       ORDER BY heat DESC, id DESC LIMIT 24 OFFSET ?4`, t, fold(s), like(s), off);
   const list = rows.filter((x) => canSee(c.me, x)).map((x) => ({ ...storyView(x, c.me), why: x.why, by: x.by && !blocked(c.me, x.by) ? card(user(x.by)) : undefined, near: x.user === c.me || areFriends(c.me, x.user) || follows(c.me, x.user) || undefined })); // near: nothing to add or follow any more
-  return { list, more: rows.length === 24, next: off + rows.length, seed, ads: off === 0 && !s && !tag && !c.query.sound ? pickAds(c.user, ['featured', 'infeed'], 2) : [] };
+  return { list, more: rows.length === 24, next: off + rows.length, seed, ads: !s && !tag && !c.query.sound ? between(c.user, list.length) : [], gap: gapOf() };
 });
 
 // the #words people use now

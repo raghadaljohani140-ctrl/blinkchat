@@ -9,7 +9,7 @@ export const DEFAULTS = {
   signup: { minAge: 13 },
   review: { places: true, merchants: true, ads: true },
   plus: { monthly: 14.99, half: 79.99, yearly: 119.99, freeMb: 300, plusMb: 3000, passes: 2 },
-  ads: { cpm: 10, cpc: 0.5, minDaily: 10, cap: 4 },
+  ads: { cpm: 10, cpc: 0.5, minDaily: 10, cap: 4, every: 6 }, // every: how many clips go by before another ad
   pay: { bank: '', holder: '', iban: '', note: '' },
   map: { tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', credit: '© OpenStreetMap', lat: 24.4709, lng: 39.6111, zoom: 12 },
   support: { email: '', whatsapp: '' },
