@@ -13,6 +13,7 @@ export const DEFAULTS = {
   pay: { bank: '', holder: '', iban: '', note: '' },
   map: { tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', credit: '© OpenStreetMap', lat: 24.4709, lng: 39.6111, zoom: 12 },
   support: { email: '', whatsapp: '' },
+  app: { ios: 'https://testflight.apple.com/join/Dqp9VwTv', open: true }, // ios: where an iPhone gets the app; open: a public blink opens from its link without an account
   mail: { key: '', from: '', name: 'BLINKCHAT' },
   apple: { key: '', keyId: '', teamId: '' },
   keep: { snapHours: 24, snapDays: 30, backups: 7 },

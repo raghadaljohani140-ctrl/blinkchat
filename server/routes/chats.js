@@ -4,7 +4,7 @@ import { bad, dayOf, denied, fail, int, json, notFound, now, oneOf, rid, text } 
 import { DEL, GET, PATCH, POST } from '../lib/http.js';
 import { cfg } from '../config.js';
 import { areFriends, blocked, card, cardOf, isPlus, points, prefs, user } from '../lib/people.js';
-import { emit } from '../lib/live.js';
+import { emit, online } from '../lib/live.js';
 import { push } from '../lib/push.js';
 import * as media from '../lib/media.js';
 import { convView, delivered, dm, dropMedia, extraPlays, listConvs, markRead, mayMessage, member, memberIds, openConv, otherOf, post, view } from '../lib/chat.js';
@@ -200,6 +200,8 @@ function bell(k, again) {
   push(x.to, { title: user(x.from).name, body: x.video ? 'مكالمة فيديو واردة' : 'مكالمة صوتية واردة', link: `/call/${k}`, tag: 'call' + x.from, urgent: true, ttl: again ? 6 : 30, ring: true, sound: `ring-${prefs(user(x.to)).sound.ring}.wav` }, { again });
   x.bell = setTimeout(() => bell(k, true), cfg.ringMs);
 }
+// A call that nobody ended: the phone closed the app, or both lost the network. It must not leave anybody «busy» until the server starts again.
+setInterval(() => { const t = now(); for (const [k, x] of calls) if (x.live) { if (online(x.from) || online(x.to)) x.gone = 0; else if (!x.gone) x.gone = t; else if (t - x.gone >= cfg.callGoneMs) endCall(k, 'end', 0); } }, Math.min(15e3, cfg.callGoneMs / 2)).unref();
 export function ice(me) {
   const out = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
   if (cfg.turnUrl && cfg.turnSecret) { const u = `${Math.floor(now() / 1000) + 6 * 3600}:${me}`; out.push({ urls: cfg.turnUrl.split(','), username: u, credential: crypto.createHmac('sha1', cfg.turnSecret).update(u).digest('base64') }); }
@@ -207,9 +209,10 @@ export function ice(me) {
 }
 POST('/api/calls', { flag: 'calls', limit: [20, 300] }, (c) => {
   const to = int(c.body.to, 1, 1e12), u = user(to); if (!areFriends(c.me, to) || u?.state !== 'active') fail(403, 'not_friends', 'المكالمات بين الأصدقاء فقط');
+  for (const [k, x] of calls) if (x.dev[c.me] === c.session.id) endCall(k, 'end', c.me); // this very phone asks for a new one: it has no other on its screen, so what is left of the last one is over
   for (const x of calls.values()) if ([x.from, x.to].includes(to)) fail(409, 'busy', 'الطرف الثاني في مكالمة'); else if ([x.from, x.to].includes(c.me)) fail(409, 'busy', 'أنت في مكالمة ثانية');
   const k = rid(12), video = !!c.body.video, conv = dm(c.me, to);
-  calls.set(k, { from: c.me, to, video, conv, live: 0, timer: setTimeout(() => endCall(k, 'timeout'), 45e3) });
+  calls.set(k, { from: c.me, to, video, conv, live: 0, dev: { [c.me]: c.session.id }, timer: setTimeout(() => endCall(k, 'timeout'), 45e3) });
   emit(to, 'call', { call: k, what: 'ring', from: card(c.user), video, conv, ice: ice(to) });
   bell(k, false);
   count('call', 1, dayOf());
@@ -219,7 +222,7 @@ GET('/api/calls/waiting', (c) => { for (const [k, x] of calls) if (x.to === c.me
 POST('/api/calls/:id', { always: true, limit: [600, 60] }, (c) => {
   const x = calls.get(c.params.id); if (!x || ![x.from, x.to].includes(c.me)) fail(410, 'gone', 'انتهت المكالمة');
   const other = x.from === c.me ? x.to : x.from, what = oneOf(c.body.what, ['accept', 'reject', 'end', 'offer', 'answer', 'ice', 'state']);
-  if (what === 'accept') { if (c.me !== x.to) denied(); x.live = now(); clearTimeout(x.timer); clearTimeout(x.bell); emit(other, 'call', { call: c.params.id, what }); emit(c.me, 'call', { call: c.params.id, what: 'taken', by: c.session.id.slice(0, 8) }); return { ok: true, me: c.session.id.slice(0, 8) }; }
+  if (what === 'accept') { if (c.me !== x.to) denied(); x.live = now(); x.dev[c.me] = c.session.id; clearTimeout(x.timer); clearTimeout(x.bell); emit(other, 'call', { call: c.params.id, what }); emit(c.me, 'call', { call: c.params.id, what: 'taken', by: c.session.id.slice(0, 8) }); return { ok: true, me: c.session.id.slice(0, 8) }; }
   if (what === 'reject' || what === 'end') { endCall(c.params.id, what, c.me); return { ok: true }; }
   const data = JSON.stringify(c.body.data ?? null); if (data.length > 60000) bad('الطلب كبير');
   emit(other, 'call', { call: c.params.id, what, data: JSON.parse(data) }); return { ok: true };

@@ -4,7 +4,7 @@ import { DAY, HOUR, fail, json, notFound, now } from './util.js';
 import { emit, online } from './live.js';
 import { push } from './push.js';
 import * as media from './media.js';
-import { areFriends, blocked, card, isPlus, pair, points, prefs, snapSent, streak, friendRow, user, lostRun } from './people.js';
+import { areFriends, blocked, card, isPlus, lastHours, pair, points, prefs, snapSent, streak, friendRow, user, lostRun } from './people.js';
 
 export const member = (conv, me) => one('SELECT * FROM members WHERE conv=? AND user=?', conv, me);
 export const memberIds = (conv) => all('SELECT user FROM members WHERE conv=?', conv).map((r) => r.user);
@@ -108,7 +108,7 @@ export function convView(c, me, u = user(me)) {
   const o = otherOf(c, me), out = { id: c.id, kind: c.kind, ttl: c.ttl, muted: m.muted_until > now(), pinned: !!m.pinned, at: c.last_at, wall: m.wall || '' };
   if (c.kind === 'dm') {
     const x = user(o); out.user = card(x);
-    const f = friendRow(me, o); out.streak = streak(f); const lost = lostRun(f); if (lost) out.lost = lost;
+    const f = friendRow(me, o); out.streak = streak(f); if (lastHours(f)) out.ends = true; const lost = lostRun(f); if (lost) out.lost = lost;
     out.friend = f?.state === 'accepted';
     out.online = out.friend && online(o) && prefs(x).privacy.activity;
   } else { out.name = c.name; out.avatar = c.avatar; out.owner = c.owner; out.size = val('SELECT COUNT(*) FROM members WHERE conv=?', c.id); }
@@ -156,9 +156,10 @@ export function expire(keep) {
   const t = now(); let n = 0;
   for (const m of all("SELECT * FROM messages WHERE expires_at IS NOT NULL AND expires_at<? AND NOT EXISTS (SELECT 1 FROM saved_msgs s WHERE s.msg=messages.id) LIMIT 2000", t)) { dropMedia(m); run('DELETE FROM messages WHERE id=?', m.id); emit(memberIds(m.conv), 'gone', { conv: m.conv, id: m.id }); n++; }
   // opened snaps lose their file after a day, unopened ones after a month; the "opened" line itself stays in the chat
-  for (const m of all(`SELECT * FROM messages m WHERE kind='snap' AND media IS NOT NULL AND (created_at<?1 OR
+  const old = t - keep.snapDays * DAY, seen = t - keep.snapHours * HOUR;
+  for (const m of all(`SELECT * FROM messages m WHERE kind='snap' AND media IS NOT NULL AND created_at<?3 AND (created_at<?1 OR
       (created_at<?2 AND NOT EXISTS (SELECT 1 FROM members x WHERE x.conv=m.conv AND x.user<>m.sender AND NOT EXISTS (SELECT 1 FROM snap_views v WHERE v.msg=m.id AND v.user=x.user AND v.opened_at IS NOT NULL AND v.opened_at<?2))))
-      AND NOT EXISTS (SELECT 1 FROM snap_views v WHERE v.msg=m.id AND v.saved_at IS NOT NULL) LIMIT 1000`, t - keep.snapDays * DAY, t - keep.snapHours * HOUR)) {
+      AND NOT EXISTS (SELECT 1 FROM snap_views v WHERE v.msg=m.id AND v.saved_at IS NOT NULL) LIMIT 1000`, old, seen, Math.max(old, seen))) {
     dropMedia(m); run('UPDATE messages SET media=NULL WHERE id=?', m.id); n++;
   }
   return n;

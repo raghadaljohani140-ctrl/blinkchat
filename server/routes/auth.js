@@ -28,7 +28,7 @@ export function meView(u) {
 }
 export function publicConfig() {
   const s = S();
-  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, pay: s.pay.iban ? s.pay : null, mail: mailOn(), pushKey: publicKey,
+  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, app: { ios: s.app.ios }, pay: s.pay.iban ? s.pay : null, mail: mailOn(), pushKey: publicKey,
     ready: !!owner(), ice: undefined };
 }
 const passRule = (p) => { if (typeof p !== 'string' || [...p].length < 8) bad('كلمة المرور 8 خانات على الأقل'); if (p.length > 200) bad('كلمة المرور طويلة'); if (/^(\d)\1+$|^12345678|^password/i.test(p)) bad('كلمة المرور سهلة. اختر أصعب منها'); return p; };
@@ -56,25 +56,25 @@ GET('/api/names/check', { auth: false, limit: [90, 60] }, (c) => look(c.query.na
 
 POST('/api/auth/register', { auth: false, flag: 'signup', limit: [60, 3600] }, async (c) => {
   const b = c.body, name = text(b.name, 40, { min: 2, name: 'الاسم', open: true });
-  const id = String(b.contact ?? ''), e = id.includes('@') ? email(id) : null, p = e ? null : phone(id);
-  if (!e && !p) bad(id.includes('@') ? 'الإيميل غير صحيح' : 'اكتب رقم الجوال (05xxxxxxxx) أو الإيميل');
+  // the address is what brings an account back when the password is forgotten, so there is none without it; a number is up to the person. contact: a page from before
+  const old = String(b.contact ?? ''), mail = String(b.email ?? (old.includes('@') ? old : '')).trim(), tel = String(b.phone ?? (old.includes('@') ? '' : old)).trim(), e = email(mail), p = tel ? phone(tel) : null;
+  if (!e) bad(mail ? 'الإيميل غير صحيح' : 'اكتب إيميلك. عليه يوصلك رمز إذا نسيت كلمة المرور.'); if (tel && !p) bad('رقم الجوال غير صحيح. اكتبه 05xxxxxxxx أو خلّه فاضي.');
   const birth = birthRule(b.birth), gender = oneOf(b.gender, ['m', 'f', ''], '');
   if (b.terms !== true) bad('وافق على الشروط وسياسة الخصوصية أول');
   passRule(b.pass);
-  if (one('SELECT 1 FROM users WHERE email=? OR phone=?', e || '-', p || '-')) fail(409, 'exists', e ? 'هذا الإيميل مسجل. سجّل دخولك.' : 'هذا الرقم مسجل. سجّل دخولك.');
+  if (one('SELECT 1 FROM users WHERE email=?', e)) fail(409, 'exists', 'هذا الإيميل مسجل. سجّل دخولك.'); if (p && one('SELECT 1 FROM users WHERE phone=?', p)) fail(409, 'exists', 'هذا الرقم مسجل في حساب ثاني. خلّه فاضي، أو سجّل دخولك.');
   mustBeFree(b.username, 0);
   limit(`newuser|${c.ip}`, Number(process.env.SIGNUPS_PER_HOUR) || 12, 3600, 'انفتحت حسابات كثيرة من نفس الشبكة. جرّب بعد ساعة.');
   const pass = await hashPass(b.pass);
   const uid = tx(() => {
     const username = mustBeFree(b.username, 0);
-    if (one('SELECT 1 FROM users WHERE email=? OR phone=?', e || '-', p || '-')) fail(409, 'exists', 'الحساب مسجل من قبل');
+    if (one('SELECT 1 FROM users WHERE email=? OR phone=?', e, p || '-')) fail(409, 'exists', 'الحساب مسجل من قبل');
     // under 18: no public profile and no public posts until the person chooses otherwise at 18
     return createUser({ username, name, phone: p, email: e, pass, birth, gender, city: text(b.city, 40), open: ageFrom(birth) >= 18 });
   });
   count('signup', 1, dayOf());
   try { hello(uid); } catch (e) { log('ERROR hello', e?.stack || e); } // an account is made whether or not somebody greets it
   startSession(c, uid);
-  if (e && mailOn()) sendCode(uid, 'email', e).catch(() => {});
   return { user: meView(user(uid)) };
 });
 
@@ -110,6 +110,7 @@ POST('/api/auth/logout', { always: true }, (c) => { endSession(c.session.id); cl
 POST('/api/auth/forgot', { auth: false, limit: [8, 3600] }, async (c) => {
   const u = byLogin(String(c.body.login ?? ''));
   if (!mailOn()) return { by: 'support' };
+  if (u && !u.email && u.state === 'active') return { by: 'support' }; // an account from before, with a number only
   if (u?.email && u.state === 'active') await sendCode(u.id, 'reset', u.email);
   return { by: 'email' };
 });
@@ -153,7 +154,7 @@ POST('/api/setup', { auth: false, always: true, limit: [15, 900] }, async (c) =>
 });
 
 // ---- my account
-PATCH('/api/me', (c) => {
+PATCH('/api/me', async (c) => {
   const b = c.body, u = c.user, set = {};
   if ('name' in b) set.name = text(b.name, 40, { min: 2, name: 'الاسم', open: true });
   if ('bio' in b) set.bio = text(b.bio, 200, { name: 'النبذة', lines: true, open: true });
@@ -166,13 +167,16 @@ PATCH('/api/me', (c) => {
   if ('look' in b) set.character = b.look ? JSON.stringify(lookRule(b.look)) : null;
   if ('email' in b) {
     const e = b.email ? email(b.email) : null; if (b.email && !e) bad('الإيميل غير صحيح');
-    if (!e && !u.phone) bad('لازم يبقى رقم جوال أو إيميل في حسابك');
+    if (!e && u.email) bad('الإيميل يبقى في حسابك: منه ترجع له إذا نسيت كلمة المرور. تقدر تبدّله بغيره.');
     if (e && one('SELECT 1 FROM users WHERE email=? AND id<>?', e, c.me)) bad('هذا الإيميل مستخدم في حساب ثاني');
-    if (e !== u.email) { set.email = e; set.email_ok = 0; }
+    if (e !== u.email) { // whoever has the address can take the account back, so it is not exchanged by somebody who only picked up the phone
+      if (u.email) { limit(`mail|${c.me}`, 10, 3600); if (!b.pass) fail(403, 'need_pass', 'اكتب كلمة المرور عشان نبدّل إيميلك'); if (!(await checkPass(b.pass, u.pass))) fail(403, 'wrong', 'كلمة المرور غير صحيحة'); }
+      set.email = e; set.email_ok = 0;
+    }
   }
   if ('phone' in b) {
     const p = b.phone ? phone(b.phone) : null; if (b.phone && !p) bad('رقم الجوال غير صحيح');
-    if (!p && !(set.email ?? u.email)) bad('لازم يبقى رقم جوال أو إيميل في حسابك');
+    if (!p && !(set.email ?? u.email)) bad('أضف إيميلك أول، وبعدها تقدر تشيل الرقم');
     if (p && one('SELECT 1 FROM users WHERE phone=? AND id<>?', p, c.me)) bad('هذا الرقم مستخدم في حساب ثاني');
     if (p !== u.phone) { set.phone = p; set.phone_ok = 0; }
   }

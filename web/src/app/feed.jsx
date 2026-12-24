@@ -91,7 +91,7 @@ export function Feed({ q, live, empty, again }) {
   if (q.first) return <div className="feed"><div className="fslide mid"><Spin big /></div></div>; if (!rows.length) return <div className="feed"><div className="fslide mid">{empty}</div></div>;
   return <div className="feed" ref={box} onScroll={scroll}>{(fall ? [fall, ...rows] : rows).map((r, j) => {
     const i = fall ? j - 1 : j, off = i < 0, near = off || Math.abs(i - at) < 2, on = !off && live && open && i === at;
-    return <section key={r.k} className={cx('fslide', off && 'fall', fall && i === 0 && 'come')} aria-hidden={i !== at || undefined} inert={i !== at}>{near ? r.a ? <AdBlink a={r.a} on={on} /> : <Blink s={r.s} on={on} drop={drop} /> : <Under m={(r.s || r.a).media} fx={r.s?.fx} />}</section>;
+    return <section key={r.k} className={cx('fslide', off && 'fall', fall && i === 0 && 'come')} aria-hidden={i !== at || undefined} inert={i !== at}>{near ? r.a ? <AdBlink a={r.a} on={on} /> : <Blink s={r.s} on={on} drop={drop} /> : Math.abs(i - at) < 9 && <Under m={(r.s || r.a).media} fx={r.s?.fx} />}</section>; /* far away nothing is kept: an evening of blinks must not fill the phone's memory */
   })}
     <section className="fslide mid">{q.end ? <div className="f-end"><PiArrowClockwiseBold /><b>شفت كل شي</b><small>اسحب لتحت أو اضغط، ونخلط لك من جديد</small><Btn cls="gold" onClick={fresh}>من جديد</Btn></div> : <Spin big />}</section></div>;
 }

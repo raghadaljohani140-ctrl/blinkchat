@@ -1,5 +1,5 @@
 // Live updates to open apps (server-sent events). One user can have several devices open.
-import { run } from '../db.js';
+import { run, tx } from '../db.js';
 import { now } from './util.js';
 
 const open = new Map(); // user id -> Set of {res, session}
@@ -34,5 +34,6 @@ export function dropSession(session) { for (const set of open.values()) for (con
 export function dropUser(user) { for (const c of open.get(user) || []) c.res.end(); }
 export function closeAll() { for (const set of open.values()) for (const c of set) c.res.end(); }
 setInterval(() => {
-  for (const [u, set] of open) { for (const c of set) c.res.write(': \n\n'); run('UPDATE users SET seen_at=? WHERE id=?', now(), u); }
+  for (const set of open.values()) for (const c of set) c.res.write(': \n\n');
+  const t = now(); if (open.size) tx(() => { for (const u of open.keys()) run('UPDATE users SET seen_at=? WHERE id=?', t, u); }); // in one go: with thousands of people here, one by one would keep everybody waiting
 }, 25e3).unref();

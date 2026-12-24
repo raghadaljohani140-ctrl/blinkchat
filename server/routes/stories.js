@@ -39,7 +39,14 @@ export function storyView(s, me) {
     liked: !!one('SELECT 1 FROM story_likes WHERE story=? AND user=?', s.id, me), seen: mine || !!one('SELECT 1 FROM story_views WHERE story=? AND user=?', s.id, me) };
 }
 const LIVE = "state='live' AND (expires_at IS NULL OR expires_at>?)";
-
+// a public blink for somebody without an account who opened its link: the blink and whose it is, for as long as it is public. Its files are asked for the
+// same way, so nothing stays open once it is deleted, over, or meant for fewer people
+const openNow = (sql, id) => { const s = S().app.open && one(`SELECT * FROM stories WHERE ${sql}=? AND audience='public' AND ${LIVE} LIMIT 1`, id, now()), u = s && user(s.user); return u?.state === 'active' ? s : null; };
+media.allowGuest('story', (ref) => !!openNow('id', ref)); media.allowGuest('sound', (ref) => !!openNow('sound', ref));
+export function forGuest(id) {
+  const s = openNow('id', id), m = s && media.info(s.media); if (!m) return null;
+  return { kind: 'story', user: card(user(s.user)), text: s.caption, media: m, fx: s.fx || undefined, overlay: s.overlay || undefined, sound: brief(s.sound, s.sound_at, s.sound_in), pic: m.thumb || m.kind === 'image' ? `/media/${m.id}${m.thumb ? '/thumb' : ''}` : undefined };
+}
 POST('/api/stories', { flag: 'stories', limit: [40, 3600] }, (c) => {
   const b = c.body, f = media.take(c, b.media, ['image', 'video']), o = media.take(c, b.overlay, ['image'], { optional: true });
   let audience = oneOf(b.audience, ['friends', 'best', 'followers', 'public'], prefs(c.user).privacy.story);
@@ -113,17 +120,23 @@ function mix(me, seed, gone = []) {
   }
   return out;
 }
+// Somebody goes through one mix page by page, and mixing looks at everything there is: the next twenty pages of it are kept for a while, as numbers only
+const PAGE = 24, mixes = new Map();
+function mixed(me, seed, gone, off) {
+  const key = `${me}.${seed}.${gone.join()}`; let m = mixes.get(key); if (m && off >= m.from && off < m.from + m.list.length && m.at > now() - 20 * 60e3) return m.list.slice(off - m.from, off - m.from + PAGE);
+  m = { at: now(), from: off, list: mix(me, seed, gone).slice(off, off + PAGE * 20) }; mixes.delete(key); if (m.list.length > PAGE) mixes.set(key, m); while (mixes.size > 500) mixes.delete(mixes.keys().next().value); return m.list.slice(0, PAGE);
+}
 GET('/api/explore', { flag: 'explore' }, (c) => {
   const tab = oneOf(c.query.tab, ['public', 'friends'], 'public'), tag = fold(c.query.tag || ''), off = int(c.query.off, 0, 4000, 0), t = now(), s = String(c.query.q || '').trim(), seed = int(c.query.seed, t - 2 * DAY, t, t), gone = [...new Set(String(c.query.gone || '').split(',').map(Number).filter((x) => Number.isSafeInteger(x) && x > 0))].slice(0, 120);
   let rows;
   if (tab === 'friends') { const fr = friendIds(c.me), m = marks(fr); rows = fr.length ? all(`SELECT stories.*, (SELECT r.user FROM reposts r WHERE r.story=stories.id AND r.user IN (${m}) ORDER BY r.at DESC LIMIT 1) AS by FROM stories WHERE (user IN (${m}) OR (audience='public' AND user<>? AND id IN (SELECT story FROM reposts WHERE user IN (${m})))) AND ${LIVE} ORDER BY id DESC LIMIT 24 OFFSET ?`, ...fr, ...fr, c.me, ...fr, t, off) : []; } // theirs, and what they passed on
   else if (tag) rows = all(`SELECT s.* FROM story_tags t JOIN stories s ON s.id=t.story WHERE t.tag=? AND s.audience='public' AND s.state='live' AND (s.expires_at IS NULL OR s.expires_at>?) ORDER BY s.id DESC LIMIT 24 OFFSET ?`, tag, t, off);
   else if (c.query.sound) rows = all(`SELECT * FROM stories WHERE sound=? AND audience='public' AND ${LIVE} ORDER BY id DESC LIMIT 24 OFFSET ?`, findSound(c.query.sound, c.me, c.user).id, t, off);
-  else if (!s) rows = mix(c.me, seed, gone).slice(off, off + 24).map((r) => ({ ...one('SELECT * FROM stories WHERE id=?', r.id), why: r.why || undefined, by: r.by }));
+  else if (!s) rows = mixed(c.me, seed, gone, off).map((r) => ({ ...one('SELECT * FROM stories WHERE id=?', r.id), why: r.why || undefined, by: r.by })); // one that was deleted since is left out below
   else rows = all(`SELECT *, (likes*3 + comments*4 + shares*5 + reposts*5 + views*0.2 + 1 + (boosted_until>?1)*60) / ((?1-created_at)/3600000.0 + 3) AS heat FROM stories
       WHERE audience='public' AND state='live' AND (expires_at IS NULL OR expires_at>?1) AND (?2='' OR search LIKE ?3 ESCAPE '\\' OR user IN (SELECT id FROM users WHERE search LIKE ?3 ESCAPE '\\') OR place IN (SELECT id FROM places WHERE search LIKE ?3 ESCAPE '\\'))
       ORDER BY heat DESC, id DESC LIMIT 24 OFFSET ?4`, t, fold(s), like(s), off);
-  const list = rows.filter((x) => canSee(c.me, x)).map((x) => ({ ...storyView(x, c.me), why: x.why, by: x.by && !blocked(c.me, x.by) ? card(user(x.by)) : undefined, near: x.user === c.me || areFriends(c.me, x.user) || follows(c.me, x.user) || undefined })); // near: nothing to add or follow any more
+  const list = rows.filter((x) => x.id && canSee(c.me, x)).map((x) => ({ ...storyView(x, c.me), why: x.why, by: x.by && !blocked(c.me, x.by) ? card(user(x.by)) : undefined, near: x.user === c.me || areFriends(c.me, x.user) || follows(c.me, x.user) || undefined })); // near: nothing to add or follow any more
   return { list, more: rows.length === 24, next: off + rows.length, seed, ads: !s && !tag && !c.query.sound ? between(c.user, list.length) : [], gap: gapOf() };
 });
 

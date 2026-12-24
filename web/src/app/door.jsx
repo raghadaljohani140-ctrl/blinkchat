@@ -1,0 +1,28 @@
+// A friend's link, opened by somebody who is not signed in: whose it is, and the way to them. A person, a public blink that plays right here, or a place.
+import { useEffect, useState } from 'react';
+import { PiAppleLogoFill, PiMapPinFill, PiSpeakerHighFill, PiSpeakerSlashFill, PiStarFill } from 'react-icons/pi';
+import { api, media } from '../shared/api.js';
+import { Avatar, Btn, Logo, Name } from '../shared/ui.jsx';
+import { isIOS, native } from '../shared/util.js';
+import { useConfig } from './state.js';
+import { Shot, wide } from './bits.jsx';
+
+export const firstName = (u) => u.name.trim().split(/\s+/)[0];
+export function useDoor() { const [here] = useState(() => (/^\/(u|s|p)\/[^/]+/.test(location.pathname) ? location.pathname : null)), [d, set] = useState(here ? undefined : null); useEffect(() => { if (!here) return undefined; const t = setTimeout(() => set((x) => x ?? null), 3500); api('/api/door?at=' + encodeURIComponent(here)).then((r) => set(r.door), () => set(null)); return () => clearTimeout(t); }, []); return d; }
+
+// on an iPhone the app comes first, for the camera and the notifications; the browser stays open to everybody
+export function Ways({ go, d }) {
+  const c = useConfig(), get = isIOS && !native && c?.app?.ios, who = d?.kind === 'user' && firstName(d.user);
+  if (!get) return <><Btn cls="deep wide" onClick={() => go('join')}>{who ? `إنشاء حساب وإضافة ${who}` : 'إنشاء حساب'}</Btn><Btn cls="white wide" onClick={() => go('login')}>تسجيل الدخول</Btn></>;
+  return <><a className="btn deep wide" href={get} target="_blank" rel="noopener"><PiAppleLogoFill /><span>نزّل التطبيق</span></a>{/testflight/.test(get) && <small className="getnote">ينزّل لك TestFlight من أبل أول، ومنه بلينك شات</small>}<Btn cls="white wide" onClick={() => go('join')}>إنشاء حساب من المتصفح</Btn><button className="link" onClick={() => go('login')}>عندي حساب</button></>;
+}
+function Clip({ d, go }) {
+  const [quiet, hush] = useState(true), m = d.media, heard = m.kind === 'video' || !!d.sound;
+  return <div className="door clip"><div className="stage-w fb"><div className="stage"><Shot m={m} fx={d.fx} overlay={d.overlay} sound={d.sound} cover={!wide(m)} loop muted={quiet} /><div className="f-shade" /></div></div>
+    <Logo h={24} />{heard && <button className="hearit" aria-label={quiet ? 'تشغيل الصوت' : 'كتم الصوت'} onClick={() => hush(!quiet)}>{quiet ? <PiSpeakerSlashFill /> : <PiSpeakerHighFill />}</button>}
+    <div className="door-c"><span className="door-u"><Avatar u={d.user} s={46} now /><b><Name u={d.user} tag={false} /></b></span>{d.text && <p>{d.text}</p>}<Ways go={go} d={d} /></div></div>;
+}
+export function Door({ d, go }) {
+  if (d.kind === 'story') return <Clip d={d} go={go} />; const p = d.place;
+  return <div className="hello door"><header><Logo h={26} /></header><div className="hello-t">{p ? <><span className="door-p">{p.cover ? <img src={media(p.cover)} alt="" /> : <PiMapPinFill />}</span><h1>{p.name}</h1>{(p.ratings > 0 || p.city) && <p className="door-r">{p.ratings > 0 && <><PiStarFill />{p.stars.toFixed(1)}</>}{p.ratings > 0 && p.city && <i>•</i>}{p.city}</p>}<p>شوف عروضه وتقييماته وكيف توصله، في بلينك شات.</p></> : <><Avatar u={d.user} s={148} now /><h1><Name u={d.user} tag={false} /></h1><p className="ltr">{d.user.username}</p><p>{d.user.host ? 'الحساب الرسمي لبلينك شات.' : `أضف ${firstName(d.user)} على بلينك شات، وتبادلوا اللقطات والدردشة.`}</p></>}</div><div className="hello-b"><Ways go={go} d={d} /></div></div>;
+}

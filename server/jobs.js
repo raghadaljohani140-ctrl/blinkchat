@@ -9,6 +9,7 @@ import { sweep } from './lib/media.js';
 import { sweepSounds } from './lib/sounds.js';
 import { listBackups, makeBackup } from './lib/backup.js';
 import { refreshDemo } from './demo.js';
+import { streaksTonight } from './lib/notify.js';
 import { sweepTickets } from './lib/host.js';
 
 const jobs = [
@@ -18,6 +19,7 @@ const jobs = [
   [5 * MIN, 'ads', () => rollAds()],
   [10 * MIN, 'active users', () => { const d = dayOf(), n = val("SELECT COUNT(*) FROM users WHERE seen_at>=? AND state='active' AND demo=0", dayStart(d)); run('INSERT INTO counters(day,name,n) VALUES(?,?,?) ON CONFLICT(day,name) DO UPDATE SET n=MAX(n,excluded.n)', d, 'active', n); }],
   [HOUR, 'streaks', () => closeStreaks()],
+  [10 * MIN, 'streaks that end tonight', () => streaksTonight()],
   [HOUR, 'sounds nobody uses', () => sweepSounds()],
   [HOUR, 'files nobody uses', () => sweep()],
   [HOUR, 'samples', () => refreshDemo()],

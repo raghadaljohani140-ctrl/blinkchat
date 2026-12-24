@@ -6,7 +6,7 @@ import { ROOT, VERSION, cfg } from './config.js';
 import { db, one, run } from './db.js';
 import { createServer, setHooks } from './lib/http.js';
 import { can, hashPass, makeCode, readSession } from './lib/auth.js';
-import { load } from './lib/settings.js';
+import { S, load } from './lib/settings.js';
 import { closeAll } from './lib/live.js';
 import { makeBackup } from './lib/backup.js';
 import { clearHalfUploads } from './lib/media.js';
@@ -22,6 +22,7 @@ import { plant } from './lib/sounds.js';
 import { hello, hostUp } from './lib/host.js';
 import './routes/places.js';
 import './routes/ads.js';
+import { door } from './routes/door.js';
 import './routes/admin.js';
 import { startJobs } from './jobs.js';
 
@@ -37,14 +38,17 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 // a shared link shows a name and picture in WhatsApp; only things that are public anyway
 function preview(p) {
-  let m; const base = cfg.siteUrl;
-  if ((m = /^\/u\/([a-zA-Z0-9._]{1,32})$/.exec(p))) { const u = one("SELECT name,username,bio,avatar,open FROM users WHERE ukey=? AND state='active'", m[1].toLowerCase()); if (u) return { title: `${u.name} على BLINKCHAT`, text: u.open && u.bio ? u.bio : `أضف ${u.username} في بلينك شات`, img: u.avatar && `${base}/media/${u.avatar}` }; }
-  if ((m = /^\/p\/(\d{1,12})$/.exec(p))) { const x = one("SELECT name,about,city,cover FROM places WHERE id=? AND state='live'", Number(m[1])); if (x) return { title: `${x.name} · BLINK PLACES`, text: x.about || x.city, img: x.cover && `${base}/media/${x.cover}` }; }
-  return null;
+  const d = door(p), base = cfg.siteUrl; if (!d) return null;
+  if (d.kind === 'user') return { title: `${d.user.name} على BLINKCHAT`, text: d.text || `أضف ${d.user.username} في بلينك شات`, img: d.user.avatar && `${base}/media/${d.user.avatar}` };
+  if (d.kind === 'place') return { title: `${d.place.name} · BLINK PLACES`, text: d.text, img: d.place.cover && `${base}/media/${d.place.cover}` };
+  return { title: `${d.user.name} على BLINKCHAT`, text: d.text || 'شوف البلينكس', img: d.pic && base + d.pic };
 }
+// the iPhone asks here which links open in the app instead of the browser. «web=1» stays in the browser. Known once the Team ID is in the panel
+const links = () => { const t = S().apple.teamId; return t ? JSON.stringify({ applinks: { details: [{ appIDs: [`${t}.${cfg.apnsTopic}`], components: [{ '/': '*', '?': { web: '1' }, exclude: true }, { '/': '/u/*' }, { '/': '/s/*' }, { '/': '/p/*' }] }] } }) : null; };
 function site(req, res, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
   if (url.pathname === '/healthz') { const ok = !!one('SELECT 1 x'); res.writeHead(ok ? 200 : 500, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ ok, version: VERSION })); }
+  if (url.pathname === '/.well-known/apple-app-site-association') { const b = links(); res.writeHead(b ? 200 : 404, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' }); return res.end(b || '{}'); }
   let p; try { p = decodeURIComponent(url.pathname); } catch { p = '/'; }
   let f = files.get(p), page = false;
   if (!f || p.endsWith('.html')) { if (/\.[a-z0-9]{2,11}$/i.test(p) && !p.startsWith('/u/')) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('404'); } f = files.get(/^\/admin(\/|$)/.test(p) ? '/admin.html' : '/index.html'); page = true; }

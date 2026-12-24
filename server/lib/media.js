@@ -189,6 +189,8 @@ export const usage = (user) => val('SELECT COALESCE(SUM(size),0) FROM media WHER
 // ---- who may open a file: any of the places it is used in can allow it
 const rules = {};
 export const allow = (scope, fn) => { rules[scope] = fn; };
+const guests = {}; // what somebody without an account may open, coming through a shared link (routes/door.js)
+export const allowGuest = (scope, fn) => { guests[scope] = fn; };
 export const viewKey = (media, user, secs = 300) => { const exp = now() + secs * 1000; return `${exp}.${hmac(KEY, `${media}|${user}|${exp}`)}`; };
 function keyOk(k, media, user) {
   const [exp, sig] = String(k || '').split('.');
@@ -203,14 +205,14 @@ export function serve(ctx, thumb) {
   const keyed = ctx.me && keyOk(ctx.query.k, m.id, ctx.me);
   const open = refs.some((r) => SHARED.has(r.scope));
   if (!open) {
-    if (!ctx.user) fail(401, 'signin', 'سجّل دخولك أول');
-    const ok = keyed || (m.owner === ctx.me && !refs.some((r) => r.scope === 'msg')) || refs.some((r) => rules[r.scope]?.(ctx.user, r.ref, m));
+    const guest = !ctx.user && refs.some((r) => guests[r.scope]?.(r.ref)); if (!ctx.user && !guest) fail(401, 'signin', 'سجّل دخولك أول');
+    const ok = guest || keyed || (m.owner === ctx.me && !refs.some((r) => r.scope === 'msg')) || refs.some((r) => rules[r.scope]?.(ctx.user, r.ref, m));
     if (!ok) denied('ما تقدر تشوف هذا الملف');
   }
   const file = fileOf(m.id, thumb); let size;
   try { size = fs.statSync(file).size; } catch { notFound(); }
   const head = { 'Content-Type': thumb ? 'image/jpeg' : m.mime, 'Accept-Ranges': 'bytes', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cross-Origin-Resource-Policy': 'same-origin',
-    'Cache-Control': keyed ? 'no-store' : open ? 'public, max-age=604800, immutable' : 'private, max-age=3600' };
+    'Cache-Control': keyed ? 'no-store' : open ? 'public, max-age=604800, immutable' : ctx.user ? 'private, max-age=3600' : 'private, max-age=300' };
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
   let from = 0, to = size - 1, status = 200;
   if (range && (range[1] || range[2])) {

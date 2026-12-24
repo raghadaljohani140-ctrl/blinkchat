@@ -31,6 +31,7 @@ export const cfg = {
   apns: env.APNS_URL || 'https://api.push.apple.com',
   apnsTopic: env.APNS_TOPIC || 'org.duckdns.blinkchat',
   ringMs: +(process.env.RING_MS || 8500), // a call that nobody has answered yet rings again after this long, just after the ringtone ends
+  callGoneMs: Number(env.CALL_GONE_MS || 60e3), // a call that neither phone is there for any more is over after this long
   // tests push to a local receiver instead of Apple, Google and Mozilla
   pushAnyHost: env.PUSH_ANY_HOST === '1',
 };

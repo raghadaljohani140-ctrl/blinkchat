@@ -1,12 +1,12 @@
 // Everything about "who is this person to me": cards, privacy choices, friendship, streaks, points.
 import { all, one, run, val } from '../db.js';
-import { DAY, dayOf, json, now } from './util.js';
+import { DAY, HOUR, dayOf, json, now } from './util.js';
 import { online } from './live.js';
 
 export const PREFS = {
   theme: 'light', accent: 'maroon', saver: false, mapIcon: '',
   privacy: { location: 'ghost', people: [], story: 'friends', hide: [], contact: 'friends', seen: 'friends', find: true, activity: true },
-  notify: { messages: true, snaps: true, stories: true, friends: true, likes: true, comments: true, ads: true, news: true, preview: true },
+  notify: { messages: true, snaps: true, streaks: true, stories: true, friends: true, likes: true, comments: true, ads: true, news: true, preview: true },
   sound: { ring: 'classic', note: 'blink' },
   camera: { mirror: true, keep: false, mode: 'replay', secs: 0 },
   story: { autosave: true, comments: 'everyone', sound: true },
@@ -62,6 +62,8 @@ export const friendIds = (me) => all("SELECT CASE WHEN a=?1 THEN b ELSE a END id
 export function isBest(owner, who) { const f = friendRow(owner, who); return !!f && f.state === 'accepted' && !!(owner < who ? f.best_a : f.best_b); }
 
 export function streak(f) { return f && f.streak > 0 && f.streak_day >= dayOf() - 1 ? f.streak : 0; }
+// it ends at midnight in Riyadh unless both still send one: said from six in the evening on
+export const lastHours = (f, t = now()) => !!f && f.streak > 1 && f.streak_day === dayOf(t) - 1 && new Date(t + 3 * HOUR).getUTCHours() >= 18;
 // one day counts when both sent a snap on it; missing a full day ends the run (it can be restored for a week)
 export function snapSent(from, to) {
   const f = friendRow(from, to); if (!f || f.state !== 'accepted') return;

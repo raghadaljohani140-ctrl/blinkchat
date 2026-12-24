@@ -28,7 +28,7 @@ export class Client {
   close() { this.ac?.abort(); }
 }
 let n = 0;
-export async function join(base, username, extra = {}) { const c = new Client(base); n++; const r = await c.post('/api/auth/register', { name: username, contact: `05${String(10000000 + n)}`, birth: '1995-06-29', gender: 'm', username, pass: 'secret-pass-1', terms: true, city: 'المدينة المنورة', ...extra }); if (r.status !== 200) throw new Error(`join ${username}: ${r.status} ${r.message}`); c.id = r.user.id; c.user = r.user; return c; }
+export async function join(base, username, extra = {}) { const c = new Client(base); n++; const r = await c.post('/api/auth/register', { name: username, email: `${username.toLowerCase()}@example.com`, phone: `05${String(10000000 + n)}`, birth: '1995-06-29', gender: 'm', username, pass: 'secret-pass-1', terms: true, city: 'المدينة المنورة', ...extra }); if (r.status !== 200) throw new Error(`join ${username}: ${r.status} ${r.message}`); c.id = r.user.id; c.user = r.user; return c; }
 export async function befriend(a, b) { await a.ok(a.post(`/api/friends/${b.id}`)); return (await b.ok(b.post(`/api/friends/${a.id}/accept`))).conv; }
 // the smallest honest JPEG: 8×8 grey, with an EXIF block that must not survive the upload
 export function jpeg({ exif = true } = {}) {
