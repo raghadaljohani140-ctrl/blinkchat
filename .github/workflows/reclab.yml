@@ -1,0 +1,19 @@
+# does Safari on an iPhone record what a canvas shows?
+name: Recording lab
+on:
+  push:
+    branches: [mailfix]
+    paths: ['ios/rec/lab.html', 'ios/rec/lab.sh', '.github/workflows/reclab.yml']
+permissions:
+  contents: read
+jobs:
+  lab:
+    strategy: { fail-fast: false, matrix: { include: [{ os: macos-26-intel, ios: iOS-26 }, { os: macos-15-intel, ios: iOS-18 }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: xcrun simctl list runtimes; bash ios/rec/lab.sh
+        env: { IOS: "${{ matrix.ios }}" }
