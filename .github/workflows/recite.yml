@@ -1,0 +1,36 @@
+# Verses out of free (CC0) recitations, cut at their ends and written down again as a check. What comes out waits on a side branch (sounds-1), nothing goes to main.
+name: Recite
+on:
+  push:
+    branches: [mailfix]
+    paths: ['tools/recite/**', '.github/workflows/recite.yml']
+permissions:
+  contents: write
+jobs:
+  cut:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: { shard: [0, 1, 2, 3, 4, 5, 6, 7] }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu && pip install -q uroman faster-whisper numpy soundfile
+      - run: git clone -q --depth 1 https://github.com/risan/quran-json /tmp/qj
+      - run: python3 tools/recite/quran.py /tmp/qj/data/tanzil/simple-clean.json
+        env: { SHARD: '${{ matrix.shard }}', SHARDS: '8' }
+      - uses: actions/upload-artifact@v4
+        with: { name: 'quran-${{ matrix.shard }}', path: out }
+  keep:
+    needs: cut
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { path: got, merge-multiple: true }
+      - run: |
+          mkdir -p /tmp/k && cp -r got /tmp/k/quran && cd /tmp/k && ls quran | wc -l && git init -q -b sounds-1 && git add -A && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Recitations, cut" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" sounds-1
