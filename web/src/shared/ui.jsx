@@ -89,7 +89,7 @@ export const Stars = ({ value = 0, size, onChange }) => <span className={cx('sta
 export const Meter = ({ v, max, kind }) => <span className={cx('meter', kind)}><i style={{ width: `${Math.min(100, Math.max(0, (v / (max || 1)) * 100))}%` }} /></span>;
 
 export const B = ({ s = 18 }) => <span className="bmark" style={{ width: s, height: s }} title="BLINKCHAT PLUS"><img src="/brand/b-mark.svg" alt="PLUS" /></span>;
-export const Name = ({ u, tag = true }) => <span className="name"><span>{u?.name}</span>{u?.verified && <PiSealCheckFill className="seal" title="موثق" />}{u?.plus && <B />}{tag && u?.demo && <em className="demo">تجريبي</em>}</span>;
+export const Name = ({ u, tag = true }) => <span className="name"><span dir="auto">{u?.name}</span>{u?.verified && <PiSealCheckFill className="seal" title="موثق" />}{u?.plus && <B />}{tag && u?.demo && <em className="demo">تجريبي</em>}</span>;
 const HUES = ['#FFB27A', '#D9C2F7', '#8CCB8A', '#BFE0F7', '#FFD9A8', '#F7B9CF']; // who has no picture: a letter in plum on one of these
 export function Avatar({ u, src, s = 44, ring, online, onClick, icon, now, label }) {
   const im = src || (u?.avatar && media(u.avatar, true)), [bad, set] = useState(false); useEffect(() => set(false), [im]);
