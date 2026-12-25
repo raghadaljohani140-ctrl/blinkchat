@@ -200,6 +200,7 @@ PATCH('/api/me', async (c) => {
   if (set.name) set.search = fold(`${set.name} ${u.username}`);
   const keys = Object.keys(set);
   if (keys.length) run(`UPDATE users SET ${keys.map((k) => k + '=?').join(', ')} WHERE id=?`, ...keys.map((k) => set[k]), c.me);
+  if (set.open && !u.open) run("INSERT OR IGNORE INTO follows(user,target,created_at) SELECT asked_by,?1,created_at FROM friends WHERE (a=?1 OR b=?1) AND state='pending' AND asked_by<>?1", c.me); // whoever added me while my page was closed follows me now that it is open, as they would today (social.js)
   return { user: meView(user(c.me)) };
 });
 export const INTERESTS = ['coffee', 'food', 'travel', 'cars', 'sports', 'fitness', 'tech', 'games', 'fashion', 'beauty', 'photo', 'camping', 'books', 'music', 'business', 'family'];

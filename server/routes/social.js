@@ -1,7 +1,7 @@
 import { all, one, run, tx, val } from '../db.js';
-import { DAY, bad, dayOf, email, fail, int, json, like, notFound, now, oneOf, phone, text } from '../lib/util.js';
+import { DAY, ageFrom, bad, dayOf, email, fail, int, json, like, notFound, now, oneOf, phone, text } from '../lib/util.js';
 import { DEL, GET, POST } from '../lib/http.js';
-import { alive, areFriends, blocked, card, counts, friendIds, friendRow, isPlus, lostRun, owner, pair, prefs, rel, seenFor, shown, user } from '../lib/people.js';
+import { alive, apart, areFriends, blocked, card, counts, friendIds, friendRow, isPlus, lostRun, owner, pair, prefs, rel, seenFor, shown, user } from '../lib/people.js';
 import { attach, emit, online, onPresence } from '../lib/live.js';
 import { list as noteList, note, unread } from '../lib/notify.js';
 import { checkEndpoint, push } from '../lib/push.js';
@@ -38,7 +38,7 @@ POST('/api/people/contacts', { limit: [40, 86400], max: 512 * 1024 }, (c) => {
   return { list: [...out.values()].filter(({ u }) => (prefs(u).privacy.find || areFriends(c.me, u.id)) && !blocked(c.me, u.id)).map(({ by, u }) => ({ by, user: { ...card(u), rel: rel(c.me, u.id) } })) };
 });
 GET('/api/people/suggest', (c) => {
-  const mine = new Set([c.me, ...all('SELECT CASE WHEN a=?1 THEN b ELSE a END id FROM friends WHERE a=?1 OR b=?1', c.me).map((r) => r.id)]);
+  const mine = new Set([c.me, ...all('SELECT CASE WHEN a=?1 THEN b ELSE a END id FROM friends WHERE a=?1 OR b=?1 UNION SELECT target FROM follows WHERE user=?1', c.me).map((r) => r.id)]);
   const seen = new Map();
   for (const f of friendIds(c.me).slice(0, 200)) for (const x of friendIds(f).slice(0, 200)) if (!mine.has(x)) seen.set(x, (seen.get(x) || 0) + 1);
   const near = [...seen].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([id, n]) => ({ u: user(id), n }));
@@ -69,17 +69,21 @@ function befriend(a, b) {
   emit([a, b], 'friends', {});
   return conv;
 }
-export function friendRequest(from, to) {
+// «إضافة» is one button for everybody, as in Snapchat. An open account I follow from then on, and it is told: once they add me back we are friends. A closed one is
+// only asked. Whoever is under 18 is asked which of the two they mean (sure: a friend), for behind an open account is a grown-up, who could write to them as a friend
+export function friendRequest(from, to, sure) {
   if (from === to) bad('هذا حسابك'); if (to === host()) bad('فريق بلينك معك دايم في محادثاتك');
   if (blocked(from, to)) fail(403, 'blocked', 'ما تقدر تضيف هذا الحساب');
-  const f = friendRow(from, to);
+  const f = friendRow(from, to), open = !!user(to).open;
   if (f?.state === 'accepted') return { state: 'friends' };
   if (f && f.asked_by !== from) return { state: 'friends', conv: accept(from, to) };
+  if (open && !sure && (ageFrom(user(from).birth) ?? 18) < 18) fail(409, 'which', 'متابعة أو طلب صداقة؟');
+  if (!f && val('SELECT COUNT(*) FROM friends WHERE asked_by=? AND created_at>?', from, now() - DAY) >= 100) { if (!open) bad('أرسلت طلبات صداقة كثيرة اليوم'); follow(from, to); return { state: 'none' }; }
+  if (open) run('INSERT OR IGNORE INTO follows(user,target,created_at) VALUES(?,?,?)', from, to, now());
   if (!f) {
-    if (val("SELECT COUNT(*) FROM friends WHERE asked_by=? AND created_at>?", from, now() - DAY) >= 100) bad('أرسلت طلبات صداقة كثيرة اليوم');
     const [a, b] = pair(from, to);
     run('INSERT INTO friends(a,b,asked_by,created_at) VALUES(?,?,?,?)', a, b, from, now());
-    note(to, 'friend', { actor: from, title: 'أرسل لك طلب صداقة', link: '/friends' });
+    note(to, 'friend', { actor: from, title: open ? 'أضافك' : 'أرسل لك طلب صداقة', link: '/friends?got' });
     emit(to, 'friends', {});
   }
   return { state: 'sent' };
@@ -92,7 +96,7 @@ function accept(me, other) {
   return conv;
 }
 GET('/api/friends', (c) => {
-  const rows = all('SELECT f.*, CASE WHEN f.a=?1 THEN f.b ELSE f.a END other FROM friends f WHERE f.a=?1 OR f.b=?1', c.me);
+  const of = (more) => all(`SELECT f.*, CASE WHEN f.a=?1 THEN f.b ELSE f.a END other FROM friends f WHERE (f.a=?1 OR f.b=?1) AND ${more}`, c.me), rows = [...of("f.state='accepted'"), ...of("f.state='pending' AND f.asked_by<>?1 ORDER BY f.created_at DESC LIMIT 200"), ...of("f.state='pending' AND f.asked_by=?1 ORDER BY f.created_at DESC LIMIT 200")]; // whoever is famous is added by thousands: the newest of them
   const out = { friends: [], got: [], sent: [] };
   for (const f of rows) {
     const u = alive(f.other); if (!u || u.state !== 'active') continue;
@@ -103,11 +107,12 @@ GET('/api/friends', (c) => {
   out.got.sort((a, b) => b.at - a.at);
   return out;
 });
-POST('/api/friends/:id', { limit: [60, 600] }, (c) => ({ ...friendRequest(c.me, target(c).id), rel: rel(c.me, Number(c.params.id)) }));
+POST('/api/friends/:id', { limit: [60, 600] }, (c) => ({ ...friendRequest(c.me, target(c).id, c.body.sure === true), rel: rel(c.me, Number(c.params.id)) }));
 POST('/api/friends/:id/accept', (c) => { const u = target(c); return { conv: accept(c.me, u.id), rel: rel(c.me, u.id) }; });
 DEL('/api/friends/:id', (c) => {
-  const id = int(c.params.id, 1, 1e12), [a, b] = pair(c.me, id);
-  run('DELETE FROM friends WHERE a=? AND b=?', a, b); emit([c.me, id], 'friends', {});
+  const id = int(c.params.id, 1, 1e12), [a, b] = pair(c.me, id), f = friendRow(c.me, id);
+  if (!f || f.state === 'accepted' || f.asked_by === c.me) run('DELETE FROM follows WHERE user=? AND target=?', c.me, id); // what I take back is my own: if they follow me they still do, and putting away their request leaves mine alone
+  run('DELETE FROM friends WHERE a=? AND b=?', a, b); emit(f ? [c.me, id] : [c.me], 'friends', {});
   return { rel: rel(c.me, id) };
 });
 export const bestMax = (u) => (isPlus(u) ? 20 : 8);
@@ -133,16 +138,17 @@ POST('/api/friends/:id/streak', (c) => {
 });
 
 // ---- following and blocking
+function follow(me, id) { if (run('INSERT OR IGNORE INTO follows(user,target,created_at) VALUES(?,?,?)', me, id, now()).changes) note(id, 'follow', { actor: me, title: 'بدأ يتابعك', link: `/u/${user(me).username}` }); }
 POST('/api/follow/:id', { limit: [120, 600] }, (c) => {
   const u = target(c); if (u.id === c.me) bad('هذا حسابك'); if (blocked(c.me, u.id)) fail(403, 'blocked', 'ما تقدر تتابع هذا الحساب');
   if (!u.open) fail(403, 'closed', 'هذا الحساب خاص، أضفه كصديق');
-  if (run('INSERT OR IGNORE INTO follows(user,target,created_at) VALUES(?,?,?)', c.me, u.id, now()).changes) note(u.id, 'follow', { actor: c.me, title: 'بدأ يتابعك', link: `/u/${c.user.username}` });
+  follow(c.me, u.id);
   return { rel: rel(c.me, u.id) };
 });
 DEL('/api/follow/:id', (c) => { const id = int(c.params.id, 1, 1e12); run('DELETE FROM follows WHERE user=? AND target=?', c.me, id); return { rel: rel(c.me, id) }; });
 GET('/api/follows', (c) => {
   const kind = oneOf(c.query.kind, ['followers', 'following'], 'followers');
-  const rows = kind === 'followers' ? all('SELECT u.* FROM follows f JOIN users u ON u.id=f.user WHERE f.target=? ORDER BY f.created_at DESC LIMIT 300', c.me) : all('SELECT u.* FROM follows f JOIN users u ON u.id=f.target WHERE f.user=? ORDER BY f.created_at DESC LIMIT 300', c.me);
+  const rows = kind === 'followers' ? all('SELECT u.* FROM follows f JOIN users u ON u.id=f.user WHERE f.target=? ORDER BY f.created_at DESC LIMIT 300', c.me) : all(`SELECT u.* FROM follows f JOIN users u ON u.id=f.target WHERE f.user=? AND ${apart} ORDER BY f.created_at DESC LIMIT 300`, c.me); // my friends stand among my friends
   return { list: rows.filter((u) => u.state === 'active').map((u) => ({ ...card(u), rel: rel(c.me, u.id) })) };
 });
 GET('/api/blocks', (c) => ({ list: all('SELECT u.* FROM blocks b JOIN users u ON u.id=b.target WHERE b.user=? ORDER BY b.created_at DESC', c.me).map(card) }));

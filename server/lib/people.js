@@ -103,10 +103,12 @@ export function seenFor(u, viewer) {
   if (!shown(u) || !areFriends(u.id, viewer)) return { online: false, seen: 0 };
   return { online: online(u.id), seen: u.seen_at };
 }
+// of what somebody follows (f): whoever is not a friend of theirs too
+export const apart = "NOT EXISTS (SELECT 1 FROM friends x WHERE x.a=MIN(f.user,f.target) AND x.b=MAX(f.user,f.target) AND x.state='accepted')";
 export const counts = (id) => ({
   friends: val("SELECT COUNT(*) FROM friends WHERE (a=?1 OR b=?1) AND state='accepted'", id),
   followers: val('SELECT COUNT(*) FROM follows WHERE target=?', id),
-  following: val('SELECT COUNT(*) FROM follows WHERE user=?', id),
+  following: val(`SELECT COUNT(*) FROM follows f WHERE f.user=? AND ${apart}`, id),
   stories: val('SELECT COUNT(*) FROM stories WHERE user=? AND audience<>\'none\'', id),
   views: val('SELECT COALESCE(SUM(views),0) FROM stories WHERE user=?', id),
 });
