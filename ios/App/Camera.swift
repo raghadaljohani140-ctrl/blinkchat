@@ -355,7 +355,7 @@ final class Camera: NSObject {
         if view.isHidden { return }
         let app = UIApplication.shared, id = app.beginBackgroundTask(expirationHandler: nil)
         queue.async {
-            if self.filming { self.cut() }
+            if self.filming { self.cut(atOnce: true) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { app.endBackgroundTask(id) }
         }
     }
@@ -468,12 +468,15 @@ final class Camera: NSObject {
         }
     }
 
-    /// The film ends here.
-    private func cut() {
+    /// The film ends here. A picture takes a moment through the phone, and what was taken before the end belongs to it; when the app leaves there is no time for that.
+    private func cut(atOnce: Bool = false) {
         tape.async {
             guard let f = self.film else { return }
-            self.film = nil
-            f.end { secs in self.queue.async { self.wrap(f.url, secs) } }
+            f.end(by: CMClockGetTime(self.clock ?? CMClockGetHostTimeClock())) { secs in
+                self.tape.async { if self.film === f { self.film = nil } }
+                self.queue.async { self.wrap(f.url, secs) }
+            }
+            if atOnce { f.close() } else { self.tape.asyncAfter(deadline: .now() + 0.4) { f.close() } }
         }
     }
 

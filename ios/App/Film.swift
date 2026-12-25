@@ -28,6 +28,8 @@ final class Film {
     private var held = CMTime.invalid     // since when it is
     private var haze = 0                  // pictures until everything is sharp again
     private var told = false
+    private var until = CMTime.invalid    // when it was asked to end
+    private var ended: ((Double) -> Void)?
     private var over = false
 
     /// sound: how the voice is to be written, or nothing when there is no microphone
@@ -96,6 +98,7 @@ final class Film {
             began?()
         }
         if ear != nil, (t - heard).seconds > 1, let f = tone ?? Film.plain { quiet(until: t - CMTime(value: 1, timescale: 2), f) }   // a mute microphone must not hold up the pictures
+        if until.isValid && t >= until { close(); return }
         if (t - start).seconds >= most { enough() }
     }
 
@@ -138,9 +141,18 @@ final class Film {
         }
     }
 
+    /// It ends now. What was taken until now may still be on its way through the phone: that is waited for, until close() is called.
     /// Gives the length in seconds: 0 when there is nothing worth keeping, less than 0 when the phone could not write it.
-    func end(_ done: @escaping (Double) -> Void) {
-        guard !over else { return }
+    func end(by now: CMTime, _ done: @escaping (Double) -> Void) {
+        guard ended == nil, !over else { return }
+        ended = done
+        until = now
+        if held.isValid || !seen.isValid || writer.status != .writing || (now - start).seconds < 0.7 { close() }
+    }
+
+    func close() {
+        guard let done = ended, !over else { return }
+        ended = nil
         over = true
         early = []
         guard writer.status == .writing, start.isValid, seen.isValid else {
