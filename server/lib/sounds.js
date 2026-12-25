@@ -46,7 +46,7 @@ export function useOf(c, b) {
 // everybody's with their public blink without a word from them. What is counted are the blinks of others in «بلينك» and «عام»; the owner is told of each person once.
 export function free(id, on) { run('UPDATE sounds SET open=?, lock=? WHERE id=?', on ? 1 : 0, on ? 0 : 1, id); }
 export function used(c, u, open, voice) {
-  if (!u || !open) return; const s = u.s; if (s.owner === c.me) { if (typeof voice === 'boolean') free(s.id, voice); else if (!s.open && !s.lock && prefs(c.user).story.sound) run('UPDATE sounds SET open=1 WHERE id=?', s.id); return; }
+  if (!u || !open) return; const s = u.s; if (s.owner === c.me) { if (typeof voice === 'boolean') free(s.id, voice); else if (!s.open && !s.lock && prefs(c.user).story.voice) run('UPDATE sounds SET open=1 WHERE id=?', s.id); return; }
   run('UPDATE sounds SET uses=uses+1 WHERE id=?', s.id); if (run('INSERT OR IGNORE INTO sound_uses(sound,user,at) VALUES(?,?,?)', s.id, c.me, now()).changes && s.owner) note(s.owner, 'sound', { actor: c.me, title: 'استخدم صوتك', body: s.title, link: `/sound/${s.id}` });
 }
 export const users = (id) => all("SELECT u.id FROM sound_uses x JOIN users u ON u.id=x.user AND u.state='active' WHERE x.sound=? ORDER BY x.at DESC LIMIT 60", id).map((r) => card(user(r.id)));

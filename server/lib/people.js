@@ -9,7 +9,7 @@ export const PREFS = {
   notify: { messages: true, snaps: true, streaks: true, stories: true, friends: true, likes: true, comments: true, ads: true, news: true, preview: true },
   sound: { ring: 'classic', note: 'blink' },
   camera: { mirror: true, keep: false, mode: 'replay', secs: 0 },
-  story: { autosave: true, comments: 'everyone', sound: false },
+  story: { autosave: true, comments: 'everyone', voice: false },
   ads: { personal: true },
 };
 const CHOICES = {
@@ -25,21 +25,22 @@ export function prefs(u) {
   for (const k of ['privacy', 'notify', 'sound', 'camera', 'story', 'ads']) out[k] = { ...PREFS[k], ...(p[k] || {}) };
   return out;
 }
-// applies only known keys with allowed values; returns the new object and which refused keys need PLUS
+// applies only known keys with allowed values; returns all of it as it is now, what of it they have chosen themselves (only that is written down, so that whoever left something
+// alone keeps going by what the app starts with), and which refused keys need PLUS
 export function mergePrefs(u, patch) {
-  const cur = prefs(u), plus = isPlus(u), needPlus = [];
-  const apply = (dst, src, base, pre) => {
+  const cur = prefs(u), own = json(u.prefs, {}), plus = isPlus(u), needPlus = [];
+  const apply = (dst, own, src, base, pre) => {
     for (const k of Object.keys(src || {})) {
       if (!(k in base)) continue;
       const key = pre + k, v = src[k], d = base[k];
-      if (d && typeof d === 'object' && !Array.isArray(d)) { if (v && typeof v === 'object') apply(dst[k], v, d, key + '.'); continue; }
-      if (CHOICES[key]) { if (!CHOICES[key].includes(v)) continue; if (!plus && PLUS_ONLY[key]?.(v)) { needPlus.push(key); continue; } dst[k] = v; }
-      else if (typeof d === 'boolean') dst[k] = !!v;
-      else if (Array.isArray(d)) dst[k] = [...new Set((Array.isArray(v) ? v : []).map(Number).filter(Number.isInteger))].slice(0, 500);
+      if (d && typeof d === 'object' && !Array.isArray(d)) { if (v && typeof v === 'object') apply(dst[k], own[k] = { ...own[k] }, v, d, key + '.'); continue; }
+      if (CHOICES[key]) { if (!CHOICES[key].includes(v)) continue; if (!plus && PLUS_ONLY[key]?.(v)) { needPlus.push(key); continue; } dst[k] = own[k] = v; }
+      else if (typeof d === 'boolean') dst[k] = own[k] = !!v;
+      else if (Array.isArray(d)) dst[k] = own[k] = [...new Set((Array.isArray(v) ? v : []).map(Number).filter(Number.isInteger))].slice(0, 500);
     }
   };
-  apply(cur, patch, PREFS, '');
-  return { prefs: cur, needPlus };
+  apply(cur, own, patch, PREFS, '');
+  return { prefs: cur, own, needPlus };
 }
 
 export const isPlus = (u) => (u.plus_until || 0) > now();

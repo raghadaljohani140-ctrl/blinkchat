@@ -224,6 +224,11 @@ migrate(); const asked = all('PRAGMA table_info(sounds)').some((c) => c.name ===
 for (const [t, cols] of Object.entries(MORE)) { const has = new Set(all(`PRAGMA table_info(${t})`).map((c) => c.name)); for (const [k, v] of Object.entries(cols)) if (!has.has(k)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${k} ${v}`); }
 // Until then the voice of every public video had become a sound by itself. Now its maker saves it, or nobody does: what others have taken up stays as it was, the rest is put away
 if (!asked) run('UPDATE sounds SET picked=0, open=0 WHERE from_story IS NOT NULL AND uses=0 AND NOT EXISTS (SELECT 1 FROM sound_saves v WHERE v.sound=sounds.id AND v.user<>sounds.owner)');
+// The switch that saves them without asking used to be on, and whoever had ever changed any setting had that written down with the rest. It starts off for everybody (now story.voice); what it saved meanwhile under no name of its own is put away too
+const WAS = "CASE WHEN json_valid(prefs) THEN json_extract(prefs,'$.story.sound') END"; if (val(`SELECT 1 FROM users WHERE ${WAS} IS NOT NULL LIMIT 1`)) {
+  run(`UPDATE sounds SET picked=0, open=0 WHERE from_story IS NOT NULL AND title='صوت أصلي' AND uses=0 AND owner IN (SELECT id FROM users WHERE ${WAS}=1) AND NOT EXISTS (SELECT 1 FROM sound_saves v WHERE v.sound=sounds.id AND v.user<>sounds.owner)`);
+  run(`UPDATE users SET prefs=json_remove(prefs,'$.story.sound') WHERE ${WAS} IS NOT NULL`);
+}
 db.exec('CREATE TABLE IF NOT EXISTS sound_uses(sound INTEGER NOT NULL REFERENCES sounds(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, at INTEGER NOT NULL, PRIMARY KEY(sound,user)) WITHOUT ROWID'); // who has put a sound under a public blink
 // heavy files on their way to the store (lib/store.js): what waits, what is to be deleted there, and what of it still lies here
 db.exec('CREATE TABLE IF NOT EXISTS store_todo(id TEXT PRIMARY KEY, at INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID; CREATE TABLE IF NOT EXISTS store_gone(id TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID; CREATE TABLE IF NOT EXISTS store_here(id TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID;');
