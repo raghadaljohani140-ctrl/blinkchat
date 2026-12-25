@@ -41,7 +41,7 @@ media.allow('memory', (u, ref) => !!one('SELECT 1 FROM memories WHERE id=? AND u
 export function storyView(s, me) {
   const mine = s.user === me, p = s.place && one('SELECT id,name,logo,cover,verified,owner FROM places WHERE id=?', s.place);
   return { id: s.id, user: card(user(s.user)), kind: s.kind, media: media.info(s.media), fx: s.fx || undefined, overlay: s.overlay || undefined, caption: s.caption || undefined, sound: brief(s.sound, s.sound_at, s.sound_in), audience: mine ? s.audience : undefined, also: (mine && s.also) || undefined,
-    place: p ? { id: p.id, name: p.name, logo: p.logo || p.cover, own: p.owner === s.user } : undefined, secs: s.secs, at: s.created_at, exp: s.expires_at || undefined, keep: !s.expires_at || undefined, public: s.audience === 'public' || undefined, solo: !among(s, now()) || undefined, wide: s.audience === 'followers' || undefined,
+    place: p ? { id: p.id, name: p.name, logo: p.logo || p.cover, own: p.owner === s.user } : undefined, secs: s.secs, at: s.created_at, exp: s.expires_at || undefined, keep: !s.expires_at || undefined, pin: s.pin || undefined, public: s.audience === 'public' || undefined, solo: !among(s, now()) || undefined, wide: s.audience === 'followers' || undefined,
     views: s.views, likes: s.likes, comments: s.comments, shares: s.shares, reposts: s.reposts, passed: s.audience === 'public' && !!one('SELECT 1 FROM reposts WHERE story=? AND user=?', s.id, me) || undefined, talk: !!s.comments_on, news: (s.comments > 0 && !!s.comments_on && s.audience === 'public' && talk.fresh(s.id, me)) || undefined, boosted: mine && s.boosted_until > now() ? s.boosted_until : undefined, refused: (mine && s.refused) || undefined,
     liked: !!one('SELECT 1 FROM story_likes WHERE story=? AND user=?', s.id, me), seen: mine || !!one('SELECT 1 FROM story_views WHERE story=? AND user=?', s.id, me) };
 }
@@ -92,8 +92,8 @@ function groups(rows, me, keyOf, headOf) {
   for (const s of rows) { if (!inRow(me, s)) continue; const k = keyOf(s); if (!m.has(k)) m.set(k, { ...headOf(s), stories: [] }); m.get(k).stories.push(storyView(s, me)); }
   return [...m.values()].map((g) => ({ ...g, seen: g.stories.every((s) => s.seen), at: Math.max(...g.stories.map((s) => s.at)) })).sort((a, b) => a.seen - b.seen || b.at - a.at);
 }
-// what one of the ten has up that I may see: of the last three days, in the order they happened, or else the newest that is still there
-const ofTen = (id, me, t) => { const mine = id === me, to = ['public', 'followers', ...(mine || areFriends(me, id) ? ['friends'] : []), ...(mine || isBest(id, me) ? ['best'] : [])], l = all(`SELECT * FROM stories WHERE user=? AND audience IN (${marks(to)}) AND ${LIVE} ORDER BY created_at DESC LIMIT 8`, id, ...to, t).filter((s) => canSee(me, s)), late = l.filter((s) => s.created_at > t - 3 * DAY); return (late.length ? late.reverse() : l.slice(0, 1)).map((s) => storyView(s, me)); };
+// the stories of one of the ten that I may see, in the order they happened. What they sent to «بلينك» brings them views, and is shown there and nowhere else
+const ofTen = (id, me, t) => { const mine = id === me, to = ['public', 'followers', ...(mine || areFriends(me, id) ? ['friends'] : []), ...(mine || isBest(id, me) ? ['best'] : [])]; return all(`SELECT * FROM stories WHERE user=? AND audience IN (${marks(to)}) AND ${LIVE} AND ${ROW(t)} ORDER BY created_at DESC LIMIT 12`, id, ...to, t).filter((s) => inRow(me, s)).slice(0, 8).reverse().map((s) => storyView(s, me)); };
 GET('/api/stories', { flag: 'stories' }, (c) => {
   const me = c.me, t = now(), fr = friendIds(me), day = t - 30 * DAY;
   const mine = all(`SELECT * FROM stories WHERE user=? AND ${LIVE} AND ${ROW(t)} ORDER BY id`, me, t).map((s) => storyView(s, me));
@@ -116,7 +116,7 @@ GET('/api/stories/liked', { flag: 'stories' }, (c) => { // what I put a heart on
   return { list: all(`SELECT s.* FROM story_likes l JOIN stories s ON s.id=l.story WHERE l.user=? AND s.user<>? AND s.state='live' AND (s.expires_at IS NULL OR s.expires_at>?) ORDER BY l.at DESC LIMIT 200`, c.me, c.me, now()).filter((s) => canSee(c.me, s)).map((s) => storyView(s, c.me)) };
 });
 GET('/api/stories/of/:user', { flag: 'stories' }, (c) => {
-  const id = int(c.params.user, 1, 1e12), rows = all(`SELECT * FROM stories WHERE user=? AND ${LIVE} ORDER BY id DESC LIMIT 300`, id, now()).filter((s) => canSee(c.me, s));
+  const id = int(c.params.user, 1, 1e12), rows = all(`SELECT * FROM stories WHERE user=? AND ${LIVE} ORDER BY pin>0 DESC, id DESC LIMIT 300`, id, now()).filter((s) => canSee(c.me, s));
   const passed = all(`SELECT s.* FROM reposts r JOIN stories s ON s.id=r.story WHERE r.user=? AND s.audience='public' AND s.state='live' AND (s.expires_at IS NULL OR s.expires_at>?) ORDER BY r.at DESC LIMIT 60`, id, now()).filter((s) => canSee(c.me, s));
   return { live: rows.filter((s) => s.expires_at).reverse().map((s) => storyView(s, c.me)), kept: rows.filter((s) => !s.expires_at).map((s) => storyView(s, c.me)), passed: passed.map((s) => storyView(s, c.me)) };
 });
@@ -248,8 +248,12 @@ DEL('/api/comments/:id', (c) => {
 PATCH('/api/stories/:id', (c) => {
   const s = find(c); if (s.user !== c.me) denied(); stale();
   if ('talk' in c.body) run('UPDATE stories SET comments_on=? WHERE id=?', c.body.talk ? 1 : 0, s.id);
-  if ('audience' in c.body) { const a = oneOf(c.body.audience, ['friends', 'best', 'followers', 'public']); if (a === 'public' && !c.user.open) fail(403, 'closed', 'فعّل الملف العام أول'); if (a === 'public' && unfit(s.kind, one('SELECT secs FROM media WHERE id=?', s.media)?.secs)) fail(400, 'unfit', `«بلينك» للمقاطع ${S().blink.secs} ثواني وأكثر`); const also = a === 'public' ? oneOf(c.body.also || '', ['', 'followers', 'friends', 'best'], '') : ''; run('UPDATE stories SET audience=?, wide=?, also=?, expires_at=? WHERE id=?', a, a === 'followers' || also === 'followers' ? 1 : 0, also, a === 'public' ? null : s.expires_at ?? Math.max(now() + HOUR, s.created_at + LIFE), s.id); }
+  if ('audience' in c.body) { const a = oneOf(c.body.audience, ['friends', 'best', 'followers', 'public']); if (a === 'public' && !c.user.open) fail(403, 'closed', 'فعّل الملف العام أول'); if (a === 'public' && unfit(s.kind, one('SELECT secs FROM media WHERE id=?', s.media)?.secs)) fail(400, 'unfit', `«بلينك» للمقاطع ${S().blink.secs} ثواني وأكثر`); const also = a === 'public' ? oneOf(c.body.also || '', ['', 'followers', 'friends', 'best'], '') : ''; run('UPDATE stories SET audience=?, wide=?, also=?, expires_at=? WHERE id=?', a, a === 'followers' || also === 'followers' ? 1 : 0, also, a === 'public' ? null : s.expires_at ?? Math.max(now() + HOUR, s.created_at + LIFE), s.id); if (a !== 'public') run('UPDATE stories SET pin=0 WHERE id=?', s.id); }
   if ('keep' in c.body) { if (c.body.keep && s.audience !== 'public') bad('الإبقاء الدائم للبلينكسات العامة'); run('UPDATE stories SET expires_at=? WHERE id=?', c.body.keep ? null : Math.max(now() + HOUR, s.created_at + LIFE), s.id); }
+  if ('pin' in c.body) { // three at most stand first on one's page, the one pinned last before the others
+    if (c.body.pin && one('SELECT audience FROM stories WHERE id=?', s.id).audience !== 'public') bad('التثبيت لمقاطع «بلينك»'); if (c.body.pin && !s.pin && val("SELECT COUNT(*) FROM stories WHERE user=? AND pin>0 AND audience='public' AND state='live'", c.me) >= 3) fail(400, 'full', 'تقدر تثبّت 3 مقاطع. ألغِ تثبيت واحد أول.');
+    if (c.body.pin) run('UPDATE stories SET pin=?, expires_at=NULL WHERE id=?', now(), s.id); else run('UPDATE stories SET pin=0 WHERE id=?', s.id);
+  }
   return { story: storyView(one('SELECT * FROM stories WHERE id=?', s.id), c.me) };
 });
 POST('/api/stories/:id/boost', (c) => {

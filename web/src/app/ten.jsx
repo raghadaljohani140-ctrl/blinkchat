@@ -1,6 +1,6 @@
 // The ten most watched people of the week, by number (server/lib/ten.js). Whoever holds the same place again the next day has a flame there, with the number of
-// days in a row; it goes out when somebody else takes the place. A place that nobody holds yet waits for a clip. What they posted stands for them, as in the
-// bubbles above, and a touch plays it and goes on with the places after it; whoever has nothing up any more is there with their own picture
+// days in a row; it goes out when somebody else takes the place. A place that nobody holds yet waits for a clip. Their story stands for them, as in the
+// bubbles above, and a touch plays it and goes on with the places after it; whoever has none is there with their own picture. What went to «بلينك» only brings them views
 import { PiPlusBold } from 'react-icons/pi';
 import { Avatar } from '../shared/ui.jsx';
 import { cx, plural } from '../shared/util.js';

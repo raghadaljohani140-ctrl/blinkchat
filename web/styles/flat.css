@@ -27,7 +27,7 @@
 .av-in.bare { background: var(--bg) !important; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); } .av-in.bare > svg[stroke] { color: var(--ink); } [class*=ring-] > .av-in.bare { box-shadow: none; }
 
 /* ---- shadows that were drawn round a shape */
-.hello-t .face, .meav .av, .plusban .crown, .podium .crown { filter: none; } .meav .av { background: none; }
+.hello-t .face, .plusban .crown, .podium .crown { filter: none; }
 
 /* ---- bands that were a block of colour: the same words inside a line */
 .pals, .plusban, .offerline, .noffer, .advme, .reqs, [data-theme=dark] .pals, [data-theme=dark] .plusban, [data-theme=dark] .offerline, [data-theme=dark] .noffer, [data-theme=dark] .advme { background: var(--bg); color: var(--ink); box-shadow: var(--edge); }
@@ -43,8 +43,7 @@
 .home:has(.p-ads.on .around) .tabbar, [data-theme=dark] .home:has(.p-ads.on .around) .tabbar { background: var(--bg); box-shadow: inset 0 1px 0 var(--line); }
 
 /* ---- on a photo, a film or the camera: white signs that stand on the picture itself */
-.metop .ib, .cam .ib, .lightbox .ib, .tabhead.glass .ib { background: none; color: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; } .metop .ib svg, .metop .logo, .cam .ib svg, .cam .mebtn, .lightbox .ib svg, .tabhead.glass .ib svg { filter: var(--onpic); }
-.metop .logo { background: none; padding: 0; height: 24px !important; } .metop .logo .l { display: none !important; } .metop .logo .d { display: block !important; }
+.cam .ib, .lightbox .ib, .tabhead.glass .ib { background: none; color: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; } .cam .ib svg, .cam .mebtn, .lightbox .ib svg, .tabhead.glass .ib svg { filter: var(--onpic); }
 .c-side { background: none; padding: 0; } .cam .c-side .ib { font-size: 27px; } .cam .c-side .ib.on, .cam .ib.on { background: none; box-shadow: var(--ring); } .modes .on { background: none; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, .6); box-shadow: var(--ring); } .cam .chip.on { background: rgba(42, 15, 58, .62); color: #fff; }
 .bin, .tunechip { background: rgba(30, 9, 43, .55); color: #fff; box-shadow: none; } .glassy { background: none; color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .42); } .tunechip > svg { color: #fff; } .palette .on { transform: scale(1.1); box-shadow: 0 0 0 2px #fff, 0 0 0 4.5px var(--brand2); }
 .dur, .pinned, .f-why, .f-cap .place, .s-cap .place, .snapn, .fxname { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; text-shadow: 0 1px 4px rgba(0, 0, 0, .75); } .dur, .f-why, .f-cap .place, .s-cap .place { padding-inline: 2px; } .pinned svg { filter: var(--onpic); } .adtag, [data-theme=dark] .adtag { background: none; color: var(--mute); box-shadow: inset 0 0 0 1.5px var(--line); } .scard .adtag, .hoti .adtag, .f-cap .adtag { color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .8); text-shadow: 0 1px 4px rgba(0, 0, 0, .75); }
@@ -58,7 +57,7 @@
 .snapbar.new { background: var(--bg); color: var(--ink); box-shadow: var(--ring); } .snapbar.new small { color: var(--mute); } .snapbar.new .state { color: var(--brand2); --card: var(--bg); } .snapbar.done { background: none; box-shadow: var(--edge); }
 
 /* ---- one more, and take one: a ring and nothing in it */
-.plusb, .meav > .cam, .bubble .add, .noteav > i { background: var(--bg); color: var(--brand2); border: 0; box-shadow: 0 0 0 3px var(--bg), inset 0 0 0 2px var(--brand2); } .plusb { width: 30px; height: 30px; top: 58px; }
+.plusb, .bubble .add, .noteav > i { background: var(--bg); color: var(--brand2); border: 0; box-shadow: 0 0 0 3px var(--bg), inset 0 0 0 2px var(--brand2); } .plusb { width: 30px; height: 30px; top: 58px; }
 .ringed { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; border: 2.5px solid var(--brand2); color: var(--ink); font-size: 28px; flex: none; }
 .pals .ringed { width: 58px; height: 58px; } .pals.few .ringed { width: 46px; height: 46px; font-size: 24px; margin: auto; } .pals.few > svg:last-child { font-size: 17px; color: var(--mute); }
 
