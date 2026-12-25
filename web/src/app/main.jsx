@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { PiWifiSlashBold, PiWrenchBold, PiDeviceMobileBold, PiBellBold, PiEnvelopeBold, PiXBold, PiExportBold, PiPlusSquareBold, PiArrowClockwiseBold } from 'react-icons/pi';
-import { Btn, Empty, Face, IconBtn, Layers, Logo, oops, sheet, toast } from '../shared/ui.jsx';
+import { Btn, Empty, Face, IconBtn, Layers, Logo, closeSheets, oops, sheet, toast } from '../shared/ui.jsx';
 import { cx, isIOS, keep, native, standalone } from '../shared/util.js';
 import { app, boot, bus, paint, unreadChats } from './state.js';
 import { api } from '../shared/api.js';
@@ -33,7 +33,7 @@ import { Legal, legalTitle } from './legal.jsx';
 const SCREENS = { chat: Chat, chatinfo: ChatInfo, snap: SnapView, photo: Photo, story: StoryView, camera: Camera, me: Me, user: User, friends: Friends, follows: Follows, editme: EditMe, look: LookMaker, stats: Stats, memories: Memories, map: MapView, places: Places, place: Place, addplace: AddPlace, myplaces: MyPlaces, merchant: Merchant, store: Store, offers: Offers, addoffer: AddOffer, shopreviews: ShopReviews, ad: AdView, adsmap: AdsMap, myads: MyAds, newad: NewAd, myad: MyAd, adreport: AdReport, topup: Topup, plus: Plus, settings: Settings, notes: Notes, search: Search, tag: Tag, liked: Liked, sound: SoundPage, contacts: Contacts };
 const PAGES = { explore: memo(Explore), blinks: memo(Blinks), camera: Camera, chats: memo(Chats), ads: memo(Around) };
 // a feature of PLUS was touched without a subscription
-oops.plus = (msg) => sheet((close) => <div className="plusask"><Crown s={110} /><h3>{msg || 'هذه الميزة ضمن BLINKCHAT PLUS'}</h3><Btn cls="gold wide" onClick={() => { close(); go('plus'); }}>شوف مزايا PLUS</Btn><Btn cls="soft wide" onClick={() => close()}>بعدين</Btn></div>);
+oops.plus = (msg) => sheet((close) => <div className="plusask"><Crown s={110} /><h3>{msg || 'هذه الميزة ضمن BLINKCHAT PLUS'}</h3><Btn cls="gold wide" onClick={() => { closeSheets(); /* the list it was asked from would lie over the page */ go('plus'); }}>شوف مزايا PLUS</Btn><Btn cls="soft wide" onClick={() => close()}>بعدين</Btn></div>);
 
 // the visible area above the phone's keyboard
 // An app that an iPhone opens from its home screen is told that its page ends above the bottom, by the height of the clock, and nothing is painted

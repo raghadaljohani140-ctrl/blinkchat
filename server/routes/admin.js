@@ -18,7 +18,7 @@ import { CATS, placeCard, placeFields, setFields } from './places.js';
 import { onNow, pinOf, whenText } from '../lib/when.js';
 import { planDays } from './ads.js';
 import { dropStory, storyView } from './stories.js';
-import { unwatched } from '../lib/ten.js';
+import { unopened, unwatched } from '../lib/ten.js';
 import { adView } from '../lib/adserver.js';
 import { callCount } from './chats.js';
 import { importOsm } from '../lib/osm.js';
@@ -209,7 +209,7 @@ POST('/api/admin/ads/:id/:what', { admin: 'ads' }, (c) => {
 });
 
 // ---- public posts
-GET('/api/admin/content', { admin: 'content' }, (c) => { const p = page(c, 36), s = String(c.query.q || '').trim(); return paged(all("SELECT * FROM stories WHERE audience='public' AND state='live' AND (?1='' OR search LIKE ?2 ESCAPE '\\' OR user IN (SELECT id FROM users WHERE search LIKE ?2 ESCAPE '\\')) ORDER BY id DESC LIMIT ?3 OFFSET ?4", s, like(s), p.size + 1, p.off).map((x) => storyView(x, c.me)), p.size); });
+GET('/api/admin/content', { admin: 'content' }, (c) => { const p = page(c, 36), s = String(c.query.q || '').trim(); return paged(all("SELECT * FROM stories WHERE (audience='public' OR (audience='followers' AND wide=1)) AND state='live' AND (?1='' OR search LIKE ?2 ESCAPE '\\' OR user IN (SELECT id FROM users WHERE search LIKE ?2 ESCAPE '\\')) ORDER BY id DESC LIMIT ?3 OFFSET ?4", s, like(s), p.size + 1, p.off).map((x) => storyView(x, c.me)), p.size); });
 DEL('/api/admin/content/:id', { admin: 'content' }, (c) => { const s = one('SELECT * FROM stories WHERE id=?', int(c.params.id, 1, 1e12)); if (!s) notFound(); const why = text(c.body.why, 200); unwatched(s); dropStory(s); note(s.user, 'system', { title: 'حذفت الإدارة بلينكس لك', body: why, link: '/settings/account' }); audit(c, 'content.delete', s.id, why); return { ok: true }; });
 
 // ---- reports: the supervisor sees only what was reported, never a person's other chats
@@ -217,7 +217,7 @@ GET('/api/admin/reports', { admin: 'reports' }, (c) => { const p = page(c), f = 
 export function removeReported(kind, ref) {
   if (kind === 'story') { const s = one('SELECT * FROM stories WHERE id=?', ref); if (s) { unwatched(s); dropStory(s); } }
   if (kind === 'comment') dropComment(ref);
-  if (kind === 'message') { const m = one('SELECT * FROM messages WHERE id=?', ref); if (m) { media.unlink('msg', m.id); run("UPDATE messages SET deleted=1, body='', media=NULL, meta='{}' WHERE id=?", ref); } }
+  if (kind === 'message') { const m = one('SELECT * FROM messages WHERE id=?', ref); if (m) { if (m.kind === 'snap') unopened(m); media.unlink('msg', m.id); run("UPDATE messages SET deleted=1, body='', media=NULL, meta='{}' WHERE id=?", ref); } }
   if (kind === 'review') { const r = one('SELECT * FROM reviews WHERE id=?', ref); if (r) { media.unlink('review', ref); run('DELETE FROM reviews WHERE id=?', ref); recount(r.place); } }
   if (kind === 'place') run("UPDATE places SET state='rejected' WHERE id=?", ref);
   if (kind === 'ad') run("UPDATE ads SET state='rejected' WHERE id=?", ref);

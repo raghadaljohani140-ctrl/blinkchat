@@ -12,6 +12,7 @@ import { Screen, TabHead, Tale, Thumb, face } from './bits.jsx';
 import { Feed, useMix } from './feed.jsx';
 import { Wall } from './wall.jsx';
 import { Ten } from './ten.jsx';
+import { toWide } from './profile.jsx';
 
 const Head = ({ title, more, onMore, down }) => <div className="sechead"><h2>{title}</h2>{more && <button onClick={onMore}>{more}{down ? <PiCaretDownBold /> : <PiCaretLeftBold />}</button>}</div>;
 // whatever changes about a blink somewhere is true in this list too, and so is whom I follow
@@ -32,7 +33,7 @@ const DAYS3 = 3 * 864e5, byPerson = (list) => { // the newest person first; insi
 };
 const Parts = ({ k }) => k > 1 && <span className="parts" aria-label={plural(k, 'بلينكس واحدة', 'بلينكستين', 'بلينكسات', 'بلينكس')}>{Array.from({ length: Math.min(k, 9) }, (_, i) => <i key={i} />)}</span>;
 const Tile = ({ g, slim, onClick }) => { const s = g.face || face(g.stories); return <button className={cx('scard', slim && 'slim')} onClick={onClick}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} /><Parts k={g.k ?? g.stories.length} /><span className="sc"><b>{g.user.name}</b>{!slim && s.caption && <small>{s.caption}</small>}</span></button>; };
-export const Yours = ({ slim }) => <button className={cx('scard yours', slim && 'slim')} onClick={() => go('camera', { to: 'story' })}><i className="ringed"><PiCameraBold /></i><b>{slim ? 'صوّر' : 'دورك الحين'}</b>{!slim && <small>صوّر بلينكس لأصدقائك</small>}</button>; // closes a row that would end with a hole
+export const Yours = ({ slim, shoot = () => go('camera', { to: 'story' }) }) => <button className={cx('scard yours', slim && 'slim')} onClick={() => shoot()}><i className="ringed"><PiCameraBold /></i><b>{slim ? 'صوّر' : 'دورك الحين'}</b></button>; // closes a row that would end with a hole
 
 export function Explore({ live }) {
   const [tab, set] = useState('public'), q = useMix(tab), again = useRef(null), on = useRef(q), up = useRef(live); on.current = q; up.current = live; useNews(q.set);
@@ -63,18 +64,18 @@ export function Liked() {
   return <Screen title="المفضلة"><div className="pad"><Wait q={q}>{({ list }) => (list.length ? <div className="grid2">{list.map((s, i) => <Card key={s.id} s={s} seen onClick={() => go('story', { list: list.slice(i).map(one) })} />)}</div> : <Empty icon={<PiHeartBold />} title="ما عندك مفضلة للحين" text="كل شي تعطيه قلب تلقاه هنا طول ما هو منشور." />)}</Wait></div></Screen>;
 }
 const KINDS = { all: 'الكل', friends: 'أصدقائي', subs: 'اللي أتابعهم', image: 'صور', video: 'فيديو' };
-// Friends on top; whoever I follow has a row of their own; and under them the trend, which goes on down: the more a clip is watched, the higher it stands
+// Friends on top; whoever I follow has a row of their own; and under them the trend, which goes on down: what went out as «عام», and the more it is watched, the higher it stands
 export function Blinks({ here, live }) {
   const my = useMe(), q = useLoad('stories', () => api('/api/stories')), [f, setF] = useState('all'), mine = f === 'friends' || f === 'subs', d = q.d, body = useRef(), tales = app.use((s) => s.tales); useEffect(() => { if (here && tales) { keep.set('tales', tales); app.set({ talesSeen: tales }); } }, [here, tales]); /* what is new has been looked at: its point goes */
   const t = useInfinite((at) => (mine ? Promise.resolve({ list: [], next: 0, more: false }) : api(`/api/stories/trend?off=${at}${f === 'all' ? '' : '&kind=' + f}`)), 'trend' + f), top = useRef(t.reload); top.current = t.reload; useNews(t.set); const fresh = () => Promise.all([q.reload(), top.current()]);
   useEffect(() => { if (!here) return; q.reload(); if (!(body.current?.scrollTop > 300)) top.current(); }, [here]); useEffect(() => bus.on('story', fresh), []); useEffect(() => bus.on('open', () => q.reload()), []); useEffect(() => bus.on('seen', () => q.reload()), []); // each visit asks again; whoever is far down stays where they are
-  const kind = () => pick(Object.entries(KINDS).filter(([v]) => app.get().config?.blink?.photos !== false || !['image', 'video'].includes(v)).map(([v, label]) => ({ label, on: f === v, do: () => setF(v) }))), people = mine && d ? byPerson(d.latest.filter((s) => (f === 'friends' ? s.friend : !s.friend))) : [];
-  const items = mine ? people.map((g, i) => ({ k: 'u' + g.user.id, s: g.face, title: g.user.name, by: g.face.caption, parts: g.k, open: () => go('story', { list: people.slice(i) }) })) : t.list.map((s, i) => ({ k: 's' + s.id, s, title: s.caption || s.user.name, by: s.caption ? s.user.name : '', views: s.views, open: () => go('story', { list: t.list.slice(i, i + 60).map(one) }) })), none = !items.length && !(t.first && !mine);
+  const kind = () => pick(Object.entries(KINDS).map(([v, label]) => ({ label, on: f === v, do: () => setF(v) }))), people = mine && d ? byPerson(d.latest.filter((s) => (f === 'friends' ? s.friend : !s.friend))) : [];
+  const items = mine ? people.map((g, i) => ({ k: 'u' + g.user.id, s: g.face, title: g.user.name, by: g.face.caption, parts: g.k, open: () => go('story', { list: people.slice(i) }) })) : t.list.map((s, i) => ({ k: 's' + s.id, s, title: s.caption || s.user.name, by: s.caption ? s.user.name : '', views: s.views, open: () => go('story', { list: t.list.slice(i, i + 60).map(one) }) })), none = !items.length && !(t.first && !mine), pals = app.use((s) => s.pals), quiet = !!d && !d.latest.length && !d.friends.length, empty = quiet && none && f === 'all' && !d.ten?.length; // empty: there is nothing to see at all
   return <><TabHead title="البلينكسات" news={fresh} /><div className="body pad blinks" ref={body}><Wait q={q}>{() => <>
     <div className="hs bubbles big"><Own my={my} mine={d.mine} size={86} /><People list={d.friends} size={86} /></div>
     {d.subs.length > 0 && <><Head title="أتابعهم" more={d.subs.length > 3 ? 'عرض الكل' : null} onMore={() => go('story', { list: d.subs })} /><div className="hs slims">{d.subs.map((g, i) => <Tile key={g.user.id} g={g} slim onClick={() => go('story', { list: d.subs.slice(i) })} />)}</div></>}
-    {!d.latest.length && !d.friends.length && (!none ? <button className="invite" onClick={() => go('friends', { tab: 'add' })}><PiUserPlusBold /><span><b>أضف أصدقاءك</b><small>وكل ما نشروا شي تشوفه هنا</small></span><PiCaretLeftBold /></button>
-      : <Empty icon={<PiPlayFill />} title="بلينكسات أصدقائك تظهر هنا" text="أضف أصدقاءك، وكل ما نشروا شي تشوفه لمدة 24 ساعة."><Btn cls="small" icon={<PiUserPlusBold />} onClick={() => go('friends', { tab: 'add' })}>إضافة أصدقاء</Btn></Empty>)}
+    {empty ? <Empty icon={<PiPlayFill />} title="بلينكسات أصدقائك تظهر هنا" text="أضف أصدقاءك، وكل ما نشروا شي تشوفه لمدة 24 ساعة."><Btn cls="small" icon={<PiUserPlusBold />} onClick={() => go('friends', { tab: 'add' })}>إضافة أصدقاء</Btn></Empty>
+      : quiet && pals === 0 && <button className="invite" onClick={() => go('friends', { tab: 'add' })}><PiUserPlusBold /><span><b>أضف أصدقاءك</b><small>وكل ما نشروا شي تشوفه هنا</small></span><PiCaretLeftBold /></button>}
     {(d.ten?.length > 0 || !none) && <><Head title="توب 10" /><Ten list={d.ten || []} /></>}
-    {(!none || f !== 'all') && <Head title="الترند" more={KINDS[f]} down onMore={kind} />}{none ? f !== 'all' && <p className="hint">ما فيه بلينكسات من هذا النوع.</p> : !items.length ? <div className="center"><Spin big /></div> : <Wall key={f} items={items} live={live} tail={items.length % 2 > 0 && !t.more && <Yours key="yours" />} />}{!mine && t.end}</>}</Wait></div></>;
+    {!empty && <><Head title="الترند" more={KINDS[f]} down onMore={kind} />{none ? (f === 'all' ? <div className="wall"><Yours shoot={toWide} /></div> : <p className="hint">ما فيه بلينكسات من هذا النوع.</p>) : !items.length ? <div className="center"><Spin big /></div> : <Wall key={f} items={items} live={live} tail={items.length % 2 > 0 && !t.more && <Yours key="yours" shoot={toWide} />} />}</>}{!mine && t.end}</>}</Wait></div></>;
 }

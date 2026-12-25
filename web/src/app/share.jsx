@@ -1,21 +1,31 @@
 import { useMemo, useState } from 'react';
 import { PiCheckBold, PiLinkBold, PiMagnifyingGlassBold, PiShareNetworkBold, PiUsersThreeBold } from 'react-icons/pi';
 import { api } from '../shared/api.js';
-import { Arrow, Avatar, Btn, Empty, Name, Wait, sheet, toast, tryIt, useLoad } from '../shared/ui.jsx';
+import { Arrow, Avatar, Btn, Empty, Name, Wait, oops, recall, sheet, toast, tryIt, useLoad } from '../shared/ui.jsx';
 import { copy, cx, plural } from '../shared/util.js';
-import { app } from './state.js';
+import { app, useMe } from './state.js';
 import { share } from './bits.jsx';
 
 const norm = (s) => String(s || '').toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
 export function usePeople() { // friends first by how close, then groups
   const q = useLoad('friends', () => api('/api/friends')), chats = app.use((s) => s.chats) || [], groups = chats.filter((c) => c.kind === 'group'); return { q, friends: q.d?.friends || [], groups };
 }
-export function PeoplePick({ value, onChange, groups: withGroups = true, max = 60 }) {
-  const { q, friends, groups } = usePeople(), [s, set] = useState(''), f = (x) => !s || norm(x).includes(norm(s)); const flip = (k) => onChange(value.includes(k) ? value.filter((x) => x !== k) : value.length < max ? [...value, k] : value);
+export function PeoplePick({ value, onChange, groups: withGroups = true, max = 60, onFull }) {
+  const { q, friends, groups } = usePeople(), [s, set] = useState(''), f = (x) => !s || norm(x).includes(norm(s)); const flip = (k) => onChange(value.includes(k) ? value.filter((x) => x !== k) : value.length < max ? [...value, k] : (onFull?.(), value));
   const recent = useMemo(() => { const c = (app.get().chats || []).filter((x) => x.kind === 'dm' && x.friend).slice(0, 6).map((x) => x.user.id); return new Map(c.map((x, i) => [x, i])); }, []); const L = [...friends].sort((a, b) => (recent.get(a.id) ?? 99) - (recent.get(b.id) ?? 99));
   return <><div className="findw"><PiMagnifyingGlassBold /><input className="in find" type="search" placeholder="بحث" aria-label="ابحث في أصدقائك" value={s} onChange={(e) => set(e.target.value)} /></div><Wait q={q}>{() => (friends.length || groups.length ? <div className="ppl">{withGroups && groups.filter((g) => f(g.name)).map((g) => <PickRow key={'g' + g.id} on={value.includes('g' + g.id)} onClick={() => flip('g' + g.id)} av={<Avatar src={g.avatar && `/media/${g.avatar}`} u={{ id: g.id, name: g.name }} icon={<PiUsersThreeBold />} s={44} />} name={g.name} sub={plural(g.size, 'عضو واحد', 'عضوين', 'أعضاء', 'عضو')} />)}{L.filter((u) => f(u.name + ' ' + u.username)).map((u) => <PickRow key={u.id} on={value.includes('u' + u.id)} onClick={() => flip('u' + u.id)} av={<Avatar u={u} s={44} />} name={<Name u={u} />} sub={u.rel.streak ? `🔥 ${u.rel.streak}` : u.username} />)}</div> : <Empty icon={<PiUsersThreeBold />} title="ما عندك أصدقاء للحين" text="أضف أصدقاءك أول وبيظهرون هنا." />)}</Wait></>;
 }
 export const PickRow = ({ on, onClick, av, name, sub }) => <button type="button" className={cx('prow', on && 'on')} role="checkbox" aria-checked={on} onClick={onClick}>{av}<span className="prow-t"><b>{name}</b>{sub && <small>{sub}</small>}</span><i className="tick">{on && <PiCheckBold />}</i></button>;
+// «أعز الأصدقاء» are those whom one has given a star, and what is sent to them goes to nobody else. Whoever has none yet, or wants others, chooses them here; it answers with their number
+export const pickBest = () => sheet((close) => <Best close={close} />, { tall: true });
+function Best({ close }) {
+  const me = useMe(), { q, friends } = usePeople(), had = friends.filter((u) => u.rel.best).map((u) => 'u' + u.id), [v, set] = useState(null), [busy, setB] = useState(false), now = v || had;
+  const full = () => (me.plus ? toast('وصلت الحد: 20', 'bad') : oops({ code: 'plus', message: 'الحد 8 من أعز الأصدقاء، ومع PLUS يصير 20' })), star = (k, on) => api(`/api/friends/${k.slice(1)}/best`, { on });
+  const save = async () => { setB(true); const ok = await tryIt(async () => { for (const k of had) if (!now.includes(k)) await star(k, false); for (const k of now) if (!had.includes(k)) await star(k, true); await q.reload(); return true; }); setB(false); if (ok) close(now.length); };
+  return <div className="sharebox"><h3>أعز الأصدقاء</h3><div className="sharelist"><PeoplePick value={now} groups={false} max={me.plus ? 20 : 8} onFull={full} onChange={set} /></div>{friends.length > 0 && <div className="sharefoot"><Btn disabled={!v || (!had.length && !now.length)} busy={busy} onClick={save}>تم{now.length > 0 && ` (${now.length})`}</Btn></div>}</div>;
+}
+/** Is there anybody it would go to? If nobody has a star yet, they are chosen now. list: the friends, where the page has them already */
+export async function bestReady(list) { const l = list || (await api('/api/friends').catch(() => recall('friends')))?.friends; return !l || l.some((u) => u.rel.best) || !!(await pickBest()); }
 export const split = (v) => ({ users: v.filter((x) => x[0] === 'u').map((x) => +x.slice(1)), chats: v.filter((x) => x[0] === 'g').map((x) => +x.slice(1)) });
 export const openShare = (o) => sheet((close) => <Share o={o} close={close} />, { tall: true });
 function Share({ o, close }) {

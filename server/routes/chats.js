@@ -12,6 +12,7 @@ import { S } from '../lib/settings.js';
 import { learn } from '../lib/taste.js';
 import { heard, hello, host, hostUp } from '../lib/host.js';
 import { brief, useOf } from '../lib/sounds.js';
+import { watched } from '../lib/ten.js';
 
 export const FX = ['', 'warm', 'cool', 'gold', 'rose', 'mono', 'film', 'vivid', 'dusk', 'desert', 'night', 'royal', 'pearl'];
 export const PLUS_FX = ['desert', 'night', 'royal', 'pearl'];
@@ -158,7 +159,7 @@ POST('/api/snaps/:id/open', { limit: [120, 60] }, (c) => {
     const v = one('SELECT * FROM snap_views WHERE msg=? AND user=?', m.id, c.me), plays = v?.plays || 0, max = meta.mode === 'keep' || v?.saved_at ? 99 : 1 + (meta.mode === 'once' ? 0 : extraPlays(c.user));
     if (plays >= max) fail(410, 'played', isPlus(c.user) || meta.mode === 'once' ? 'شاهدت هذه اللقطة' : 'انتهت الإعادة. مع PLUS تقدر تعيد أكثر.');
     run('INSERT INTO snap_views(msg,user,opened_at,plays) VALUES(?,?,?,1) ON CONFLICT(msg,user) DO UPDATE SET plays=plays+1', m.id, c.me, now());
-    if (!plays) points(c.me, 1);
+    if (!plays) { points(c.me, 1); watched(m.sender); }
     const x = member(m.conv, c.me); if (x.read_id < m.id) markRead(one('SELECT * FROM convs WHERE id=?', m.conv), x, c.me, m.id);
     again(m);
   }

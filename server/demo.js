@@ -34,7 +34,7 @@ export async function loadDemo(viewer) {
     PEOPLE.forEach(([u, n, img, , sc], i) => add(u, n, img, { score: sc, f: u === 'noura' || u === 'sara', plus: ['abdullah', 'majed', 'ibrahim', 'khalid'].includes(u), cover: ['palms', 'city', 'canyon'][i % 3] }));
     PAGES.forEach(([u, n, img]) => add(u, n, img, { page: true, score: 90000, cover: img })); SHOPS.forEach(([u, n, , img]) => add(u, n, img, { shop: true, cover: img }));
 
-    const story = (u, img, o = {}) => { const m = pic(img, id[u]), at = t - (o.min || 30) * MIN; const s = Number(run('INSERT INTO stories(user,kind,media,caption,search,audience,place,secs,created_at,expires_at,views,likes,comments,shares) VALUES(?,?,?,?,?,?,?,6,?,?,?,?,?,?)', id[u], 'image', m, o.cap || '', fold(o.cap || ''), o.pub ? 'public' : 'friends', o.place || null, at, t + 3650 * DAY, o.v || 0, o.l || 0, 0, o.s || 0).lastInsertRowid); media.link(m, 'story', s); return s; };
+    const story = (u, img, o = {}) => { const m = pic(img, id[u]), at = t - (o.min || 30) * MIN; const s = Number(run('INSERT INTO stories(user,kind,media,caption,search,audience,place,secs,created_at,expires_at,views,likes,comments,shares,wide,also) VALUES(?,?,?,?,?,?,?,6,?,?,?,?,?,?,?,?)', id[u], 'image', m, o.cap || '', fold(o.cap || ''), o.pub ? 'public' : 'friends', o.place || null, at, t + 3650 * DAY, o.v || 0, o.l || 0, 0, o.s || 0, o.pub ? 1 : 0, o.pub ? 'followers' : '').lastInsertRowid); media.link(m, 'story', s); return s; }; // pub: «بلينك» and «عام» are ticked
     const say = (s, u, body, min) => { run('INSERT INTO story_comments(story,user,body,created_at) VALUES(?,?,?,?)', s, id[u], body, t - min * MIN); run('UPDATE stories SET comments=comments+1 WHERE id=?', s); };
 
     // places around the middle of the map, each owned by a sample merchant
@@ -101,5 +101,6 @@ export function clearDemo() {
 export function refreshDemo() {
   if (!demoState().on) return; const t = now();
   run('UPDATE stories SET created_at=created_at+? WHERE created_at<? AND user IN (SELECT id FROM users WHERE demo=1)', 20 * HOUR, t - 22 * HOUR);
+  run("UPDATE stories SET wide=1, also='followers' WHERE wide=0 AND audience='public' AND user IN (SELECT id FROM users WHERE demo=1)"); // the trend is made of what is «عام» (lib/pool.js)
   run('UPDATE locations SET at=? WHERE user IN (SELECT id FROM users WHERE demo=1)', t - 6 * MIN);
 }

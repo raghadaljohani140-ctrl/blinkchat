@@ -1,16 +1,19 @@
-// The ten most watched people of the last seven days, today included: what others watched of theirs on the page «بلينك» (a clip counts once for each person
-// who watched it). When a day in Riyadh is over it is written down who held which place. Whoever holds the same place the next day has a flame there, with the
-// number of days in a row; it goes out when somebody else takes the place, and that one begins with the first day.
+// The ten most watched people of the last seven days, today included: what others watched of theirs, wherever it went: «بلينك», «عام», friends, and the snaps they sent
+// (each counts once for each person who opened it). When a day in Riyadh is over it is written down who held which place. Whoever holds the same place the next day has a
+// flame there, with the number of days in a row; it goes out when somebody else takes the place, and that one begins with the first day. Everybody sees these places, so
+// whoever keeps their page closed is not among them.
 import { all, run, tx, val } from '../db.js';
 import { cfg } from '../config.js';
 import { host } from './host.js';
 import { dayOf } from './util.js';
 
 const WEEK = 7, PLACES = 10; let memo = null;
-/** Somebody watched a clip of this person for the first time. */
+/** Somebody watched something of this person for the first time. */
 export const watched = (user, day = dayOf()) => run('INSERT INTO ten_views(day,user,n) VALUES(?,?,1) ON CONFLICT(day,user) DO UPDATE SET n=n+1', day, user);
-/** A clip that the team takes down brings nobody a place: what it was watched is taken off again. */
-export function unwatched(s) { if (s.audience === 'public') for (const r of all('SELECT (first_at+10800000)/86400000 AS day, COUNT(*) AS n FROM story_views WHERE story=? AND user<>? GROUP BY 1', s.id, s.user)) run('UPDATE ten_views SET n=MAX(0,n-?) WHERE day=? AND user=?', r.n, r.day, s.user); memo = null; }
+/** What the team takes down brings nobody a place: what it was watched is taken off again. */
+const off = (user, rows) => { for (const r of rows) run('UPDATE ten_views SET n=MAX(0,n-?) WHERE day=? AND user=?', r.n, r.day, user); memo = null; };
+export const unwatched = (s) => off(s.user, all('SELECT (first_at+10800000)/86400000 AS day, COUNT(*) AS n FROM story_views WHERE story=? AND user<>? GROUP BY 1', s.id, s.user));
+export const unopened = (m) => off(m.sender, all('SELECT (opened_at+10800000)/86400000 AS day, COUNT(*) AS n FROM snap_views WHERE msg=? AND user<>? AND opened_at IS NOT NULL GROUP BY 1', m.id, m.sender));
 const held = (day) => new Map(all('SELECT place, user, days FROM ten_held WHERE day=? AND place>0', day).map((r) => [r.place, r]));
 function places(day) { // an even count takes nobody's place away: whoever stood higher the evening before stays there
   const was = held(day - 1), rows = all(`SELECT v.user, SUM(v.n) AS n FROM ten_views v JOIN users u ON u.id=v.user LEFT JOIN ten_held h ON h.day=?1-1 AND h.user=v.user AND h.place>0

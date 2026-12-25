@@ -1,7 +1,7 @@
 // What can be done with a blink, the same wherever it is shown; every place that shows it hears of the change («blink» on the bus)
-import { PiChatSlashBold, PiChatTextBold, PiDownloadSimpleBold, PiEyeBold, PiEyeSlashBold, PiFlagBold, PiGlobeBold, PiLinkSimpleBold, PiLockBold, PiMusicNotesPlusBold, PiPushPinBold, PiRocketLaunchBold, PiSpeakerSlashBold, PiTimerBold, PiTrashBold, PiUserBold, PiVideoCameraBold } from 'react-icons/pi';
+import { PiChatSlashBold, PiChatTextBold, PiDownloadSimpleBold, PiEyeBold, PiEyeSlashBold, PiFlagBold, PiGlobeBold, PiLinkSimpleBold, PiLockBold, PiMusicNotesPlusBold, PiPushPinBold, PiRocketLaunchBold, PiSpeakerSlashBold, PiStarBold, PiTimerBold, PiTrashBold, PiUserBold, PiUsersThreeBold, PiVideoCameraBold } from 'react-icons/pi';
 import { api, del, put } from '../shared/api.js';
-import { ask, forgetAll, oops, pick, tryIt } from '../shared/ui.jsx';
+import { Face, ask, forgetAll, oops, pick, tryIt } from '../shared/ui.jsx';
 import { buzz, cx, plural } from '../shared/util.js';
 import { ownVoice } from './tune.js';
 import { app, bus } from './state.js';
@@ -9,6 +9,10 @@ import { go, tab } from './nav.jsx';
 import { share } from './bits.jsx';
 import { reportSheet } from './report.jsx';
 
+// where a blink can go, by the names and signs of the page «إرسال إلى». «بلينك» is the page that everybody sees; the app's own mark stands for it. Names only: the owner wants no explanations there
+export const AUD = [['public', 'بلينك', Face], ['friends', 'أصدقائي', PiUsersThreeBold], ['best', 'أعز الأصدقاء', PiStarBold], ['followers', 'عام', PiGlobeBold]];
+/** Where one of mine went. The same signs tell it on its card and, with the names, when it is open */
+export const went = (s) => [s.audience, s.also].map((k) => AUD.find((a) => a[0] === k)).filter(Boolean);
 // a sound: put under something new, or given to everybody and taken back by whoever made it
 export const takeSound = (s) => { app.set({ tune: { ...s, at: 0 } }); tab('camera'); };
 export const freeSound = (s, open) => tryIt(() => put('/api/sounds/' + s.id, { open }), open ? 'صوتك صار عام، يقدر أي أحد يستخدمه' : 'صوتك صار خاص، بس أنت تستخدمه');
