@@ -86,6 +86,8 @@ function groups(rows, me, keyOf, headOf) {
   for (const s of rows) { if (!canSee(me, s)) continue; const k = keyOf(s); if (!m.has(k)) m.set(k, { ...headOf(s), stories: [] }); m.get(k).stories.push(storyView(s, me)); }
   return [...m.values()].map((g) => ({ ...g, seen: g.stories.every((s) => s.seen), at: Math.max(...g.stories.map((s) => s.at)) })).sort((a, b) => a.seen - b.seen || b.at - a.at);
 }
+// what one of the ten has up in «بلينك»: of the last three days, in the order they happened, or else the newest that is still there
+const ofTen = (id, me, t) => { const l = all(`SELECT * FROM stories WHERE user=? AND audience='public' AND ${LIVE} ORDER BY created_at DESC LIMIT 8`, id, t).filter((s) => canSee(me, s)), late = l.filter((s) => s.created_at > t - 3 * DAY); return (late.length ? late.reverse() : l.slice(0, 1)).map((s) => storyView(s, me)); };
 GET('/api/stories', { flag: 'stories' }, (c) => {
   const me = c.me, t = now(), fr = friendIds(me), day = t - 30 * DAY;
   const mine = all(`SELECT * FROM stories WHERE user=? AND ${LIVE} AND expires_at IS NOT NULL ORDER BY id`, me, t).map((s) => storyView(s, me));
@@ -95,7 +97,7 @@ GET('/api/stories', { flag: 'stories' }, (c) => {
   const mineToo = `(user IN (SELECT target FROM follows WHERE user=?1) OR place IN (SELECT place FROM place_follows WHERE user=?1) OR user IN (SELECT CASE WHEN a=?1 THEN b ELSE a END FROM friends WHERE (a=?1 OR b=?1) AND state='accepted'))`; // whom I follow, the places too, and my friends
   const latest = all(`SELECT * FROM stories WHERE ${mineToo} AND user<>?1 AND state='live' AND (expires_at IS NULL OR expires_at>?2) AND created_at>?3 ORDER BY id DESC LIMIT 80`, me, t, day).filter((s) => canSee(me, s)).slice(0, 40).map((s) => ({ ...storyView(s, me), friend: f.has(s.user) || undefined }));
   const top = []; for (const id of mostWatched(t)) { const s = one('SELECT * FROM stories WHERE id=?', id); if (s && canSee(me, s)) top.push(storyView(s, me)); if (top.length === 12) break; }
-  return { mine, friends, subs, latest, top, ten: ten(t).map((x) => (blocked(me, x.user) ? { place: x.place } : { place: x.place, days: x.days, user: card(user(x.user)) })), ads: between(c.user, 24), gap: gapOf() };
+  return { mine, friends, subs, latest, top, ten: ten(t).map((x) => (blocked(me, x.user) ? { place: x.place } : { place: x.place, days: x.days, user: card(user(x.user)), stories: ofTen(x.user, me, t) })), ads: between(c.user, 24), gap: gapOf() };
 });
 GET('/api/stories/trend', { flag: 'stories' }, (c) => { // everything public, the most watched first, page after page
   const l = trend(now()), kind = oneOf(c.query.kind, ['image', 'video'], ''), no = new Set(all('SELECT story FROM story_views WHERE user=? AND hidden=1', c.me).map((v) => v.story)), list = []; let i = int(c.query.off, 0, 1e6, 0);

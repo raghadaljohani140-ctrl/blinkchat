@@ -10,8 +10,9 @@ import { pullDown } from './move.js';
 import { useTune } from './tune.js';
 
 // One low line: friends and notices, the page's name, search and my own page. It goes up with the page and comes back with the first pull down.
+export const face = (l) => l.find((s) => !s.seen) || l.at(-1); // the picture that stands for somebody's stories: the first new one, or the last
 // a story in the ring of whoever posted it; mine takes the place of my own picture while it lasts
-export const Tale = ({ s, size, seen }) => <span className={cx('av tale', seen ? 'ring-dim' : 'ring-story', size > 53 && 'wideg')} style={{ width: size, height: size }}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} /></span>;
+export const Tale = ({ s, size, seen, ring }) => <span className={cx('av tale', ring ? 'ring-' + ring : seen ? 'ring-dim' : 'ring-story', size > 53 && 'wideg')} style={{ width: size, height: size }}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} /></span>;
 export function Mine({ size }) { const me = useMe(), t = me.tale; return t && t.exp > Date.now() ? <Tale s={t} size={size} /> : <Avatar u={me} s={size} ring="gold" />; }
 export function TabHead({ title, news, glass, pull }) { // glass: over a picture, where it stays; pull: how the page answers to being pulled down (move.js)
   const unread = app.use((s) => s.unread), reqs = app.use((s) => s.reqs), box = useRef(), mark = useRef(), get = useRef(news); get.current = news;

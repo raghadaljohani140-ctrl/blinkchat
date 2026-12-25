@@ -8,7 +8,7 @@ import { back, go, tab } from './nav.jsx';
 import { Bars, Cover } from './sounds.jsx';
 import { hear, silence } from './tune.js';
 import { freeSound, takeSound } from './acts.jsx';
-import { Screen, TabHead, Tale, Thumb } from './bits.jsx';
+import { Screen, TabHead, Tale, Thumb, face } from './bits.jsx';
 import { Feed, useMix } from './feed.jsx';
 import { Wall } from './wall.jsx';
 import { Ten } from './ten.jsx';
@@ -19,7 +19,7 @@ const useNews = (set) => useEffect(() => { const a = bus.on('blink', (r) => set(
 
 // a blink on a page: standing, as it was taken, with its words inside at the foot
 export const Card = ({ s, seen, onClick }) => <button className="scard" onClick={onClick}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} /><span className="sc"><b>{s.caption || s.user.name}</b><small>{[s.caption && s.user.name, seen && s.views > 0 && `${n(s.views)} مشاهدة`].filter(Boolean).join(' · ')}</small></span></button>;
-const one = (s) => ({ user: s.user, stories: [s] }), face = (l) => l.find((s) => !s.seen) || l.at(-1); // the picture that stands for somebody's stories: the first new one, or the last
+const one = (s) => ({ user: s.user, stories: [s] });
 const Bubble = ({ u, of, seen, size, onClick }) => <button className="bubble" onClick={onClick}><Tale s={of} size={size} seen={seen} /><b>{u.name}</b></button>;
 export const People = ({ list, size = 62 }) => list.map((g, i) => <Bubble key={g.user.id} u={g.user} of={face(g.stories)} seen={g.seen} size={size} onClick={() => go('story', { list: list.slice(i) })} />);
 // my own place at the head of the row: what I have up, or my picture, and always the plus for one more
