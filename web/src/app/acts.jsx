@@ -19,7 +19,7 @@ export const unfit = (r) => { const b = rule(); return !b ? '' : r.kind !== 'vid
 /* Why it is not taken, said without a box and without red: a ring with the seconds that are there out of those that are wanted, or a film camera where a picture is not enough */
 export function Refusal({ k, secs, after }) {
   const of = rule()?.secs || 0, want = of ? `${secsOf(of)} وأكثر` : '', has = secs ? Math.max(1, Math.floor(secs)) : 0, mine = has ? `مقطعك ${secsOf(has)}` : 'المقطع قصير', ring = k === 'short' && has && of;
-  const [head, more] = k === 'photo' ? ['الصور ما تنزل هنا', `لازم مقطع ${want || 'فيديو'}، وإلا تنرفض`] : [mine, `لازم ${want}، وإلا ينرفض`], why = k === 'photo' ? `الصور ما تنزل فيه${want && `، لازم مقطع ${want}`}` : `${mine}${want && `، ولازم ${want}`}`;
+  const [head, more] = k === 'photo' ? ['الصور ما تنزل هنا', `لازم مقطع ${want || 'فيديو'}`] : [mine, `لازم ${want}`], why = k === 'photo' ? `الصور ما تنزل فيه${want && `، لازم مقطع ${want}`}` : `${mine}${want && `، ولازم ${want}`}`;
   return <div className={cx('refusal', after && 'after')}>{ring ? <svg className="r-ring" viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="16" /><circle className="on" cx="19" cy="19" r="16" strokeDasharray={`${(100.5 * Math.min(1, secs / of)).toFixed(1)} 101`} /><text x="19" y="24.5">{has}</text></svg> : <i className="r-ic">{k === 'photo' ? <PiVideoCameraBold /> : <PiTimerBold />}</i>}<span><b>{after ? 'مرفوض من «بلينك»' : head}</b><small>{after ? why : more}</small></span></div>;
 }
 // The sound of a video of mine is nobody's to use until I save it: under my name, and it stays when the video is gone
