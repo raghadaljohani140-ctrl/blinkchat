@@ -18,7 +18,14 @@ final class Camera: NSObject {
     private let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "blink.camera", qos: .userInitiated)   // whatever touches the session happens here, in order
     private let photo = AVCapturePhotoOutput()
-    private let movie = AVCaptureMovieFileOutput()
+    private let pictures = AVCaptureVideoDataOutput()
+    private let mic = AVCaptureSession()  // the microphone by itself: turning the camera round does not touch it, so the voice goes on
+    private let words = AVCaptureAudioDataOutput()
+    private let tape = DispatchQueue(label: "blink.tape", qos: .userInitiated)     // what is filmed comes here, in order (Film.swift)
+    private var film: Film?               // on the tape
+    private var clock: CMClock?           // the one that the pictures go by; on the tape
+    private var films = 0
+    private var lit = false               // the lamp belongs to the film
     private var eye: AVCaptureDeviceInput?
     private var ear: AVCaptureDeviceInput?
     private var side = ""
@@ -43,10 +50,15 @@ final class Camera: NSObject {
         view.picture.videoGravity = .resizeAspectFill
         view.picture.session = session
         session.automaticallyConfiguresApplicationAudioSession = false      // or opening the camera would stop the music that is playing
+        mic.automaticallyConfiguresApplicationAudioSession = false
+        pictures.setSampleBufferDelegate(self, queue: tape)
+        words.setSampleBufferDelegate(self, queue: tape)
         let n = NotificationCenter.default
         n.addObserver(self, selector: #selector(front), name: UIApplication.didBecomeActiveNotification, object: nil)
         n.addObserver(self, selector: #selector(behind), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        n.addObserver(self, selector: #selector(leaving), name: UIApplication.willResignActiveNotification, object: nil)
         n.addObserver(self, selector: #selector(broke), name: .AVCaptureSessionRuntimeError, object: session)
+        n.addObserver(self, selector: #selector(broke), name: .AVCaptureSessionRuntimeError, object: mic)
         n.addObserver(self, selector: #selector(moved), name: .AVCaptureDeviceSubjectAreaDidChange, object: nil)
         if #available(iOS 17.2, *) {                                        // the volume buttons press the shutter
             let i = AVCaptureEventInteraction { [weak self] e in
@@ -102,7 +114,7 @@ final class Camera: NSObject {
     private func wake(_ secs: Double = 4) {
         guard allowed else { return }
         let to = saved.string(forKey: "cam.side") ?? "user"
-        queue.async { if self.aim(self.side.isEmpty ? to : self.side) { self.hear(); self.run() } }
+        queue.async { if self.aim(self.side.isEmpty ? to : self.side) { self.run(); self.hear() } }
         sleep(after: secs)                                                  // unless the page opens it meanwhile
     }
 
@@ -122,22 +134,30 @@ final class Camera: NSObject {
             #if targetEnvironment(simulator)
             self.side = to
             if turning {                                                    // as slow as a real one, and dark at first: what the page lays over that can be seen here
+                self.tape.async { self.film?.hold(true); self.blind = true; self.mute = self.saved.double(forKey: "cam.gap") }
                 DispatchQueue.main.asyncAfter(deadline: .now() + max(0.9, self.saved.double(forKey: "cam.slow"))) {   // -cam.slow 4: slow enough for a picture of it
                     guard my == self.turn else { return }
                     self.pretend(to, dark: true)
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { if my == self.turn { self.pretend(to); self.tell?(["t": "calm"]) } }
+                    self.tape.async { self.blind = false; self.dark = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                        guard my == self.turn else { return }
+                        self.pretend(to)
+                        self.tape.async { self.dark = false; self.film?.hold(false) }
+                        self.tell?(["t": "calm"])
+                    }
                 }
             } else { self.pretend(to) }
-            done(["ok": true, "min": to == "user" ? 1 : 0.5, "max": to == "user" ? 4 : 8, "calm": turning])
+            done(["ok": true, "min": to == "user" ? 1 : 0.5, "max": to == "user" ? 4 : 8, "calm": turning, "go": true])
             #else
             self.queue.async {
                 let how = turning ? self.way(to) : 0
-                guard self.aim(to, how) else { self.answer(done, ["err": "none"]); return }
-                self.hear()
+                if turning { self.tape.async { self.film?.hold(true) } }    // a film goes on: see Film.swift
+                guard self.aim(to, how) else { self.tape.async { self.film?.hold(false) }; self.answer(done, ["err": "none"]); return }
                 self.run()
                 guard let d = self.eye?.device, self.session.isRunning else { self.answer(done, ["err": "none"]); return }
+                if self.filming && self.lit { self.lamp(true) }
                 if turning { self.watch(d, to, how, began, my) }
-                self.answer(done, ["ok": true, "min": Double(d.minAvailableVideoZoomFactor / self.base), "max": min(Double(d.maxAvailableVideoZoomFactor / self.base), to == "user" ? 4 : 10), "calm": turning])
+                self.answer(done, ["ok": true, "min": Double(d.minAvailableVideoZoomFactor / self.base), "max": min(Double(d.maxAvailableVideoZoomFactor / self.base), to == "user" ? 4 : 10), "calm": turning, "go": true])      // go: it can be turned round while it films
             }
             self.permit(.audio) { if $0 { self.queue.async { self.hear() } } }      // asked once, right after the camera, so the first video has sound
             #endif
@@ -157,7 +177,7 @@ final class Camera: NSObject {
         turn += 1
         let my = turn
         shutterKeys(false)
-        queue.async { if self.filming { self.unwanted = true; if self.movie.isRecording { self.movie.stopRecording() } } }
+        queue.async { if self.filming { self.unwanted = true; self.cut() } }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { if my == self.turn { self.view.isHidden = true } }   // the page has covered it by then
         sleep(after: max(0.5, keep))
     }
@@ -196,7 +216,7 @@ final class Camera: NSObject {
     /// how: 0 changes the camera while the session runs; 1 stops it for that and starts it again (see way)
     private func aim(_ to: String, _ how: Int = 0) -> Bool {
         if eye != nil && side == to { return true }
-        guard !filming, let d = Camera.find(to), let i = try? AVCaptureDeviceInput(device: d) else { return eye != nil }
+        guard let d = Camera.find(to), let i = try? AVCaptureDeviceInput(device: d) else { return eye != nil }
         let again = how == 1 && session.isRunning
         if again { session.stopRunning() }
         defer { if again { session.startRunning() } }                       // whatever comes of it, the picture goes on
@@ -214,10 +234,14 @@ final class Camera: NSObject {
         base = 1
         if d.constituentDevices.first?.deviceType == .builtInUltraWideCamera, let z = d.virtualDeviceSwitchOverVideoZoomFactors.first { base = CGFloat(truncating: z) }
         ready()                                                             // so the first picture is at 1× already, and does not come from the widest lens and jump
-        for o in [photo, movie] as [AVCaptureOutput] where !session.outputs.contains(o) && session.canAddOutput(o) { session.addOutput(o) }
+        for o in [photo, pictures] as [AVCaptureOutput] where !session.outputs.contains(o) && session.canAddOutput(o) { session.addOutput(o) }
+        if pictures.availableVideoPixelFormatTypes.contains(Film.kind) { pictures.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: Film.kind] }
         session.sessionPreset = session.canSetSessionPreset(.hd1920x1080) ? .hd1920x1080 : .high
-        for c in [photo.connection(with: .video), movie.connection(with: .video)] { if let c = c, c.isVideoOrientationSupported { c.videoOrientation = .portrait } }
-        if let c = movie.connection(with: .video), c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = to == "user" ? .off : .standard }
+        for c in [photo.connection(with: .video), pictures.connection(with: .video)] { if let c = c, c.isVideoOrientationSupported { c.videoOrientation = .portrait } }
+        if let c = pictures.connection(with: .video) {                      // a new camera brings a new one
+            if c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = to == "user" ? .off : .standard }
+            if c.isVideoMirroringSupported { c.automaticallyAdjustsVideoMirroring = false; c.isVideoMirrored = false }
+        }
         session.commitConfiguration()
         ready()                                                             // a new format begins at its widest again
         return true
@@ -245,6 +269,7 @@ final class Camera: NSObject {
             if came == 0, beats > 2 || (still && view.picture.isPreviewing) { came = t; learn(to, how, t - began) }
             if (came > 0 && t - came > 0.06 && (t - came > 0.36 || (!d.isAdjustingExposure && !d.isAdjustingWhiteBalance))) || t - began > 1.8 {
                 tell?(["t": "calm", "how": how, "ms": Int(((came > 0 ? came : t) - began) * 1000)])
+                tape.async { self.film?.hold(false) }
                 return
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.025) { look() }
@@ -284,14 +309,13 @@ final class Camera: NSObject {
     }
 
     private func run() {
-        guard !session.isRunning, eye != nil else { return }
-        sound(true)
-        session.startRunning()
+        if !session.isRunning && eye != nil { session.startRunning() }
     }
 
     private func halt() {
         if filming { return }
         lamp(false)
+        if mic.isRunning { mic.stopRunning() }
         if session.isRunning { session.stopRunning() }
         sound(false)
     }
@@ -310,18 +334,31 @@ final class Camera: NSObject {
     }
 
     private func hear() {
-        guard ear == nil, eye != nil, !filming, AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
-              let d = AVCaptureDevice.default(for: .audio), let i = try? AVCaptureDeviceInput(device: d), session.canAddInput(i) else { return }
-        ear = i
+        guard session.isRunning, AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { return }
+        if ear == nil {
+            guard !filming, let d = AVCaptureDevice.default(for: .audio), let i = try? AVCaptureDeviceInput(device: d), mic.canAddInput(i), mic.canAddOutput(words) else { return }
+            mic.beginConfiguration()
+            mic.addInput(i)
+            mic.addOutput(words)
+            mic.commitConfiguration()
+            ear = i
+        }
+        if mic.isRunning { return }
         sound(true)
-        session.beginConfiguration()
-        session.addInput(i)
-        session.commitConfiguration()
+        mic.startRunning()
     }
 
     private func lamp(_ on: Bool) { change { d in if d.hasTorch && d.isTorchModeSupported(on ? .on : .off) { d.torchMode = on ? .on : .off } } }
 
-    @objc private func front() { if !view.isHidden { queue.async { self.sound(true); self.run() } } }
+    @objc private func front() { if !view.isHidden { queue.async { self.run(); self.hear() } } }
+    @objc private func leaving() {                                          // the app goes to the background, or something lies over it: a film ends here, and the page gets what there is
+        if view.isHidden { return }
+        let app = UIApplication.shared, id = app.beginBackgroundTask(expirationHandler: nil)
+        queue.async {
+            if self.filming { self.cut() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { app.endBackgroundTask(id) }
+        }
+    }
     @objc private func behind() { if view.isHidden { rest?.cancel(); queue.async { self.halt() } } }
     @objc private func broke(_ n: Notification) {
         print("BLINK camera:", (n.userInfo?[AVCaptureSessionErrorKey] as? NSError)?.code ?? 0)
@@ -393,64 +430,74 @@ final class Camera: NSObject {
 
     private func record(flash: Bool, secs: Double, _ done: @escaping Done) {
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
-        #if targetEnvironment(simulator)
-        queue.async { self.filming = true; self.answer(done, ["ok": true]) }
-        #else
         queue.async {
-            guard self.session.isRunning, !self.filming, let c = self.movie.connection(with: .video), c.isActive else { self.answer(done, ["err": "busy"]); return }
+            if self.filming { self.answer(done, ["err": "busy"]); return }
+            #if targetEnvironment(simulator)
+            let sound: [String: Any]? = Camera.voice
+            self.tape.async { self.play() }
+            #else
+            guard self.session.isRunning, let c = self.pictures.connection(with: .video), c.isActive else { self.answer(done, ["err": "busy"]); return }
             self.hear()
+            let sound: [String: Any]? = self.ear == nil ? nil : (self.words.recommendedAudioSettingsForAssetWriter(writingTo: .mp4) as? [String: Any]) ?? Camera.voice
+            #endif
             self.drop()
-            if c.isVideoMirroringSupported { c.automaticallyAdjustsVideoMirroring = false; c.isVideoMirrored = false }
-            if self.movie.availableVideoCodecTypes.contains(.h264) {        // plays on every phone and browser
-                var o: [String: Any] = [AVVideoCodecKey: AVVideoCodecType.h264]
-                if self.movie.supportedOutputSettingsKeys(for: c).contains(AVVideoCompressionPropertiesKey) { o[AVVideoCompressionPropertiesKey] = [AVVideoAverageBitRateKey: 4_500_000] }
-                self.movie.setOutputSettings(o, for: c)
-            }
-            self.movie.maxRecordedDuration = CMTime(seconds: secs, preferredTimescale: 600)
-            if flash { self.lamp(true) }
             self.filming = true
             self.unwanted = false
             self.recDone = done
-            self.movie.startRecording(to: Camera.temp("mov"), recordingDelegate: self)
+            self.lit = flash
+            if flash { self.lamp(true) }
+            self.films += 1
+            let my = self.films
+            self.tape.async {
+                guard let f = try? Film(to: Camera.temp("mp4"), secs: secs, sound: sound) else { self.queue.async { self.wrap(nil, -1) }; return }
+                f.began = { self.queue.async { let d = self.recDone; self.recDone = nil; self.answer(d, ["ok": true]) } }
+                f.full = { self.cut() }
+                self.film = f
+            }
+            self.queue.asyncAfter(deadline: .now() + 5) { if my == self.films && self.recDone != nil { self.cut() } }     // no picture came: the page is not left waiting
         }
-        #endif
     }
+    private static let voice: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVNumberOfChannelsKey: 1, AVSampleRateKey: 44100.0, AVEncoderBitRateKey: 96_000]
 
     private func stop(_ done: @escaping Done) {
         queue.async {
             if let r = self.clip { self.clip = nil; self.answer(done, r); return }
             guard self.filming else { self.answer(done, ["err": "busy"]); return }
             self.stopDone = done
-            #if targetEnvironment(simulator)
-            self.wrap(FileManager.default.temporaryDirectory.appendingPathComponent("sample.mov"))
-            #else
-            if self.movie.isRecording { self.movie.stopRecording() }
-            #endif
+            self.cut()
+        }
+    }
+
+    /// The film ends here.
+    private func cut() {
+        tape.async {
+            guard let f = self.film else { return }
+            self.film = nil
+            f.end { secs in self.queue.async { self.wrap(f.url, secs) } }
         }
     }
 
     private static func temp(_ ext: String) -> URL { FileManager.default.temporaryDirectory.appendingPathComponent("blink-\(UUID().uuidString).\(ext)") }
 
-    /// The recording as an .mp4 that starts playing before it is all there, and a still of its beginning.
-    private func wrap(_ u: URL) {
-        let a = AVURLAsset(url: u), secs = CMTimeGetSeconds(a.duration)
-        guard !unwanted, secs.isFinite, secs >= 0.6, let t = a.tracks(withMediaType: .video).first else { deliver([:], u); return }   // hardly held: no video
-        let box = CGRect(origin: .zero, size: t.naturalSize).applying(t.preferredTransform), g = AVAssetImageGenerator(asset: a)
+    /// The finished film, with a still of its beginning. secs: see Film.end
+    private func wrap(_ u: URL?, _ secs: Double) {
+        lamp(false)
+        if let d = recDone {                                                // it never began
+            recDone = nil
+            answer(d, ["err": "busy"])
+            if !unwanted {
+                filming = false
+                if let x = u { try? FileManager.default.removeItem(at: x) }
+                return
+            }
+        }
+        guard !unwanted, secs > 0, let x = u else { deliver(secs < 0 ? ["err": "lost"] : [:], u); return }
+        let g = AVAssetImageGenerator(asset: AVURLAsset(url: x))
         g.appliesPreferredTrackTransform = true
         g.maximumSize = CGSize(width: 480, height: 854)
         let still = (try? g.copyCGImage(at: CMTime(seconds: 0.05, preferredTimescale: 600), actualTime: nil)).flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.74) } ?? Data()
-        let out = Camera.temp("mp4"), about: [String: Any] = ["w": Int(abs(box.width).rounded()), "h": Int(abs(box.height).rounded()), "secs": secs, "thumb": still.base64EncodedString()]
-        guard let e = AVAssetExportSession(asset: a, presetName: AVAssetExportPresetPassthrough) else { file = u; deliver(about, nil); return }
-        e.outputURL = out
-        e.outputFileType = .mp4
-        e.shouldOptimizeForNetworkUse = true
-        e.exportAsynchronously {
-            self.queue.async {
-                let fine = e.status == .completed
-                self.file = fine ? out : u
-                self.deliver(about, fine ? u : nil)
-            }
-        }
+        file = x
+        deliver(["w": Int(Film.size.width), "h": Int(Film.size.height), "secs": secs, "thumb": still.base64EncodedString()], nil)
     }
 
     private func deliver(_ about: [String: Any], _ extra: URL?) {
@@ -487,6 +534,53 @@ final class Camera: NSObject {
     }
 
     #if targetEnvironment(simulator)
+    // what it would film and hear: the drawn picture with a dot that goes round, and a steady tone. -cam.gap 0.2: the tone stops for so long when the camera is turned
+    private var feed: DispatchSourceTimer?, beat = 0, sung = CMTime.invalid, wave = 0.0, mute = 0.0, blind = false, dark = false, drawings: [String: CGImage] = [:]
+    private func play() {
+        guard feed == nil else { return }
+        let t = DispatchSource.makeTimerSource(queue: tape)
+        t.schedule(deadline: .now(), repeating: 1.0 / 12)
+        t.setEventHandler { [weak self] in self?.tick() }
+        feed = t
+        t.resume()
+    }
+    private func tick() {
+        let now = CMClockGetTime(CMClockGetHostTimeClock()), bit = CMTime(value: 1024, timescale: 44100)
+        beat += 1
+        guard let f = film else { sung = now; return }
+        if !sung.isValid { sung = now }
+        while now - sung > bit {
+            if mute > 0 { mute -= bit.seconds } else if let b = hum(1024, at: sung) { f.voice(b, at: sung) }
+            sung = sung + bit
+        }
+        if !blind, let p = frame() { f.picture(p, at: now) }
+    }
+    private func frame() -> CVPixelBuffer? {
+        var b: CVPixelBuffer?
+        CVPixelBufferCreate(nil, 1080, 1920, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()] as CFDictionary, &b)
+        guard let p = b else { return nil }
+        CVPixelBufferLockBaseAddress(p, [])
+        defer { CVPixelBufferUnlockBaseAddress(p, []) }
+        guard let c = CGContext(data: CVPixelBufferGetBaseAddress(p), width: 1080, height: 1920, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(p), space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
+        let of = side, i = drawings[of] ?? Camera.pattern(of).cgImage, a = Double(beat) / 12 * 2 * .pi / 3
+        drawings[of] = i
+        if let i = i { c.draw(i, in: CGRect(x: 0, y: 0, width: 1080, height: 1920)) }
+        c.setFillColor(UIColor.white.cgColor)
+        c.fillEllipse(in: CGRect(x: 500 + 400 * cos(a), y: 220 + 120 * sin(a), width: 80, height: 80))
+        if dark { c.setFillColor(UIColor.black.withAlphaComponent(0.85).cgColor); c.fill(CGRect(x: 0, y: 0, width: 1080, height: 1920)) }
+        return p
+    }
+    private func hum(_ n: Int, at t: CMTime) -> CMSampleBuffer? {
+        var s = [Int16](repeating: 0, count: n), f: CMAudioFormatDescription?, m: CMBlockBuffer?, b: CMSampleBuffer?
+        for i in 0..<n { s[i] = Int16(9000 * sin(wave)); wave += 2 * .pi * 440 / 44100 }
+        var d = AudioStreamBasicDescription(mSampleRate: 44100, mFormatID: kAudioFormatLinearPCM, mFormatFlags: kLinearPCMFormatFlagIsSignedInteger | kLinearPCMFormatFlagIsPacked, mBytesPerPacket: 2, mFramesPerPacket: 1, mBytesPerFrame: 2, mChannelsPerFrame: 1, mBitsPerChannel: 16, mReserved: 0)
+        CMAudioFormatDescriptionCreate(allocator: nil, asbd: &d, layoutSize: 0, layout: nil, magicCookieSize: 0, magicCookie: nil, extensions: nil, formatDescriptionOut: &f)
+        CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: n * 2, blockAllocator: nil, customBlockSource: nil, offsetToData: 0, dataLength: n * 2, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &m)
+        guard let g = f, let o = m, CMBlockBufferReplaceDataBytes(with: s, blockBuffer: o, offsetIntoDestination: 0, dataLength: n * 2) == noErr else { return nil }
+        CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: o, formatDescription: g, sampleCount: n, presentationTimeStamp: t, packetDescriptions: nil, sampleBufferOut: &b)
+        return b
+    }
+
     // a simulator has no camera: a drawn picture stands in for it, so that everything around it can be tried
     private var drawn: UIImageView?
     private func pretend(_ side: String, dark: Bool = false) {
@@ -511,7 +605,7 @@ final class Camera: NSObject {
     #endif
 }
 
-extension Camera: AVCapturePhotoCaptureDelegate, AVCaptureFileOutputRecordingDelegate {
+extension Camera: AVCapturePhotoCaptureDelegate, AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
     // the picture stands still the moment the photo is taken, and the finished photo takes its place
     func photoOutput(_ output: AVCapturePhotoOutput, willCapturePhotoFor s: AVCaptureResolvedPhotoSettings) { if !s.isFlashEnabled { DispatchQueue.main.async { self.freeze(true) } } }
     func photoOutput(_ output: AVCapturePhotoOutput, didCapturePhotoFor s: AVCaptureResolvedPhotoSettings) { DispatchQueue.main.async { self.freeze(true) } }
@@ -520,16 +614,14 @@ extension Camera: AVCapturePhotoCaptureDelegate, AVCaptureFileOutputRecordingDel
         queue.async { self.developed(d) }
     }
 
-    func fileOutput(_ output: AVCaptureFileOutput, didStartRecordingTo u: URL, from c: [AVCaptureConnection]) {
-        queue.async { let d = self.recDone; self.recDone = nil; self.answer(d, ["ok": true]) }
-    }
-    func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo u: URL, from c: [AVCaptureConnection], error: Error?) {
-        let fine = error == nil || (error as NSError?)?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool == true    // a full 30 seconds also comes as an "error"
-        if !fine { print("BLINK recording:", (error as NSError?)?.code ?? 0) }
-        queue.async {
-            self.lamp(false)
-            if let d = self.recDone { self.recDone = nil; self.filming = false; self.answer(d, ["err": "busy"]); return }                             // it never began
-            if fine { self.wrap(u) } else { self.deliver(["err": "lost"], u) }
+    /// On the tape: a picture, or a bit of sound, whose time is told by the pictures' clock. Without a film nothing is kept.
+    func captureOutput(_ output: AVCaptureOutput, didOutput b: CMSampleBuffer, from c: AVCaptureConnection) {
+        let t = CMSampleBufferGetPresentationTimeStamp(b)
+        if output === pictures {
+            if let k = session.synchronizationClock { clock = k }
+            if let f = film, let p = CMSampleBufferGetImageBuffer(b) { f.picture(p, at: t) }
+        } else if let f = film {
+            if let a = mic.synchronizationClock, let k = clock { f.voice(b, at: CMSyncConvertTime(t, from: a, to: k)) } else { f.voice(b, at: t) }
         }
     }
 }

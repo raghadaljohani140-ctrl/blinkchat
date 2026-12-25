@@ -283,7 +283,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
 /// The logo, drawn here: without a connection the page that holds it cannot be shown.
 final class Face: UIView {
-    static let plum = UIColor(red: 0.165, green: 0.059, blue: 0.227, alpha: 1), orange = UIColor(red: 1, green: 0.416, blue: 0.075, alpha: 1), night = UIColor(red: 0.078, green: 0.024, blue: 0.114, alpha: 1) // night: around the camera, as in web/styles/base.css
+    static let plum = UIColor(red: 0.165, green: 0.059, blue: 0.227, alpha: 1), orange = UIColor(red: 1, green: 0.416, blue: 0.075, alpha: 1), night = UIColor.black // night: around the camera, as in web/styles/base.css
     override init(frame: CGRect) { super.init(frame: frame); isOpaque = false; contentMode = .redraw }
     required init?(coder: NSCoder) { fatalError("made in code only") }
     override func draw(_ rect: CGRect) {
