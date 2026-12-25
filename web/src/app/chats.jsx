@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { PiMagnifyingGlassBold, PiQrCodeBold, PiShareNetworkBold, PiNotePencilBold, PiUsersThreeBold, PiUserPlusBold, PiBellSlashBold, PiPushPinFill, PiChatCircleDotsBold, PiBellBold, PiPushPinBold, PiTrashBold, PiCameraBold, PiCaretLeftBold } from 'react-icons/pi';
+import { PiMagnifyingGlassBold, PiQrCodeBold, PiShareNetworkBold, PiNotePencilBold, PiUsersThreeBold, PiUserPlusBold, PiBellSlashBold, PiPushPinFill, PiBellBold, PiPushPinBold, PiTrashBold, PiCameraBold, PiCaretLeftBold } from 'react-icons/pi';
 import { api, del, put } from '../shared/api.js';
-import { Avatar, Btn, Chips, Empty, IconBtn, Name, Spin, ask, pick, sheet, toast, tryIt, useHold, useLoad } from '../shared/ui.jsx';
+import { Avatar, Btn, Chips, Empty, IconBtn, Name, Spin, Talk, ask, pick, sheet, toast, tryIt, useHold, useLoad } from '../shared/ui.jsx';
 import { ago, cx } from '../shared/util.js';
 import { app, bus, loadChats, loadReqs, useMe } from './state.js';
 import { go } from './nav.jsx';
@@ -37,7 +37,7 @@ export function Chats({ here }) {
   near.current = st; useEffect(() => { if (!here) return undefined; near.current.reload(); const off = ['story', 'seen'].map((k) => bus.on(k, () => near.current.reload())); return () => off.forEach((x) => x()); }, [here]); // whose blinks can be seen: the row above the chats
   return <><TabHead title="المحادثات" news={() => Promise.all([loadChats(), loadReqs()])} /><div className="body pad chats">{st.d?.friends.length > 0 && <div className="hs bubbles"><People list={st.d.friends} /></div>}<NearOffer here={here} /><Chips value={f} onChange={set} items={[{ v: 'all', label: 'الكل' }, { v: 'new', label: 'غير مقروء', n: (chats || []).filter(news).length }, { v: 'groups', label: 'المجموعات' }]} />
     {reqs > 0 && <button className="reqs" onClick={() => go('friends', { tab: 'got' })}><PiUserPlusBold /><b>{reqs === 1 ? 'عندك طلب صداقة' : `عندك ${reqs} طلبات صداقة`}</b><span>عرض</span></button>}
-    {!chats ? <div className="center"><Spin big /></div> : list.length ? <div className="crows">{list.map((c) => <ChatRow key={c.id} c={c} />)}</div> : <Empty icon={<PiChatCircleDotsBold />} title={f === 'new' ? 'ما عندك شي جديد' : f === 'groups' ? 'ما عندك مجموعات' : 'محادثاتك تظهر هنا'} text={f === 'all' ? 'أضف أصدقاءك وابدأ معهم.' : undefined}><Btn cls="small" icon={f === 'groups' ? <PiUsersThreeBold /> : <PiUserPlusBold />} onClick={() => (f === 'groups' ? newChat(true) : go('friends', { tab: 'add' }))}>{f === 'groups' ? 'مجموعة جديدة' : 'إضافة أصدقاء'}</Btn></Empty>}{f === 'all' && list.length > 0 && pals < 3 && <Pals few={pals > 0} />}</div><button className="fab" aria-label="محادثة جديدة" onClick={() => newChat()}><PiNotePencilBold /></button></>;
+    {!chats ? <div className="center"><Spin big /></div> : list.length ? <div className="crows">{list.map((c) => <ChatRow key={c.id} c={c} />)}</div> : <Empty icon={<Talk />} title={f === 'new' ? 'ما عندك شي جديد' : f === 'groups' ? 'ما عندك مجموعات' : 'محادثاتك تظهر هنا'} text={f === 'all' ? 'أضف أصدقاءك وابدأ معهم.' : undefined}><Btn cls="small" icon={f === 'groups' ? <PiUsersThreeBold /> : <PiUserPlusBold />} onClick={() => (f === 'groups' ? newChat(true) : go('friends', { tab: 'add' }))}>{f === 'groups' ? 'مجموعة جديدة' : 'إضافة أصدقاء'}</Btn></Empty>}{f === 'all' && list.length > 0 && pals < 3 && <Pals few={pals > 0} />}</div><button className="fab" aria-label="محادثة جديدة" onClick={() => newChat()}><PiNotePencilBold /></button></>;
 }
 export const newChat = (group) => sheet((close) => <NewChat close={close} group={group} />, { tall: true });
 function NewChat({ close, group }) {
