@@ -1,0 +1,13 @@
+name: layer
+on: { push: { branches: [layer] } }
+permissions: { contents: read }
+jobs:
+  safari:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: bash tools/layer/run.sh
