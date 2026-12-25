@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { PiCaretRightBold, PiCaretLeftBold, PiCaretDownBold, PiCheckBold, PiSealCheckFill, PiStarFill, PiXBold, PiCheckCircleFill, PiWarningCircleFill } from 'react-icons/pi';
+import { PiCaretRightBold, PiCaretLeftBold, PiCaretDownBold, PiCheckBold, PiSealCheckFill, PiStarFill, PiXBold, PiCheckCircleFill, PiProhibitBold, PiWarningCircleFill } from 'react-icons/pi';
 import { createStore } from './store.js';
 import { buzz, cx } from './util.js';
 import { media } from './api.js';
@@ -43,7 +43,7 @@ function Ask({ title, text, ok, no, danger, field, value, placeholder, type, are
 }
 export function Layers() {
   const s = top.use();
-  return <>{s.sheets.map((x) => <SheetBox key={x.k} x={x} />)}<div className="toasts" role="status" aria-live="polite">{s.toasts.map((t) => <div key={t.id} className={cx('toast', t.kind)}>{t.kind === 'bad' ? <PiWarningCircleFill /> : <PiCheckCircleFill />}<span>{t.text}</span></div>)}</div></>;
+  return <>{s.sheets.map((x) => <SheetBox key={x.k} x={x} />)}<div className="toasts" role="status" aria-live="polite">{s.toasts.map((t) => <div key={t.id} className={cx('toast', t.kind)}>{t.kind === 'bad' ? <PiWarningCircleFill /> : t.kind === 'no' ? <PiProhibitBold /> : <PiCheckCircleFill />}<span>{t.text}</span></div>)}</div></>;
 }
 function SheetBox({ x }) {
   const box = useRef(), put = useRef(x); put.current = x; useEffect(() => (x.center || x.stuck ? undefined : pullSheet(box.current, () => put.current.close(undefined))), []); useLayoutEffect(() => { if (x.bye) box.current.style.animation = box.current.style.transform = box.current.style.transition = ''; }, [x.bye]); // what the finger left behind gives way to the movement out

@@ -1,8 +1,8 @@
 // What can be done with a blink, the same wherever it is shown; every place that shows it hears of the change («blink» on the bus)
-import { PiChatSlashBold, PiChatTextBold, PiDownloadSimpleBold, PiEyeBold, PiEyeSlashBold, PiFlagBold, PiGlobeBold, PiLinkSimpleBold, PiLockBold, PiMusicNotesPlusBold, PiPushPinBold, PiRocketLaunchBold, PiSpeakerSlashBold, PiTrashBold, PiUserBold } from 'react-icons/pi';
+import { PiChatSlashBold, PiChatTextBold, PiDownloadSimpleBold, PiEyeBold, PiEyeSlashBold, PiFlagBold, PiGlobeBold, PiLinkSimpleBold, PiLockBold, PiMusicNotesPlusBold, PiPushPinBold, PiRocketLaunchBold, PiSpeakerSlashBold, PiTimerBold, PiTrashBold, PiUserBold, PiVideoCameraBold } from 'react-icons/pi';
 import { api, del, put } from '../shared/api.js';
 import { ask, forgetAll, oops, pick, tryIt } from '../shared/ui.jsx';
-import { buzz, plural } from '../shared/util.js';
+import { buzz, cx, plural } from '../shared/util.js';
 import { ownVoice } from './tune.js';
 import { app, bus } from './state.js';
 import { go, tab } from './nav.jsx';
@@ -16,7 +16,12 @@ export const freeSound = (s, open) => tryIt(() => put('/api/sounds/' + s.id, { o
 // decides, and what it refuses stays with its maker, marked, with the reason beside it
 const secsOf = (n) => plural(n, 'ثانية', 'ثانيتين', 'ثواني', 'ثانية'), rule = () => app.get().config?.blink;
 export const unfit = (r) => { const b = rule(); return !b ? '' : r.kind !== 'video' ? (b.photos ? '' : 'photo') : (r.secs || 0) < b.secs - 0.2 ? 'short' : ''; };
-export const whyNot = (k, secs) => (k === 'photo' ? `الصور ما تنزل في «بلينك». لازم مقطع ${secsOf(rule()?.secs || 6)} وأكثر.` : `${secs ? `مقطعك ${secsOf(Math.max(1, Math.floor(secs)))}. ` : ''}لازم ${secsOf(rule()?.secs || 6)} وأكثر عشان ينزل في «بلينك».`);
+/* Why it is not taken, said without a box and without red: a ring with the seconds that are there out of those that are wanted, or a film camera where a picture is not enough */
+export function Refusal({ k, secs, after }) {
+  const of = rule()?.secs || 0, want = of ? `${secsOf(of)} وأكثر` : '', has = secs ? Math.max(1, Math.floor(secs)) : 0, mine = has ? `مقطعك ${secsOf(has)}` : 'المقطع قصير', ring = k === 'short' && has && of;
+  const [head, more] = k === 'photo' ? ['الصور ما تنزل هنا', `لازم مقطع ${want || 'فيديو'}، وإلا تنرفض`] : [mine, `لازم ${want}، وإلا ينرفض`], why = k === 'photo' ? `الصور ما تنزل فيه${want && `، لازم مقطع ${want}`}` : `${mine}${want && `، ولازم ${want}`}`;
+  return <div className={cx('refusal', after && 'after')}>{ring ? <svg className="r-ring" viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="16" /><circle className="on" cx="19" cy="19" r="16" strokeDasharray={`${(100.5 * Math.min(1, secs / of)).toFixed(1)} 101`} /><text x="19" y="24.5">{has}</text></svg> : <i className="r-ic">{k === 'photo' ? <PiVideoCameraBold /> : <PiTimerBold />}</i>}<span><b>{after ? 'مرفوض من «بلينك»' : head}</b><small>{after ? why : more}</small></span></div>;
+}
 // The sound of a video of mine is nobody's to use until I save it: under my name, and it stays when the video is gone
 export async function saveVoice(s, change) {
   const title = await ask('احفظ الصوت', '', { field: true, value: '', max: 60, ok: 'حفظ', placeholder: 'اسم الصوت' }); if (typeof title !== 'string') return;

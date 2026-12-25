@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PiUsersThreeBold, PiCompassBold, PiCaretLeftBold, PiCaretDownBold, PiPlayFill, PiPlusBold, PiCameraBold, PiUserPlusBold, PiHashBold, PiHeartBold, PiPencilSimpleBold, PiTrashBold, PiDotsThreeBold, PiCameraFill, PiBookmarkSimpleBold, PiBookmarkSimpleFill } from 'react-icons/pi';
+import { PiProhibitBold, PiUsersThreeBold, PiCompassBold, PiCaretLeftBold, PiCaretDownBold, PiPlayFill, PiPlusBold, PiCameraBold, PiUserPlusBold, PiHashBold, PiHeartBold, PiPencilSimpleBold, PiTrashBold, PiDotsThreeBold, PiCameraFill, PiBookmarkSimpleBold, PiBookmarkSimpleFill } from 'react-icons/pi';
 import { api, del, put } from '../shared/api.js';
 import { Avatar, Btn, Empty, IconBtn, Name, Seg, Spin, Wait, ask, pick, tryIt, useInfinite, useLoad } from '../shared/ui.jsx';
 import { cx, full, keep, mmss, n, plural } from '../shared/util.js';
@@ -23,7 +23,7 @@ const one = (s) => ({ user: s.user, stories: [s] }), face = (l) => l.find((s) =>
 const Bubble = ({ u, of, seen, size, onClick }) => <button className="bubble" onClick={onClick}><Tale s={of} size={size} seen={seen} /><b>{u.name}</b></button>;
 export const People = ({ list, size = 62 }) => list.map((g, i) => <Bubble key={g.user.id} u={g.user} of={face(g.stories)} seen={g.seen} size={size} onClick={() => go('story', { list: list.slice(i) })} />);
 // my own place at the head of the row: what I have up, or my picture, and always the plus for one more
-function Own({ my, mine, size }) { const shoot = () => go('camera', { to: 'story' }), up = mine.at(-1); return <span className="bubble own"><button aria-label={up ? 'بلينكستي' : undefined} onClick={up ? () => go('story', { list: [{ user: my, stories: mine }] }) : shoot}>{up ? <Tale s={up} size={size} seen /> : <Avatar u={my} s={size} ring="dim" />}{up?.refused && <em className="nogo">مرفوض</em>}<b>{up ? 'بلينكستي' : 'إضافة'}</b></button><button className="plusb" aria-label="إضافة بلينكس" onClick={shoot}><PiPlusBold /></button></span>; }
+function Own({ my, mine, size }) { const shoot = () => go('camera', { to: 'story' }), up = mine.at(-1); return <span className="bubble own"><button aria-label={up ? 'بلينكستي' : undefined} onClick={up ? () => go('story', { list: [{ user: my, stories: mine }] }) : shoot}>{up ? <Tale s={up} size={size} seen /> : <Avatar u={my} s={size} ring="dim" />}{up?.refused && <em className="nogo"><PiProhibitBold />مرفوض</em>}<b>{up ? 'بلينكستي' : 'إضافة'}</b></button><button className="plusb" aria-label="إضافة بلينكس" onClick={shoot}><PiPlusBold /></button></span>; }
 
 // ---- the cards of the page. The picture speaks: a name, at most one line more; how long and how old it is, one sees inside
 const DAYS3 = 3 * 864e5, byPerson = (list) => { // the newest person first; inside, the last three days in the order they happened, then the older ones, the latest of them first
