@@ -37,7 +37,7 @@ export function draw(el, { side = -1, begin, gone, stay }) {
 // a list pulled down past its top brings its news. An iPhone moves the list by itself; elsewhere it is moved here. b: the list, mark: the sign behind it,
 // least: how long the sign is shown at least (none where something new comes in at once), begin: the finger has begun to pull
 export function pullDown(b, mark, news, { least = 650, begin } = {}) {
-  let p = null, busy = false; const GO = 54, feed = b.matches('.feed'), room = (px, soft) => { if (feed && isIOS) return; b.style.transition = soft ? `padding-top .26s ${EASE}, translate .26s ${EASE}` : 'none'; if (feed) b.style.translate = px ? `0 ${px}px` : ''; else b.style.setProperty('--pull', `${px}px`); };
+  let p = null, busy = false; const GO = 54, feed = b.matches('.feed'), room = (px, soft) => { if (feed && isIOS) return; b.style.transition = soft ? `padding-top .26s ${EASE}, margin-bottom .26s ${EASE}, translate .26s ${EASE}` : 'none'; if (feed) b.style.translate = px ? `0 ${px}px` : ''; else b.style.setProperty('--pull', `${px}px`); };
   const show = (d) => { mark.style.opacity = Math.min(1, Math.max(0, (d - 12) / (GO - 12))); mark.style.setProperty('--turn', `${d * 4}deg`); mark.style.transform = `translate(-50%, ${Math.min(d, 80) / 2 - 26}px)`; };
   const start = (e) => { const t = e.touches[0]; p = !busy && e.touches.length === 1 && b.scrollTop <= 1 ? { x: t.clientX, y: t.clientY, d: 0 } : null; };
   const move = (e) => {

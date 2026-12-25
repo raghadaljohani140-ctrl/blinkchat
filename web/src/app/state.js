@@ -3,7 +3,7 @@ import { api, live, onSignedOut, stopLive } from '../shared/api.js';
 import { closeSheets, forgetAll, toast } from '../shared/ui.jsx';
 import { keep } from '../shared/util.js';
 
-export const app = createStore({ me: undefined, config: null, chats: keep.get('chats', null), unread: 0, online: new Set(), call: null, reqs: 0, pals: undefined, tales: 0, talesSeen: keep.get('tales', 0), newBuild: false, tune: null }); // tune: the sound chosen for the next shot
+export const app = createStore({ me: undefined, config: null, chats: keep.get('chats', null), unread: 0, online: new Set(), call: null, reqs: 0, pals: undefined, wall: 'ten', tales: 0, talesSeen: keep.get('tales', 0), newBuild: false, tune: null }); // tune: the sound chosen for the next shot
 export const me = () => app.get().me;
 export const useMe = () => app.use((s) => s.me);
 export const useConfig = () => app.use((s) => s.config);
@@ -63,7 +63,7 @@ export function start() {
 export async function signOut(local, save) { // save: this phone keeps the account, and one touch brings it back (auth.jsx)
   stopLive(); try { const r = await navigator.serviceWorker?.getRegistration(), s = await r?.pushManager?.getSubscription(); if (s) { if (!local) await api('/api/push', { endpoint: s.endpoint }, 'DELETE').catch(() => {}); await s.unsubscribe(); } } catch { /* no notifications on this device */ }
   if (!local) await api('/api/auth/logout', { save }).then((r) => keep.set('saved', r.saved)).catch(() => {});
-  forgetAll(); closeSheets(); keep.set('chats', null); keep.set('me', null); keep.set('tales', 0); app.set({ me: null, chats: null, unread: 0, reqs: 0, pals: undefined, tales: 0, talesSeen: 0, call: null, online: new Set() }); history.replaceState(null, '', '/');
+  forgetAll(); closeSheets(); keep.set('chats', null); keep.set('me', null); keep.set('tales', 0); app.set({ me: null, chats: null, unread: 0, reqs: 0, pals: undefined, wall: 'ten', tales: 0, talesSeen: 0, call: null, online: new Set() }); history.replaceState(null, '', '/');
 }
 onSignedOut(() => { if (me()) { signOut(true); toast('انتهت جلستك على هذا الجهاز. سجّل الدخول مرة ثانية.', 'bad'); } });
 
