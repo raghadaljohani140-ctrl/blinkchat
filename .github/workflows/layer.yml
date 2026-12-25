@@ -3,7 +3,7 @@ on: { push: { branches: [layer] } }
 permissions: { contents: read }
 jobs:
   safari:
-    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15] } }
+    strategy: { fail-fast: false, matrix: { include: [{ os: macos-15, want: '18' }, { os: macos-14, want: '17' }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -11,3 +11,4 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - run: bash tools/layer/run.sh
+        env: { WANT: '${{ matrix.want }}' }
