@@ -8,7 +8,7 @@ let rows = [], best = [], order = [], at = 0;
 export const stale = () => { at = 0; };
 function read(t) {
   if (at && t - at < cfg.poolMs && t >= at) return; at = t;
-  rows = all(`SELECT s.id, s.user, s.kind, s.place, s.created_at AS at, s.expires_at AS until, s.views, s.likes, s.boosted_until AS boost,
+  rows = all(`SELECT s.id, s.user, s.kind, s.place, s.created_at AS at, s.expires_at AS until, s.views, s.likes, s.boosted_until AS boost, s.plays, s.stayed, (SELECT city FROM users u WHERE u.id=s.user) AS city,
       s.likes*3 + s.comments*4 + s.shares*5 + (s.reposts - EXISTS (SELECT 1 FROM reposts o WHERE o.story=s.id AND o.user=s.user))*5 AS warm
     FROM stories s WHERE s.audience='public' AND s.state='live' AND (s.expires_at IS NULL OR s.expires_at>?) ORDER BY s.id DESC LIMIT 4000`, t);
   // the trend: each view more lifts a blink up. What went out in the last seven days comes first, and what somebody has pinned long ago after it

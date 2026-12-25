@@ -17,7 +17,22 @@ test('one ad after so many clips, on every stretch of them, whatever kind it was
 test('the panel says how many clips lie between two of them', async () => {
   const set = async (every) => (await owner.ok(owner.post('/api/admin/settings/ads', { every }))).settings.ads.every; eq(await set(12), 12); let r = await mix(a); eq(r.gap, 12); eq(r.ads.length, 2); eq(await set(1), 2, 'never one after the other'); eq((await mix(a)).ads.length > 3, true); eq(await set(6), 6);
 });
-test('not to whoever subscribes, nor to minors, nor to the one who placed it', async () => {
-  eq((await mix(shop)).ads.length, 0); eq((await mix(kid)).ads.length, 0); assert.ok((await mix(a)).ads.length > 0);
+test('not to whoever subscribes, nor to minors', async () => {
+  eq((await mix(kid)).ads.length, 0); assert.ok((await mix(a)).ads.length > 0);
   sql('UPDATE users SET plus_until=? WHERE id=?', Date.now() + 86400e3, a.id); eq((await mix(a)).ads.length, 0); eq((await a.get('/api/stories')).ads.length, 0); assert.ok((await a.get('/api/ads')).list.length > 0, 'the page of offers is still there for whoever opens it'); sql('UPDATE users SET plus_until=? WHERE id=?', Date.now() - 1000, a.id); assert.ok((await mix(a)).ads.length > 0, 'and when it runs out they are back');
+});
+test('whoever placed one finds it there too: once on a stretch, marked as theirs, and it is not counted', async () => {
+  const mine = await mix(shop); eq(mine.ads.length, 3); eq(mine.ads.every((x) => x.own), true); eq(new Set(titles(mine)).size, 3, 'each of them once'); eq((await mix(a)).ads.some((x) => x.own), false);
+  const x = mine.ads[0], was = (await shop.get('/api/my/ads/' + x.id)).ad, bal = (await shop.get('/api/my/ads')).balance; for (let i = 0; i < 9; i++) await shop.ok(shop.post(`/api/ads/${x.id}/event`, { what: i % 2 ? 'click' : 'view', t: x.t })); const is = (await shop.get('/api/my/ads/' + x.id)).ad; eq(is.views, was.views); eq(is.clicks, was.clicks); eq((await shop.get('/api/my/ads')).balance, bal); eq((await mix(shop)).ads.length, 3, 'as often as they look');
+  sql('UPDATE users SET plus_until=? WHERE id=?', Date.now() + 86400e3, shop.id); eq((await mix(shop)).ads.length, 3, 'with PLUS too'); sql('UPDATE users SET plus_until=0 WHERE id=?', shop.id); await shop.ok(shop.patch('/api/me', { city: 'الرياض' })); eq((await mix(shop)).ads.length, 3);
+});
+test('on, and yet it does not come: its maker is told why', async () => {
+  const id = (await shop.get('/api/my/ads')).list[0].id, had = (await shop.get('/api/my/ads')).balance, quiet = async () => { const l = (await shop.get('/api/my/ads')).list.find((x) => x.id === id), d = (await shop.get('/api/my/ads/' + id)).ad; eq(l.quiet, d.quiet); return d.quiet; }, today_ = Math.floor((Date.now() + 108e5) / 864e5); eq(await quiet(), undefined);
+  sql('UPDATE merchants SET balance=0 WHERE user=?', shop.id); eq(await quiet(), 'balance'); eq((await mix(a)).ads.length, 0); eq((await mix(shop)).ads.length, 0); sql('UPDATE merchants SET balance=? WHERE user=?', had, shop.id);
+  sql('INSERT INTO ad_days(ad,day,views,clicks,spent) VALUES(?,?,0,0,50) ON CONFLICT(ad,day) DO UPDATE SET spent=50', id, today_); eq(await quiet(), 'today'); sql('UPDATE ad_days SET spent=0 WHERE ad=?', id); eq(await quiet(), undefined);
+});
+test('an ad of the app’s owner waits for nobody and costs nothing', async () => {
+  await owner.ok(owner.post('/api/merchant', { business: 'بلينك', category: 'shop', lat: 24.47, lng: 39.61, licence: '1010101011' })); eq((await owner.get('/api/merchant')).merchant.state, 'live'); const b = await join(S.base, 'viewer2'), put = async (to, x) => to.ok(to.post('/api/my/ads', { type: 'featured', title: 'من بلينك', body: 'نص', media: (await to.upload(jpeg())).id, cta: 'شوف', budgetKind: 'daily', budget: 50, starts: today, ends: today, ...x }));
+  const x = (await put(owner)).ad; eq(x.state, 'active'); eq(x.quiet, undefined); eq((await owner.get('/api/my/ads')).balance, 0); const r = await mix(b), it = r.ads.find((k) => k.id === x.id); assert.ok(it, 'everybody sees it'); await b.ok(b.post(`/api/ads/${it.id}/event`, { what: 'view', t: it.t })); const is = (await owner.get('/api/my/ads/' + x.id)).ad; eq(is.views, 1); eq(is.spent, 0); assert.ok((await mix(owner)).ads.find((k) => k.id === x.id).own, 'and the owner does');
+  eq((await owner.ok(owner.patch('/api/my/ads/' + x.id, { type: 'featured', title: 'من بلينك ٢', body: 'نص', media: x.media.id, cta: 'شوف', budgetKind: 'daily', budget: 50, starts: today, ends: today }))).ad.state, 'active', 'a change does not send it back'); eq((await put(shop, { title: 'من المحل' })).ad.state, 'review', 'anybody else’s is looked at first');
 });

@@ -29,7 +29,7 @@ function ChatRow({ c }) {
 // how friends get here: a card while there is nobody, one line in the list while there are only one or two
 function Pals({ few }) {
   const me = useMe(), send = () => share(`/u/${me.username}`, `أضفني في بلينك شات، يوزري ${me.username}`), code = () => myQr(me), face = <i className="ringed"><PiUsersThreeBold /></i>;
-  if (few) return <button className="pals few" onClick={() => pick([{ icon: <PiShareNetworkBold />, label: 'أرسل رابطك', sub: 'في واتساب أو أي تطبيق', do: send }, { icon: <PiQrCodeBold />, label: 'رمزي', sub: 'يصوره صديقك ويضيفك', do: code }, { icon: <PiMagnifyingGlassBold />, label: 'ابحث باليوزر', do: () => go('friends', { tab: 'add' }) }], 'أضف أصدقاءك')}>{face}<span><b>باقي أصدقائك وينهم؟</b><small>أرسل لهم رابطك ويضيفونك</small></span><PiCaretLeftBold /></button>;
+  if (few) return <button className="pals few" onClick={() => pick([{ icon: <PiShareNetworkBold />, label: 'أرسل رابطك', do: send }, { icon: <PiQrCodeBold />, label: 'رمزي', do: code }, { icon: <PiMagnifyingGlassBold />, label: 'ابحث باليوزر', do: () => go('friends', { tab: 'add' }) }], 'أضف أصدقاءك')}>{face}<span><b>باقي أصدقائك وينهم؟</b><small>أرسل لهم رابطك ويضيفونك</small></span><PiCaretLeftBold /></button>;
   return <section className="pals">{face}<div><b>بلينك أحلى مع أصدقائك</b><small>أرسل لهم رابطك، أو خلهم يصورون رمزك ويضيفونك.</small></div><div className="two"><Btn icon={<PiShareNetworkBold />} onClick={send}>أرسل رابطك</Btn><Btn cls="soft" icon={<PiQrCodeBold />} onClick={code}>رمزي</Btn></div></section>;
 }
 export function Chats({ here }) {

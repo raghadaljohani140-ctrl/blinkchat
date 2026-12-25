@@ -19,4 +19,6 @@ export function odds(me) { // → how likely a blink is to come early for this p
   for (const r of all("SELECT t.story, t.tag FROM story_tags t JOIN tastes w ON w.user=? AND w.what='t:'||t.tag", me)) tags.set(r.story, (tags.get(r.story) || 0) + T.get('t:' + r.tag));
   return (s) => clamp(Math.exp(((T.get(`u:${s.user}`) || 0) + (T.get(`p:${s.place}`) || 0) + (T.get(`k:${s.kind}`) || 0) + clamp(tags.get(s.id) || 0, -4, 4)) / 3), 0.1, 6);
 }
+// how much of it people stay for, whoever they are: after some of them it tells a good one from a dull one. Until then every blink has the same chance
+export const fine = (r) => clamp(((r.stayed + 3) / (r.plays + 5) / 0.6) ** 1.5, 0.3, 2.5);
 export const forgetTaste = (me) => run('DELETE FROM tastes WHERE user=?', me);

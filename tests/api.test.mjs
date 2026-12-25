@@ -111,6 +111,14 @@ test('explore learns: a pass, a like, «not for me», #words and passing on to m
   await me.ok(me.post(`/api/stories/${y.id}/less`)); let off = 0, seed = '', ids = []; for (;;) { const p = await me.get(`/api/explore?off=${off}${seed}`); ids.push(...p.list.map((s) => s.id)); if (!p.more) break; off = p.next; seed = '&seed=' + p.seed; } assert.ok(ids.includes(x.id) && !ids.includes(y.id)); mine = (await me.get('/api/me/export')).explore; assert.ok(mine.find((t) => t.what === '@maker1').score < 0);
   await me.ok(me.del('/api/me/taste')); eq((await me.get('/api/me/export')).explore.length, 0); await w.ok(w.del(`/api/stories/${x.id}`)); eq((await me.get('/api/tags')).list.find((t) => t.tag === 'شتاء_المدينه'), undefined);
 });
+test('explore puts what people stay for before what they skip', async () => {
+  const Q = await startServer({ SIGNUPS_PER_HOUR: '1000', POOL_MS: '0' }), w = await join(Q.base, 'finemaker'), z = await join(Q.base, 'finemaker2'), mk = async (who) => { const f = await who.upload(jpeg()); return (await who.ok(who.post('/api/stories', { media: f.id, audience: 'public' }))).story.id; };
+  try {
+    const good = await mk(w), dull = await mk(z); for (let i = 0; i < 12; i++) { const p = await join(Q.base, 'fineview' + i); for (const [id, part] of [[good, 1], [dull, 0.05]]) { await p.ok(p.post(`/api/stories/${id}/view`)); for (let k = 0; k < 2; k++) await p.ok(p.post(`/api/stories/${id}/watched`, { part, secs: part * 9 })); } }
+    const d = new DatabaseSync(path.join(Q.dir, 'blinkchat.db')), row = (id) => d.prepare('SELECT plays, stayed FROM stories WHERE id=?').get(id); eq(row(good).plays, 12, 'each person once'); eq(Math.round(row(good).stayed), 12); assert.ok(row(dull).stayed < 1); d.close();
+    const me = await join(Q.base, 'finenew'); let first = 0; for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 4)); const l = (await me.ok(me.get('/api/explore'))).list; eq(l.length, 2, 'it is not hidden'); if (l[0].id === good) first++; } assert.ok(first >= 28, `${first} of 40`);
+  } finally { await Q.stop(); Q.wipe(); }
+});
 test('explore pulled down: something other than what was on the screen, every time', async () => {
   const Q = await startServer({ SIGNUPS_PER_HOUR: '1000' }), w = await join(Q.base, 'pullmaker'), z = await join(Q.base, 'pullmaker2'), me = await join(Q.base, 'puller'), mk = async (who) => { const f = await who.upload(jpeg()); return (await who.ok(who.post('/api/stories', { media: f.id, audience: 'public' }))).story.id; }, nap = () => new Promise((r) => setTimeout(r, 6));
   try {

@@ -3,7 +3,7 @@ import { bad, dayOf, dayStr, fail, fold, int, json, km, money, notFound, now, nu
 import { DEL, GET, PATCH, POST } from '../lib/http.js';
 import { S } from '../lib/settings.js';
 import * as media from '../lib/media.js';
-import { adEvent, adView, dayBudget, daysOf, engage, matches, running } from '../lib/adserver.js';
+import { adEvent, adView, dayBudget, daysOf, engage, matches, quiet, running } from '../lib/adserver.js';
 import { areFriends, card, isPlus, owner, user } from '../lib/people.js';
 import { emit } from '../lib/live.js';
 import { note } from '../lib/notify.js';
@@ -36,7 +36,7 @@ POST('/api/ads/:id/alerts', (c) => { const a = find(c), had = one('SELECT 1 FROM
 
 // ---- the advertiser's side
 const mineView = (a) => ({ id: a.id, type: a.type, title: a.title, body: a.body, kind: a.kind, media: media.info(a.media), category: a.category, cta: a.cta, url: a.url, place: a.place, cities: json(a.cities, []), gender: a.gender, ageMin: a.age_min, ageMax: a.age_max, interests: json(a.interests, []),
-  budgetKind: a.budget_kind, budget: a.budget, starts: dayStr(a.starts), ends: dayStr(a.ends), state: a.state === 'active' && a.starts > dayOf() ? 'soon' : a.state, note: a.note, spent: money(a.spent), views: a.views, clicks: a.clicks, likes: a.likes, shares: a.shares, at: a.created_at, total: money(a.budget_kind === 'daily' ? a.budget * daysOf(a) : a.budget) });
+  budgetKind: a.budget_kind, budget: a.budget, starts: dayStr(a.starts), ends: dayStr(a.ends), state: a.state === 'active' && a.starts > dayOf() ? 'soon' : a.state, quiet: quiet(a), note: a.note, spent: money(a.spent), views: a.views, clicks: a.clicks, likes: a.likes, shares: a.shares, at: a.created_at, total: money(a.budget_kind === 'daily' ? a.budget * daysOf(a) : a.budget) });
 function fields(c, m, cur) {
   const b = c.body, r = S().ads, f = {};
   f.type = oneOf(b.type, AD_TYPES); f.title = text(b.title, 60, { min: 3, name: 'عنوان الإعلان' }); f.body = text(b.body, 300, { name: 'نص الإعلان', lines: true }); f.category = oneOf(b.category, AD_CATS, 'other');
@@ -65,7 +65,7 @@ POST('/api/my/ads/reach', (c) => {
   return { people, total: sum, views: Math.floor(sum / S().ads.cpm * 1000), days: Math.max(1, ends - starts + 1) };
 });
 POST('/api/my/ads', { flag: 'ads', limit: [30, 86400] }, (c) => {
-  const m = needActive(c), f = fields(c, m), auto = !S().review.ads;
+  const m = needActive(c), f = fields(c, m), auto = !S().review.ads || c.user.admin_role === 'owner';
   const id = tx(() => { const id = Number(run('INSERT INTO ads(owner,type,title,starts,ends,state,created_at,approved_at) VALUES(?,?,?,?,?,?,?,?)', c.me, f.type, f.title, f.starts, f.ends, auto ? 'active' : 'review', now(), auto ? now() : null).lastInsertRowid); const k = Object.keys(f); run(`UPDATE ads SET ${k.map((x) => x + '=?').join(', ')} WHERE id=?`, ...k.map((x) => f[x]), id); media.link(f.media, 'ad', id); return id; });
   const o = owner(); if (o && !auto) emit(o.id, 'admin', { what: 'ad' }); count('ad', 1, dayOf());
   return { ad: mineView(one('SELECT * FROM ads WHERE id=?', id)) };
@@ -83,7 +83,7 @@ PATCH('/api/my/ads/:id', (c) => {
   const f = fields(c, null, a), k = Object.keys(f), again = ['title', 'body', 'url', 'cta', 'media', 'type'].some((x) => x in f && f[x] !== a[x]);
   run(`UPDATE ads SET ${k.map((x) => x + '=?').join(', ')} WHERE id=?`, ...k.map((x) => f[x]), a.id); if (f.media) media.relink(f.media, 'ad', a.id);
   // new wording or a new picture goes through review again
-  if (S().review.ads && again) run("UPDATE ads SET state='review', note=NULL WHERE id=?", a.id); else if (a.state === 'rejected') run("UPDATE ads SET state='review', note=NULL WHERE id=?", a.id);
+  if (S().review.ads && again && c.user.admin_role !== 'owner') run("UPDATE ads SET state='review', note=NULL WHERE id=?", a.id); else if (a.state === 'rejected') run("UPDATE ads SET state='review', note=NULL WHERE id=?", a.id);
   return { ad: mineView(own(c)) };
 });
 DEL('/api/my/ads/:id', (c) => { const a = own(c); media.unlink('ad', a.id); run('DELETE FROM ads WHERE id=?', a.id); return { ok: true }; });

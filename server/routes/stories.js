@@ -10,7 +10,7 @@ import { fxRule } from './chats.js';
 import { can } from '../lib/auth.js';
 import { S } from '../lib/settings.js';
 import { between, gapOf } from '../lib/adserver.js';
-import { learn, odds, tagsIn, watchedPoints } from '../lib/taste.js';
+import { fine, learn, odds, tagsIn, watchedPoints } from '../lib/taste.js';
 import { brief, find as findSound, isOpen, keepVoice, partSound, soundView, useOf, used } from '../lib/sounds.js';
 import * as talk from '../lib/talk.js';
 import { mostWatched, pool, stale, trend } from '../lib/pool.js';
@@ -117,21 +117,22 @@ GET('/api/stories/of/:user', { flag: 'stories' }, (c) => {
 });
 
 // ---- explore: whoever comes in finds what everybody is watching, what is new, and what chance picks, in turns: one of each, again and again. What the
-// person has not watched comes first. What they like, what others liked and a boosted blink have better odds (lib/taste.js). Every visit is another
+// person has not watched comes first. What they like, what people stay for to the end, their own city, what others liked and a boosted blink have better
+// odds (lib/taste.js). Every visit is another
 // mix; it hangs on the moment it began (the seed), so going on through it shows nothing twice. gone: what was on their screen a moment ago, the
 // latest first. It comes after everything else, the longest ago first, so another pull always brings something other than what they were looking at.
 const dice = (id, seed) => { let h = Math.imul(id ^ (seed % 4294967296), 2654435761) ^ Math.floor(seed / 4294967296); h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function mix(me, seed, gone, need) { // need: how many of them are asked for; what would come after that is not worked out
-  const t = now(), likes = odds(me), all_ = pool(t), past = new Map(gone.map((id, i) => [id, i])), by = new Map(), mine = new Map(), rows = [], out = [], used = new Set();
+  const t = now(), likes = odds(me), city = user(me)?.city, all_ = pool(t), past = new Map(gone.map((id, i) => [id, i])), by = new Map(), mine = new Map(), rows = [], out = [], used = new Set();
   for (const v of all('SELECT story, first_at, last_at, hidden FROM story_views WHERE user=? AND story>=?', me, all_.at(-1)?.id || 0)) mine.set(v.story, v);
   for (const r of all(`SELECT r.story, r.user FROM reposts r WHERE r.at<=?1 AND r.at>?1-86400000*3 AND r.user<>?2 AND (r.user IN (SELECT target FROM follows WHERE user=?2) OR r.user IN (SELECT CASE WHEN a=?2 THEN b ELSE a END FROM friends WHERE state='accepted' AND (a=?2 OR b=?2))) ORDER BY r.at`, seed, me)) by.set(r.story, r.user); // what my people passed on
   for (const r of all_) {
     const v = mine.get(r.id); if (r.at > seed || (r.until && r.until <= t) || v?.hidden) continue;
-    const u = dice(r.id, seed), age = (seed - r.at) / HOUR, last = past.has(r.id) ? 2 : (v && v.first_at < seed) || (r.user === me && age > 0.2) ? 1 : 0, odd = likes(r) * (r.boost > seed ? 5 : 1) * (by.has(r.id) ? 4 : 1);
+    const u = dice(r.id, seed), age = (seed - r.at) / HOUR, last = past.has(r.id) ? 2 : (v && v.first_at < seed) || (r.user === me && age > 0.2) ? 1 : 0, good = fine(r), odd = likes(r) * good * (city && r.city === city ? 1.4 : 1) * (r.boost > seed ? 5 : 1) * (by.has(r.id) ? 4 : 1);
     let luck = -Math.log(1 - u) / (odd * (1 + Math.min(1.5, r.warm / (r.views + 12))));
     if (last === 1) luck /= 1 + Math.min(48, v ? (seed - v.last_at) / HOUR : 6); // the longer ago it was watched, the sooner it may come back
-    if (last === 2) { const i = past.get(r.id); luck = i ? -(i + u * 3) : 1; } // the one that was on the screen just now is the very last
-    rows.push({ id: r.id, user: r.user, last, luck, heat: ((r.warm + r.views * 0.2) / (age + 3)) * odd * (0.6 + u * 0.8), born: r.at + (u - 0.5) * 2 * HOUR, isNew: age < 6, isHot: r.warm >= 3 || r.views >= 10 });
+    if (last === 2) { const i = past.get(r.id), rest = Math.max(1, Math.floor(gone.length / 3)); luck = i >= rest ? luck - 1e4 : 1 - i / rest; } // what was on the screen just now is the very last, and the few before it are left out for a while; the others come by chance, not in the order they were in
+    rows.push({ id: r.id, user: r.user, last, luck, heat: ((r.warm + r.views * 0.2) / (age + 3)) * odd * (0.6 + u * 0.8), born: r.at + (u - 0.5) * 2 * HOUR, isNew: age < 6 && good > 0.5, isHot: r.warm >= 3 || r.views >= 10 });
   }
   const first = Math.floor(dice(me, seed) * 3); // whose turn it is to begin
   for (const last of [0, 1, 2]) {
@@ -183,6 +184,7 @@ POST('/api/stories/:id/view', { limit: [600, 60] }, (c) => {
 });
 POST('/api/stories/:id/watched', { limit: [600, 60] }, (c) => { // sent when the person goes on: how much of it they stayed for
   const s = find(c), part = Math.max(0, Math.min(5, Number(c.body.part) || 0)), secs = Math.max(0, Math.min(600, Number(c.body.secs) || 0)); if (s.user === c.me) return { ok: true };
+  if (s.audience === 'public' && one('SELECT 1 FROM story_views WHERE story=? AND user=? AND watched IS NULL', s.id, c.me)) run('UPDATE stories SET plays=plays+1, stayed=stayed+? WHERE id=?', Math.min(1.5, part), s.id); // the first time each person sees it
   run('UPDATE story_views SET watched=MAX(COALESCE(watched,0),?) WHERE story=? AND user=?', part, s.id, c.me); learn(c.me, s, watchedPoints(part, secs)); return { ok: true };
 });
 POST('/api/stories/:id/shot', { limit: [20, 60] }, (c) => { const s = find(c); if (s.user !== c.me && s.audience !== 'public') run('UPDATE story_views SET shot_at=COALESCE(shot_at,?) WHERE story=? AND user=?', now(), s.id, c.me); return { ok: true }; }); // a picture was taken of the screen: its owner sees it in the list of who watched. What is public anybody may keep

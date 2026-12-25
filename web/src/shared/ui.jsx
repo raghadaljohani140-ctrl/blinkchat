@@ -33,6 +33,7 @@ export function sheet(render, opt = {}) {
 }
 const open = () => top.get().sheets.filter((x) => !x.bye);
 export const sheetsOpen = () => open().length;
+export const useSheetsOpen = () => top.use(() => open().length > 0);
 export const closeSheets = () => top.set({ sheets: [] });
 export const closeTop = () => { const s = open().at(-1); if (s && !s.stuck) s.close(undefined); return !!s; };
 export const pick = (options, title) => sheet((close) => <div className="menu">{title && <div className="menu-t">{title}</div>}{options.filter(Boolean).map((o, i) => <button key={i} className={cx('menu-i', o.danger && 'danger')} onClick={() => { close(o.value ?? i); o.do?.(); }}>{o.icon && <span className="menu-ic">{o.icon}</span>}<span>{o.label}{o.sub && <small>{o.sub}</small>}</span>{o.on && <PiCheckBold className="menu-ok" />}</button>)}<button className="btn soft wide" onClick={() => close()}>إلغاء</button></div>);

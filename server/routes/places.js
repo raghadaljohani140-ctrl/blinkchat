@@ -151,7 +151,7 @@ export function needActive(c) { const m = needMerchant(c); if (m.state !== 'live
 POST('/api/merchant', { limit: [10, 86400] }, (c) => {
   const old = merchant(c.me); if (old && old.state !== 'rejected') fail(409, 'exists', 'عندك حساب تاجر'); if (c.user.admin_role && c.user.admin_role !== 'owner') bad('استخدم حساب ثاني للتاجر');
   const b = c.body, f = placeFields({ ...b, name: b.business }), claim = b.place ? one("SELECT * FROM places WHERE id=? AND state='live' AND owner IS NULL", int(b.place, 1, 1e12)) : null;
-  const cover = media.take(c, b.cover, ['image'], { optional: true }), logo = media.take(c, b.logo, ['image'], { optional: true }), live = !S().review.merchants;
+  const cover = media.take(c, b.cover, ['image'], { optional: true }), logo = media.take(c, b.logo, ['image'], { optional: true }), live = !S().review.merchants || c.user.admin_role === 'owner'; /* nobody else could look at it */
   tx(() => {
     let pid = claim?.id || old?.place;
     if (!claim) {

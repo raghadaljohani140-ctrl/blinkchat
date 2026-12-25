@@ -3,7 +3,7 @@ import { PiCheckCircleFill, PiWarningCircleFill, PiEyeBold, PiEyeSlashBold, PiSh
 import { api } from '../shared/api.js';
 import { Avatar, Back, Btn, Field, IconBtn, In, Logo, Seg, clearToasts, oops, toast, tryIt, sheet, Face } from '../shared/ui.jsx';
 import { cx, digits, ymd } from '../shared/util.js';
-import { setMe, start, useConfig } from './state.js';
+import { bus, setMe, start, useConfig } from './state.js';
 import { nav } from './nav.jsx';
 import { Legal } from './legal.jsx';
 import { Door, Ways, firstName, useDoor } from './door.jsx';
@@ -12,16 +12,16 @@ export function NameCheck({ value, onChange, onState, mine }) {
   const [r, set] = useState(null), t = useRef();
   useEffect(() => { clearTimeout(t.current); onState?.(null); const v = value.trim(); if (!v) { set(null); return undefined; } set((x) => (x?.name === v.toLowerCase() ? x : { busy: true })); t.current = setTimeout(() => api('/api/names/check?name=' + encodeURIComponent(v)).then((x) => { set(x); onState?.(x); }).catch(() => set(null)), 280); return () => clearTimeout(t.current); }, [value]);
   const ok = r && !r.busy && (r.ok || (mine && r.state === 'approval')), wait = ok && !r.ok;
-  return <div className="namecheck"><div className={cx('in-wrap', r && !r.busy && (wait ? 'wait' : ok ? 'ok' : 'no'))}><input className="in ltr" value={value} onChange={(e) => onChange(digits(e.target.value).replace(/\s/g, '').toLowerCase())} placeholder="m7md" autoCapitalize="none" autoCorrect="off" spellCheck="false" maxLength={32} aria-label="اليوزر" />{r && !r.busy && (ok ? wait ? <PiClockBold /> : <PiCheckCircleFill /> : <PiWarningCircleFill />)}</div>{r && !r.busy && <div className={cx('namestate', wait ? 'wait' : ok ? 'ok' : 'no')} role="status">{ok && !wait && <PiCheckCircleFill />}{wait && <PiClockBold />}{r.message}</div>}</div>;
+  return <div className="namecheck"><div className={cx('in-wrap', r && !r.busy && (wait ? 'wait' : ok ? 'ok' : 'no'))}><input className="in ltr" value={value} onChange={(e) => onChange(digits(e.target.value).replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect="off" spellCheck="false" maxLength={32} aria-label="اليوزر" />{r && !r.busy && (ok ? wait ? <PiClockBold /> : <PiCheckCircleFill /> : <PiWarningCircleFill />)}</div>{r && !r.busy && <div className={cx('namestate', wait ? 'wait' : ok ? 'ok' : 'no')} role="status">{ok && !wait && <PiCheckCircleFill />}{wait && <PiClockBold />}{r.message}</div>}</div>;
 }
 export function Pass({ value, onChange, placeholder, auto = 'current-password', ...p }) { const [show, set] = useState(false); return <div className="in-wrap"><input className="in" type={show ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete={auto} {...p} /><button type="button" className="eye" aria-label={show ? 'إخفاء' : 'إظهار'} onClick={() => set(!show)}>{show ? <PiEyeSlashBold /> : <PiEyeBold />}</button></div>; }
 const Page = ({ title, sub, back, children }) => <div className="auth"><header>{back && <IconBtn label="رجوع" onClick={back}><Back /></IconBtn>}<Logo h={24} /></header><div className="auth-b"><h1>{title}</h1>{sub && <p className="sub">{sub}</p>}{children}</div></div>;
-const short = (p) => (p && p.length < 8 ? '8 خانات على الأقل' : undefined); // said only while it is too short
+export const short = (p) => (p && p.length < 8 ? '8 خانات على الأقل' : undefined); // said only while it is too short
 const enter = (r) => { clearToasts(); setMe(r.user); start(); history.replaceState({ d: 0 }, '', '/'); };
 
 export function Auth() {
   const [at, go] = useState(/^\/setup/.test(location.pathname) ? 'setup' : /^\/forgot/.test(location.pathname) ? 'code' : 'hello'), config = useConfig(), d = useDoor();
-  useEffect(() => { if (at === 'setup' && config?.ready) go('hello'); }, [config]);
+  useEffect(() => { if (at === 'setup' && config?.ready) go('hello'); }, [config]); useEffect(() => { bus.emit('sky'); }, [at, d]); // from the orange page to a dark one or a light one: the clock above it changes its colour (main.jsx)
   const props = { back: () => go('hello'), go, d };
   if (at === 'join') return <Join {...props} />; if (at === 'login') return <Login {...props} />; if (at === 'forgot' || at === 'code') return <Forgot direct={at === 'code'} back={() => go('login')} />; if (at === 'setup') return <Setup />;
   if (config?.ready !== false) { if (d === undefined) return <div className="boot splash"><Face cls="alive" /></div>; if (d) return <Door d={d} go={go} />; }
@@ -38,7 +38,7 @@ function Join({ back, d }) { // d: they came through somebody's link, who gets a
   return <Page title={['عرّفنا عليك', 'اختر يوزرك', 'أمّن حسابك'][step]} back={() => (step ? set(step - 1) : back())}>
     <div className="steps">{[0, 1, 2].map((i) => <i key={i} className={cx(i <= step && 'on')} />)}</div>{pal && <p className="forpal"><Avatar u={pal} s={30} now /><span>طلب صداقة إلى {firstName(pal)}</span></p>}
     <form onSubmit={(e) => { e.preventDefault(); if (ok) next(); }}>
-      {step === 0 && <><Field label="الاسم"><In value={f.name} onText={up('name')} maxLength={40} autoComplete="name" autoFocus placeholder="محمد الشهري" /></Field><Field label="تاريخ الميلاد" bad={young && `التطبيق لعمر ${min} سنة وأكبر`}><In type="date" value={f.birth} onText={up('birth')} min="1920-01-01" max={ymd()} /></Field><Field label="الجنس (اختياري)"><Seg value={f.gender} onChange={(v) => up('gender')(v === f.gender ? '' : v)} items={[{ v: 'm', label: 'ذكر' }, { v: 'f', label: 'أنثى' }]} /></Field></>}
+      {step === 0 && <><Field label="الاسم"><In value={f.name} onText={up('name')} maxLength={40} autoComplete="name" autoFocus /></Field><Field label="تاريخ الميلاد" bad={young && `التطبيق لعمر ${min} سنة وأكبر`}><In type="date" value={f.birth} onText={up('birth')} min="1920-01-01" max={ymd()} /></Field><Field label="الجنس (اختياري)"><Seg value={f.gender} onChange={(v) => up('gender')(v === f.gender ? '' : v)} items={[{ v: 'm', label: 'ذكر' }, { v: 'f', label: 'أنثى' }]} /></Field></>}
       {step === 1 && <Field label="اليوزر"><NameCheck value={f.username} onChange={up('username')} onState={setNm} /></Field>}
       {step === 2 && <><Field label="الإيميل"><In type="email" value={f.email} onText={up('email')} className="in ltr" inputMode="email" autoCapitalize="none" autoCorrect="off" autoComplete="username" placeholder="name@example.com" maxLength={120} autoFocus />{meant && <button type="button" className="link meant" onClick={() => up('email')(meant)}>تقصد <b className="ltr">{meant}</b>؟</button>}</Field><Field label="كلمة المرور" hint={short(f.pass)}><Pass value={f.pass} onChange={up('pass')} auto="new-password" /></Field><Field label="رقم الجوال (اختياري)"><In type="tel" value={f.phone} onText={up('phone')} className="in ltr" autoComplete="tel" placeholder="05xxxxxxxx" maxLength={20} /></Field><label className="check"><input type="checkbox" checked={f.terms} onChange={(e) => up('terms')(e.target.checked)} /><span>أوافق على <button type="button" onClick={() => sheet(() => <Legal page="terms" />, { tall: true })}>شروط الاستخدام</button> و<button type="button" onClick={() => sheet(() => <Legal page="privacy" />, { tall: true })}>سياسة الخصوصية</button></span></label></>}
       <Btn cls="wide" type="submit" disabled={!ok} onClick={(e) => { e.preventDefault(); return next(); }}>{step < 2 ? 'التالي' : 'إنشاء الحساب'}</Btn>
