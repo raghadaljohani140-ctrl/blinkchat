@@ -232,6 +232,11 @@ const WAS = "CASE WHEN json_valid(prefs) THEN json_extract(prefs,'$.story.sound'
 }
 db.exec("CREATE TABLE IF NOT EXISTS saved(id TEXT PRIMARY KEY, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, used_at INTEGER NOT NULL, agent TEXT NOT NULL DEFAULT '', ip TEXT NOT NULL DEFAULT '')"); db.exec('CREATE INDEX IF NOT EXISTS saved_user ON saved(user)'); // accounts that a phone may sign in again with one touch (lib/auth.js)
 db.exec('CREATE TABLE IF NOT EXISTS sound_uses(sound INTEGER NOT NULL REFERENCES sounds(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, at INTEGER NOT NULL, PRIMARY KEY(sound,user)) WITHOUT ROWID'); // who has put a sound under a public blink
+// who had a sound under a blink that is over by now: it still speaks for the sound for a week (lib/sounds.js, rising). It begins with what is known of the last one
+if (!val("SELECT 1 FROM sqlite_master WHERE name='sound_days'")) {
+  db.exec('BEGIN; CREATE TABLE sound_days(sound INTEGER NOT NULL REFERENCES sounds(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, at INTEGER NOT NULL, PRIMARY KEY(sound,user)) WITHOUT ROWID;');
+  run('INSERT INTO sound_days(sound,user,at) SELECT sound, user, MAX(at) FROM (SELECT sound, user, at FROM sound_uses UNION ALL SELECT sound, user, created_at FROM memories WHERE sound IS NOT NULL) WHERE at>? AND sound IN (SELECT id FROM sounds) GROUP BY sound, user', Date.now() - 7 * 86400000); db.exec('COMMIT');
+}
 // heavy files on their way to the store (lib/store.js): what waits, what is to be deleted there, and what of it still lies here
 db.exec('CREATE TABLE IF NOT EXISTS store_todo(id TEXT PRIMARY KEY, at INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID; CREATE TABLE IF NOT EXISTS store_gone(id TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID; CREATE TABLE IF NOT EXISTS store_here(id TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID;');
 // the ten most watched people (lib/ten.js): how often each was watched on each day, and who held which place when the day ended. It begins with what is known

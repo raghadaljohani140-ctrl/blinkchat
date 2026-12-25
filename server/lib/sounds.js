@@ -2,7 +2,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT } from '../config.js';
+import { ROOT, cfg } from '../config.js';
 import { all, one, run, tx, val } from '../db.js';
 import { DAY, bad, fail, fold, json, notFound, now, num } from './util.js';
 import * as media from './media.js';
@@ -49,6 +49,15 @@ export function used(c, u, open, voice) {
   if (!u || !open) return; const s = u.s; if (s.owner === c.me) { if (typeof voice === 'boolean') free(s.id, voice); else if (!s.open && !s.lock && prefs(c.user).story.voice) run('UPDATE sounds SET open=1 WHERE id=?', s.id); return; }
   run('UPDATE sounds SET uses=uses+1 WHERE id=?', s.id); if (run('INSERT OR IGNORE INTO sound_uses(sound,user,at) VALUES(?,?,?)', s.id, c.me, now()).changes && s.owner) note(s.owner, 'sound', { actor: c.me, title: 'استخدم صوتك', body: s.title, link: `/sound/${s.id}` });
 }
+// What people take up now, the one that most of them have first: how many different people put it under a blink within seven days, for friends or for everybody, its maker
+// among them. Ten times by one person is one. Of two that are even the one used last comes first. What nobody uses any more goes down by itself
+const WEEK = 7 * DAY; let up = [], upAt = 0, upTill = 0;
+export function rising(t = now()) {
+  if (t >= upAt && t < upTill) return up; const from = performance.now();
+  up = all(`SELECT x.sound, COUNT(*) AS n, MAX(x.at) AS last FROM (SELECT sound, user, MAX(at) AS at FROM (SELECT sound, user, created_at AS at FROM stories WHERE sound IS NOT NULL AND state='live' AND audience<>'none' AND created_at>?1 UNION ALL SELECT sound, user, at FROM sound_days WHERE at>?1) GROUP BY sound, user) x
+    JOIN sounds s ON s.id=x.sound AND s.state='live' AND s.open=1 JOIN users u ON u.id=x.user AND u.state='active' GROUP BY x.sound ORDER BY n DESC, last DESC LIMIT 400`, t - WEEK).map((r) => r.sound); upAt = t; upTill = t + cfg.poolMs * Math.max(1, Math.floor((performance.now() - from) / 50)); return up;
+}
+export const wasUnder = (s) => s.sound && s.audience !== 'none' && run('INSERT INTO sound_days(sound,user,at) VALUES(?,?,?) ON CONFLICT(sound,user) DO UPDATE SET at=MAX(at,excluded.at)', s.sound, s.user, s.created_at); // the blink is over
 export const users = (id) => all("SELECT u.id FROM sound_uses x JOIN users u ON u.id=x.user AND u.state='active' WHERE x.sound=? ORDER BY x.at DESC LIMIT 60", id).map((r) => card(user(r.id)));
 export const find = (id, me, u) => { const s = one('SELECT * FROM sounds WHERE id=?', Math.trunc(Number(id)) || 0); if (!s || ((s.state !== 'live' || (s.owner !== me && !isOpen(s))) && !can(u, 'content'))) notFound('الصوت غير موجود'); return s; };
 export function dropSound(s) { if (s.key) bad('هذا من أصوات التطبيق، تقدر تخفيه'); media.unlink('sound', s.id); run('DELETE FROM sounds WHERE id=?', s.id); }

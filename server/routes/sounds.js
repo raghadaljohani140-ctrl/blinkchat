@@ -2,17 +2,18 @@ import { all, marks, one, run, val } from '../db.js';
 import { DAY, denied, fail, fold, int, like, notFound, now, num, oneOf, text } from '../lib/util.js';
 import { DEL, GET, PATCH, POST } from '../lib/http.js';
 import * as media from '../lib/media.js';
-import { KINDS, credits, dropSound, find, free, soundView, users, wave } from '../lib/sounds.js';
+import { KINDS, credits, dropSound, find, free, rising, soundView, users, wave } from '../lib/sounds.js';
 import { blockedIds } from '../lib/people.js';
 import { audit } from './admin.js';
 
-// ---- the sounds somebody can choose from: what is used most, what is new, what they kept and what they made themselves
+// ---- the sounds somebody can choose from: what people take up this week (and after it the app's own, as they were put in order), what is new, what they kept and what they made themselves
 GET('/api/sounds', { flag: 'stories' }, (c) => {
-  const tab = oneOf(c.query.tab || 'hot', ['hot', 'new', 'mine', 'saved'], 'hot'), cat = oneOf(c.query.cat || '', ['', ...KINDS], ''), q = fold(c.query.q || ''), off = int(c.query.off, 0, 4000, 0), out = blockedIds(c.me), a = []; let w = "s.state='live'", by = 's.uses DESC, s.key IS NULL, s.rank, s.created_at DESC, s.id DESC', join = '';
+  const tab = oneOf(c.query.tab || 'hot', ['hot', 'new', 'mine', 'saved'], 'hot'), cat = oneOf(c.query.cat || '', ['', ...KINDS], ''), q = fold(c.query.q || ''), off = int(c.query.off, 0, 4000, 0), out = blockedIds(c.me), a = []; let w = "s.state='live'", by = 's.key IS NULL, s.rank, s.created_at DESC, s.id DESC', join = '';
   if (tab === 'mine') { w += ' AND s.owner=? AND s.picked=1'; a.push(c.me); by = 's.id DESC'; } else if (tab === 'saved') { join = 'JOIN sound_saves v ON v.sound=s.id AND v.user=?'; a.push(c.me); w += ' AND (s.open=1 OR s.owner=?)'; a.push(c.me); by = 'v.at DESC'; } else w += ' AND s.open=1'; if (tab !== 'mine') { w += ' AND (s.owner IS NULL OR s.owner=? OR EXISTS (SELECT 1 FROM users o WHERE o.id=s.owner AND o.open=1))'; a.push(c.me); }
   if (tab === 'new') by = 's.created_at DESC, s.id DESC'; if (cat) { w += ' AND s.cat=?'; a.push(cat); } if (q) { w += " AND (s.search LIKE ? ESCAPE '\\' OR s.owner IN (SELECT id FROM users WHERE search LIKE ? ESCAPE '\\'))"; a.push(like(q), like(q)); }
   if (out.length) { w += ` AND (s.owner IS NULL OR s.owner NOT IN (${marks(out)}))`; a.push(...out); }
-  const rows = all(`SELECT s.* FROM sounds s ${join} WHERE ${w} ORDER BY ${by} LIMIT 31 OFFSET ?`, ...a, off); return { list: rows.slice(0, 30).map((s) => soundView(s, c.me)), more: rows.length > 30, next: off + 30 };
+  const up = tab === 'hot' ? rising() : [], at = new Map(up.map((id, i) => [id, i])), first = up.length ? all(`SELECT s.* FROM sounds s WHERE ${w} AND s.id IN (${marks(up)})`, ...a, ...up).sort((x, y) => at.get(x.id) - at.get(y.id)) : [];
+  const then = first.length ? ` AND s.id NOT IN (${marks(first)})` : '', rows = [...first.slice(off, off + 31), ...all(`SELECT s.* FROM sounds s ${join} WHERE ${w}${then} ORDER BY ${by} LIMIT 31 OFFSET ?`, ...a, ...first.map((s) => s.id), Math.max(0, off - first.length))].slice(0, 31); return { list: rows.slice(0, 30).map((s) => soundView(s, c.me)), more: rows.length > 30, next: off + 30 };
 });
 GET('/api/sounds/credits', () => ({ list: credits() }));
 GET('/api/sounds/:id', { flag: 'stories' }, (c) => { const s = find(c.params.id, c.me, c.user); return { sound: soundView(s, c.me), people: s.owner === c.me ? users(s.id) : undefined }; });

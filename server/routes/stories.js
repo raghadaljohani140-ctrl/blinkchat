@@ -11,7 +11,7 @@ import { can } from '../lib/auth.js';
 import { S } from '../lib/settings.js';
 import { between, gapOf } from '../lib/adserver.js';
 import { fine, learn, odds, tagsIn, watchedPoints } from '../lib/taste.js';
-import { brief, find as findSound, isOpen, keepVoice, partSound, soundView, useOf, used } from '../lib/sounds.js';
+import { brief, find as findSound, isOpen, keepVoice, partSound, soundView, useOf, used, wasUnder } from '../lib/sounds.js';
 import * as talk from '../lib/talk.js';
 import { mostWatched, pool, stale, trend } from '../lib/pool.js';
 import { ten, watched } from '../lib/ten.js';
@@ -277,7 +277,7 @@ POST('/api/memories', { limit: [60, 600] }, (c) => {
 });
 DEL('/api/memories/:id', (c) => { const m = one('SELECT * FROM memories WHERE id=? AND user=?', int(c.params.id, 1, 1e12), c.me); if (!m) notFound(); media.unlink('memory', m.id); run('DELETE FROM memories WHERE id=?', m.id); return { ok: true }; });
 // a memory can be sent or published again without uploading it twice
-export function expireStories() { const rows = all("SELECT * FROM stories WHERE expires_at IS NOT NULL AND expires_at<? LIMIT 1000", now()); for (const s of rows) dropStory(s, s.state === 'live'); return rows.length; }
+export function expireStories() { const rows = all("SELECT * FROM stories WHERE expires_at IS NOT NULL AND expires_at<? LIMIT 1000", now()); for (const s of rows) { if (s.state === 'live') wasUnder(s); dropStory(s, s.state === 'live'); } return rows.length; }
 
 GET('/api/stats', (c) => {
   const d = dayOf(), t = now() - 30 * DAY;

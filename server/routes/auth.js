@@ -290,7 +290,7 @@ GET('/api/me/export', { limit: [4, 3600] }, (c) => {
 export function eraseUser(id) {
   tx(() => {
     const files = all('SELECT id FROM media WHERE owner=?', id).map((r) => r.id), rated = all('SELECT place FROM reviews WHERE user=?', id), said = all('SELECT DISTINCT story FROM story_comments WHERE user=?', id), liked = all('SELECT DISTINCT comment FROM comment_likes WHERE user=?', id);
-    for (const t of ['push_subs', 'codes', 'name_requests', 'follows', 'memories', 'checkins', 'reviews', 'place_follows', 'place_saves', 'locations', 'notes', 'tickets', 'ad_saves', 'ad_likes', 'ad_alerts', 'stories', 'story_comments', 'members', 'blocks', 'story_views', 'story_likes', 'snap_views', 'saved_msgs', 'ad_seen', 'sound_saves', 'comment_likes', 'talk_seen', 'ten_views', 'ten_held']) run(`DELETE FROM ${t} WHERE user=?`, id);
+    for (const t of ['push_subs', 'codes', 'name_requests', 'follows', 'memories', 'checkins', 'reviews', 'place_follows', 'place_saves', 'locations', 'notes', 'tickets', 'ad_saves', 'ad_likes', 'ad_alerts', 'stories', 'story_comments', 'members', 'blocks', 'story_views', 'story_likes', 'snap_views', 'saved_msgs', 'ad_seen', 'sound_saves', 'sound_days', 'comment_likes', 'talk_seen', 'ten_views', 'ten_held']) run(`DELETE FROM ${t} WHERE user=?`, id);
     run('DELETE FROM sounds WHERE owner=?', id); const h = one('SELECT id FROM convs WHERE pair=?', pair(host(), id).join(':')); if (h) { all('SELECT * FROM messages WHERE conv=?', h.id).forEach(dropMedia); run('DELETE FROM convs WHERE id=?', h.id); } // the greeting has the name in it
     run('DELETE FROM follows WHERE target=?', id); run('DELETE FROM friends WHERE a=? OR b=?', id, id);
     run("UPDATE messages SET body='', media=NULL, meta='{}', deleted=1 WHERE sender=?", id);
