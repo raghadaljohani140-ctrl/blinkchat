@@ -1,12 +1,12 @@
 // Explore, the way Snapchat does its Spotlight: one blink fills the screen, and pushing it up brings the next. What everybody watches, what is new and
 // what chance picks come in turns (the server mixes them), and what somebody watches, likes or skips bends the next mix.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { PiArrowClockwiseBold, PiDotsThreeBold, PiEyeFill, PiHeartFill, PiImageBrokenBold, PiMapPinFill, PiPlayFill, PiSpeakerHighFill, PiSpeakerSlashFill } from 'react-icons/pi';
-import { api, media, mediaOf } from '../shared/api.js';
+import { PiArrowClockwiseBold, PiDotsThreeBold, PiEyeFill, PiHeartFill, PiImageBrokenBold, PiMapPinFill, PiPlayFill, PiSpeakerHighFill, PiSpeakerSlashFill, PiWifiSlashBold } from 'react-icons/pi';
+import { api, media, mediaOf, noLine } from '../shared/api.js';
 import { createStore } from '../shared/store.js';
-import { Avatar, Btn, Name, Spin, sheetsOpen, toast, useHold, useSheetsOpen } from '../shared/ui.jsx';
+import { Avatar, Btn, Name, Spin, oops, sheetsOpen, toast, useHold, useSheetsOpen } from '../shared/ui.jsx';
 import { buzz, ago, cx, n, native, uid } from '../shared/util.js';
-import { bus, me } from './state.js';
+import { bus, line, me } from './state.js';
 import { go } from './nav.jsx';
 import { Shot, Under, Words, unpack, useGot, wide } from './bits.jsx';
 import { NoAds, openCta, sawAd } from './adbits.jsx';
@@ -49,19 +49,19 @@ export function useMix(tab) {
 
 const PIC = 6; // seconds that a picture stays
 const Blink = memo(function Blink({ s, k: mark, on, near, away, got, drop, over, onward }) { // over: something lies over the page, or there is nothing else: it plays again
-  const video = s.kind === 'video', heard = video || !!s.sound, mine = s.user.id === me()?.id, snd = loud.use((x) => x.on), [busy, setB] = useState(true), [lost, setLost] = useState(false), [turn, setTurn] = useState(0), [still, setStill] = useState(false), [t, setT] = useState(0), [hearts, setH] = useState([]), w = useRef({}), last = useRef(0), tick = useRef(0);
+  const video = s.kind === 'video', heard = video || !!s.sound, mine = s.user.id === me()?.id, snd = loud.use((x) => x.on), net = line.use((x) => x.on), [busy, setB] = useState(true), [lost, setLost] = useState(false), [turn, setTurn] = useState(0), [still, setStill] = useState(false), [t, setT] = useState(0), [hearts, setH] = useState([]), w = useRef({}), last = useRef(0), tick = useRef(0);
   useEffect(() => { // it counts as watched after a moment; how much of it was watched is told when the person goes on
     if (!on) return undefined; const x = (w.current = { best: 0, rounds: 0, was: 0 }), t0 = performance.now(), k = setTimeout(() => { s.seen = true; if (!mine) api(`/api/stories/${s.id}/view`, {}).catch(() => {}); }, 900);
     return () => { clearTimeout(k); clearTimeout(tick.current); setStill(false); const secs = (performance.now() - t0) / 1000; if (!mine && secs > 0.35) api(`/api/stories/${s.id}/watched`, { secs, part: video ? x.rounds + x.best : secs / 5 }).catch(() => {}); };
   }, [on]);
-  const time = (v) => { const x = w.current; if (v < x.was - 0.5) x.rounds++; x.was = v; x.best = Math.max(x.best, v); setT(v); }, again = () => { setLost(false); setB(true); setTurn((x) => x + 1); };
+  const time = (v) => { const x = w.current; if (v < x.was - 0.5) x.rounds++; x.was = v; x.best = Math.max(x.best, v); setT(v); }, again = () => { setLost(false); setB(true); setTurn((x) => x + 1); }; useEffect(() => { if (net && lost) again(); }, [net]); // the connection is back
   const menu = () => blinkMenu(s, { mine, change: (p) => tell(s.id, p), drop: () => drop(s.id), less: true, hush: heard && snd ? () => loud.set({ on: false }) : undefined });
   const love = (e) => { const r = e.currentTarget.getBoundingClientRect(), h = { k: uid(), x: e.clientX - r.left, y: e.clientY - r.top }; setH((l) => [...l.slice(-4), h]); setTimeout(() => setH((l) => l.filter((y) => y.k !== h.k)), 900); if (s.liked) buzz(); else likeStory(s); };
   const tap = (e) => { if (e.timeStamp - last.current < 300) { last.current = 0; clearTimeout(tick.current); love(e); return; } last.current = e.timeStamp; clearTimeout(tick.current); tick.current = setTimeout(() => setStill((v) => !v), 300); }; // one tap stops it, two like it
   const hold = useHold(menu, tap), play = on && !still, next = (e) => onward(mark, e);
   useEffect(() => { if (!play || busy || over || (video && !lost)) return undefined; const k = setTimeout(next, lost ? 5000 : 1000 * Math.min(15, Math.max(PIC, s.sound?.secs || 0))); return () => clearTimeout(k); }, [play, busy, over, lost]); // a picture stays for a while, and what does not open holds nobody up
   return <div className="stage-w fb"><div className="stage"><Under m={s.media} fx={s.fx} /><Shot key={turn} m={s.media} fx={s.fx} overlay={s.overlay} sound={s.sound} cover={!wide(s.media)} play={play} near={near} away={away} loop={over} onEnd={next} muted={!snd} ok={() => setLost(true)} onReady={() => { setB(false); got(mark); }} onTime={time} />
-    <div className="f-shade" /><div className="fz" {...hold} />{busy && on && <span className="f-wait"><Spin big /></span>}{lost && <button className="f-lost" onClick={again}><PiImageBrokenBold /><b>ما انفتحت</b><small>اضغط ونجرب من جديد</small></button>}{still && <span className="f-still"><PiPlayFill /></span>}{hearts.map((h) => <PiHeartFill key={h.k} className="f-love" style={{ left: h.x, top: h.y }} />)}
+    <div className="f-shade" /><div className="fz" {...hold} />{busy && on && <span className="f-wait"><Spin big /></span>}{lost && <button className="f-lost" onClick={again}>{net ? <><PiImageBrokenBold /><b>ما انفتحت</b><small>اضغط ونجرب من جديد</small></> : <PiWifiSlashBold aria-label="ما فيه اتصال" />}</button>}{still && <span className="f-still"><PiPlayFill /></span>}{hearts.map((h) => <PiHeartFill key={h.k} className="f-love" style={{ left: h.x, top: h.y }} />)}
     <div className="f-side"><span className="f-who"><Avatar u={s.user} s={44} now onClick={() => go('user', { name: s.user.username, from: s.id })} />{!s.near && !mine && <PlusBtn u={s.user} />}</span><HeartBtn s={s} />{s.talk && s.public && <TalkBtn s={s} onClick={() => openTalk(s, (p) => tell(s.id, p))} />}
       {s.public && <><PassBtn s={s} /><SendBtn x={s} url={`/s/${s.id}`} text={s.caption} /></>}<button aria-label="خيارات" onClick={menu}><PiDotsThreeBold /></button>{heard && <Tune s={s} on={play && !busy} loud={snd} setLoud={(v) => loud.set({ on: v })} />}</div>
     <div className="f-cap"><Why s={s} /><button className="f-name" onClick={() => go('user', { name: s.user.username, from: s.id })}><b><Name u={s.user} /></b><small>{ago(s.at)}</small></button>{s.caption && <p><Words text={s.caption} /></p>}<SoundTag s={s.sound} />{s.place && <button className="place" onClick={() => go('place', { id: s.place.id })}><PiMapPinFill />{s.place.name}</button>}{mine && <small className="f-eyes"><PiEyeFill />{n(s.views)}</small>}</div>
@@ -84,9 +84,9 @@ export function Feed({ q, live, empty, again }) {
   const got = useGot(), cur = rows[at]; useLayoutEffect(() => { const b = box.current; if (b && b.scrollTop > 0) b.scrollTop = 0; }, [q.round]); useEffect(() => { now.current = cur || null; if (live && open && cur?.s) q.shown(cur.s.id); });
   useEffect(() => { if (!fall) return undefined; const t = setTimeout(() => setFall(null), 420); return () => clearTimeout(t); }, [fall]);
   useEffect(() => { const v = () => setOpen(!document.hidden); document.addEventListener('visibilitychange', v); return () => document.removeEventListener('visibilitychange', v); }, []);
-  useEffect(() => { if (rows.length && at >= rows.length - 5 && !q.end && !q.busy) q.grow(); }, [at, rows.length, q.busy, q.end]);
+  const net = line.use((x) => x.on); useEffect(() => { if (net && rows.length && at >= rows.length - 5 && !q.end && !q.busy) q.grow(); }, [at, rows.length, q.busy, q.end, net]);
   useEffect(() => { if (!live || at || !rows.length) return undefined; const t = setTimeout(q.ahead, 1300); return () => clearTimeout(t); }, [live, at, q.round, rows.length > 0]); // at the top: the next mix gets ready
-  const fresh = async () => { try { if ((await q.begin()) === false && !q.friends) toast('ما فيه غيرها للحين. أول ما ينشر أحد تطلع لك هنا.'); } catch (e) { toast(e.message || 'صار خطأ', 'bad'); } }; again.current = fresh;
+  const fresh = async () => { if (!line.get().on) return; try { if ((await q.begin()) === false && !q.friends) toast('ما فيه غيرها للحين. أول ما ينشر أحد تطلع لك هنا.'); } catch (e) { if (!noLine(e)) oops(e); } }; again.current = fresh; // pulled down without a connection: what is there stays, and nobody is told what the phone shows them already
   // What is over goes on to the next one by itself. It waits while a finger is on the page or has just been, while something lies over it, and until there is a next one. After a
   // long while without a touch it stops, and goes on at the next one
   const hand = useRef(false), wait = useRef(0), touch = useRef(Date.now()), [rest, setRest] = useState(false), sheets = useSheetsOpen(), here = useRef({}); here.current = { at, rows, end: q.end }; useEffect(() => () => clearTimeout(wait.current), []);
@@ -96,7 +96,7 @@ export function Feed({ q, live, empty, again }) {
     if (hand.current || Date.now() - touch.current < 1500 || sheetsOpen() || document.hidden || Math.abs(off(x[i])) > 2 || (i + 1 >= l.length && !end)) { wait.current = setTimeout(onward, 250, k, film); return; }
     if (Date.now() - touch.current > LONG) { touch.current = Date.now(); setRest(true); return; } b.scrollTo({ top: b.scrollTop + off(x[i + 1]), behavior: 'smooth' });
   }, []);
-  const down = () => { touch.current = Date.now(); }, scroll = (e) => { const b = e.currentTarget, i = Math.max(0, Math.round(b.scrollTop / b.clientHeight)); if (i !== at) { setAt(i); setRest(false); } }, over = sheets || rows.length < 2;
+  const down = () => { touch.current = Date.now(); }, scroll = (e) => { const b = e.currentTarget, i = Math.max(0, Math.round(b.scrollTop / b.clientHeight)); if (i !== at) { setAt(i); setRest(false); } }, over = sheets || rows.length < 2 || !net; // without a connection the one that is there plays on: the next might not come
   if (q.first) return <div className="feed"><div className="fslide mid"><Spin big /></div></div>; if (!rows.length) return <div className="feed"><div className="fslide mid">{empty}</div></div>;
   return <div className="feed" ref={box} onScroll={scroll} onPointerDown={down} onTouchStart={() => { hand.current = true; }} onTouchEnd={() => { hand.current = false; }} onTouchCancel={() => { hand.current = false; }}>{(fall ? [fall, ...rows] : rows).map((r, j) => {
     const i = fall ? j - 1 : j, off = i < 0, kept = off || (i >= at - 1 && i <= at + 2), on = !off && live && open && !rest && i === at, near = i === at ? undefined : live && open && i > at && kept && got.has(rows[i - 1].k);

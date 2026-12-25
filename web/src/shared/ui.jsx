@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { PiCaretRightBold, PiCaretLeftBold, PiCaretDownBold, PiCheckBold, PiSealCheckFill, PiStarFill, PiXBold, PiCheckCircleFill, PiProhibitBold, PiWarningCircleFill } from 'react-icons/pi';
+import { PiCaretRightBold, PiCaretLeftBold, PiCaretDownBold, PiCheckBold, PiSealCheckFill, PiStarFill, PiXBold, PiCheckCircleFill, PiProhibitBold, PiWarningCircleFill, PiWifiSlashBold } from 'react-icons/pi';
 import { createStore } from './store.js';
 import { buzz, cx } from './util.js';
-import { media } from './api.js';
+import { media, noLine } from './api.js';
 import { Character } from './character.jsx';
 import { qr, qrPath } from './qr.js';
 
@@ -23,7 +23,8 @@ export const remember = (k, v) => cache.set(k, v);
 const top = createStore({ toasts: [], sheets: [] }); let id = 0;
 export const clearToasts = () => top.set({ toasts: [] });
 export function toast(text, kind = 'ok') { const t = { id: ++id, text: String(text), kind }; top.set((s) => ({ toasts: [...s.toasts.slice(-2), t] })); setTimeout(() => top.set((s) => ({ toasts: s.toasts.filter((x) => x.id !== t.id) })), Math.min(6000, 2200 + t.text.length * 45)); }
-export const oops = (e) => { if (e?.code === 'plus' && oops.plus) return oops.plus(e.message); return toast(e?.message || 'صار خطأ', 'bad'); };
+// without a connection there is no alarm: one small word, once, and only for what somebody has just asked for (sending, saving). What a page fetches by itself says nothing
+export const oops = (e) => { if (e?.code === 'plus' && oops.plus) return oops.plus(e.message); if (noLine(e)) return top.get().toasts.some((t) => t.kind === 'net') ? undefined : toast(e.message, 'net'); return toast(e?.message || 'صار خطأ', 'bad'); };
 export const tryIt = async (fn, done) => { try { const r = await fn(); if (done) toast(done); return r ?? true; } catch (e) { oops(e); return undefined; } };
 const BYE = 190; // a sheet that is closed goes down first; whoever waits for its answer goes on at once
 export function sheet(render, opt = {}) {
@@ -44,7 +45,7 @@ function Ask({ title, text, ok, no, danger, field, value, placeholder, type, are
 }
 export function Layers() {
   const s = top.use();
-  return <>{s.sheets.map((x) => <SheetBox key={x.k} x={x} />)}<div className="toasts" role="status" aria-live="polite">{s.toasts.map((t) => <div key={t.id} className={cx('toast', t.kind)}>{t.kind === 'bad' ? <PiWarningCircleFill /> : t.kind === 'no' ? <PiProhibitBold /> : <PiCheckCircleFill />}<span>{t.text}</span></div>)}</div></>;
+  return <>{s.sheets.map((x) => <SheetBox key={x.k} x={x} />)}<div className="toasts" role="status" aria-live="polite">{s.toasts.map((t) => <div key={t.id} className={cx('toast', t.kind)}>{t.kind === 'bad' ? <PiWarningCircleFill /> : t.kind === 'no' ? <PiProhibitBold /> : t.kind === 'net' ? <PiWifiSlashBold /> : <PiCheckCircleFill />}<span>{t.text}</span></div>)}</div></>;
 }
 function SheetBox({ x }) {
   const box = useRef(), put = useRef(x); put.current = x; useEffect(() => (x.center || x.stuck ? undefined : pullSheet(box.current, () => put.current.close(undefined))), []); useLayoutEffect(() => { if (x.bye) box.current.style.animation = box.current.style.transform = box.current.style.transition = ''; }, [x.bye]); // what the finger left behind gives way to the movement out

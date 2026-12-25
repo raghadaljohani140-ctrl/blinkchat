@@ -1,5 +1,7 @@
 // Talking to the server: JSON calls, uploads with progress, and the live channel.
-export class ApiError extends Error { constructor(status, d) { super(d?.message || 'ما قدرنا نوصل للسيرفر. تأكد من الإنترنت.'); this.status = status; this.code = d?.error || (status ? 'http' : 'offline'); this.data = d || {}; } }
+const AWAY = [502, 503, 504];
+export class ApiError extends Error { constructor(status, d) { super(d?.message || (!status || AWAY.includes(status) ? 'ما فيه اتصال' : 'صار خطأ. جرّب مرة ثانية.')); this.status = status; this.code = d?.error || (!status ? 'offline' : AWAY.includes(status) ? 'away' : 'http'); this.data = d || {}; } }
+export const noLine = (e) => e?.code === 'offline' || e?.code === 'away'; // no internet, or the server restarts with an update: nobody's mistake, and the phone shows it already
 let onAuth = () => {};
 export const onSignedOut = (fn) => { onAuth = fn; };
 export async function api(path, body, method) {

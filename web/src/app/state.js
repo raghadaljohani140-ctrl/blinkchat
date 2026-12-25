@@ -8,6 +8,7 @@ export const me = () => app.get().me;
 export const useMe = () => app.use((s) => s.me);
 export const useConfig = () => app.use((s) => s.config);
 export { bus };
+export const line = createStore({ on: navigator.onLine !== false }); for (const k of ['online', 'offline']) addEventListener(k, () => line.set({ on: k === 'online' })); // the phone's own word on whether there is a connection
 
 const PLUS_ACCENTS = ['maroon', 'gold', 'emerald', 'royal', 'rose', 'violet'];
 export function paint() {

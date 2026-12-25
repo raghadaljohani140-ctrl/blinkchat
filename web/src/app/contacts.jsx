@@ -5,7 +5,7 @@ import { PiAddressBookBold, PiCaretLeftBold, PiChatTextBold, PiCheckBold, PiMagn
 import { email, phone } from '../../../server/lib/tel.js';
 import { api } from '../shared/api.js';
 import { createStore } from '../shared/store.js';
-import { Avatar, Btn, Empty, IconBtn, Name, Row, Spin, ask, pick, toast, tryIt } from '../shared/ui.jsx';
+import { Avatar, Btn, Empty, IconBtn, Name, Row, Spin, ask, oops, pick, toast, tryIt } from '../shared/ui.jsx';
 import { cx, keep, native } from '../shared/util.js';
 import { loadReqs, useMe } from './state.js';
 import { back, go } from './nav.jsx';
@@ -42,7 +42,7 @@ const askPhone = async () => { const v = await ask('رقم الجوال', '', { 
 
 export function Contacts({ first }) { // first: right after signing up
   const me = useMe(), may = leave.use((s) => s.may), [list, setL] = useState(null), [found, setF] = useState(null), [s, setS] = useState(''), [many, more] = useState(60), [out, setOut] = useState(() => keep.get('invited', {})), foot = useRef(null);
-  const read = () => call('read').then(async (r) => { const l = people(r.list || [], me); setL(l); setF(await whoIsHere(l).catch((e) => { toast(e.message, 'bad'); return new Map(); })); });
+  const read = () => call('read').then(async (r) => { const l = people(r.list || [], me); setL(l); setF(await whoIsHere(l).catch((e) => { oops(e); return new Map(); })); });
   useEffect(() => { call('may'); const again = () => { if (!document.hidden) call('may'); }; document.addEventListener('visibilitychange', again); return () => document.removeEventListener('visibilitychange', again); }, []);
   useEffect(() => { if (may === 'all' || may === 'some') read(); else if (may === 'no' && first) back(); }, [may]); // a new account that says no goes on to the app: Apple wants one way on from here, and the answer given to the phone
   useEffect(() => { const e = foot.current; if (!e) return undefined; const o = new IntersectionObserver((x) => x[0].isIntersecting && more((n) => n + 120), { root: e.closest('.body'), rootMargin: '900px' }); o.observe(e); return () => o.disconnect(); }, [list, found, s, many]);
