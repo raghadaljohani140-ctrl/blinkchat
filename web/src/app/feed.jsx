@@ -92,8 +92,9 @@ export function Feed({ q, live, empty, again }) {
   const hand = useRef(false), wait = useRef(0), touch = useRef(Date.now()), [rest, setRest] = useState(false), sheets = useSheetsOpen(), here = useRef({}); here.current = { at, rows, end: q.end }; useEffect(() => () => clearTimeout(wait.current), []);
   const onward = useCallback((k, film) => {
     clearTimeout(wait.current); const { at: i, rows: l, end } = here.current, b = box.current; if (!b || l[i]?.k !== k || (film && !film.ended)) return; // the person has gone on, or it plays again and will say so itself
-    if (hand.current || Date.now() - touch.current < 1500 || sheetsOpen() || document.hidden || Math.abs(b.scrollTop - i * b.clientHeight) > 2 || (i + 1 >= l.length && !end)) { wait.current = setTimeout(onward, 250, k, film); return; }
-    if (Date.now() - touch.current > LONG) { touch.current = Date.now(); setRest(true); return; } b.scrollTo({ top: (i + 1) * b.clientHeight, behavior: 'smooth' });
+    const top = b.getBoundingClientRect().top, x = b.querySelectorAll('.fslide:not(.fall)'), off = (e) => (e ? e.getBoundingClientRect().top - top : 0); // measured, not counted: on some screens a page is not a whole number of points high
+    if (hand.current || Date.now() - touch.current < 1500 || sheetsOpen() || document.hidden || Math.abs(off(x[i])) > 2 || (i + 1 >= l.length && !end)) { wait.current = setTimeout(onward, 250, k, film); return; }
+    if (Date.now() - touch.current > LONG) { touch.current = Date.now(); setRest(true); return; } b.scrollTo({ top: b.scrollTop + off(x[i + 1]), behavior: 'smooth' });
   }, []);
   const down = () => { touch.current = Date.now(); }, scroll = (e) => { const b = e.currentTarget, i = Math.max(0, Math.round(b.scrollTop / b.clientHeight)); if (i !== at) { setAt(i); setRest(false); } }, over = sheets || rows.length < 2;
   if (q.first) return <div className="feed"><div className="fslide mid"><Spin big /></div></div>; if (!rows.length) return <div className="feed"><div className="fslide mid">{empty}</div></div>;
