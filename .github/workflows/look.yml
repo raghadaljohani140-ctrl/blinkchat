@@ -1,0 +1,16 @@
+name: look
+on: { push: { branches: [look] } }
+permissions: { contents: write }
+jobs:
+  look:
+    if: "!contains(github.event.head_commit.message, 'result')"
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          swiftc -O tools/look/look.swift -o /tmp/lookbin
+          /tmp/lookbin server/demo tools/look/asks.txt > tools/look/out.txt 2>&1 || true
+          wc -l tools/look/out.txt
+          git config user.name Claude; git config user.email noreply@anthropic.com
+          git add tools/look/out.txt; git commit -q -m "result"; git push -q origin HEAD:look
