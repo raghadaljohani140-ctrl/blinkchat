@@ -7,7 +7,7 @@ import * as media from '../lib/media.js';
 import { note } from '../lib/notify.js';
 import { dm, mayMessage, post } from '../lib/chat.js';
 import { fxRule } from './chats.js';
-import { can } from '../lib/auth.js';
+import { can, phoneOf } from '../lib/auth.js';
 import { S } from '../lib/settings.js';
 import { between, gapOf } from '../lib/adserver.js';
 import { fine, learn, odds, tagsIn, watchedPoints } from '../lib/taste.js';
@@ -15,6 +15,7 @@ import { brief, find as findSound, isOpen, keepVoice, partSound, soundView, useO
 import * as talk from '../lib/talk.js';
 import { LIFE, ROW, among, pool, stale, trend } from '../lib/pool.js';
 import { ten, watched } from '../lib/ten.js';
+import { gone, samePhone, watchedFor } from '../lib/earn.js';
 
 export function canSee(me, s) {
   if (!s) return false; if (s.user === me) return true;
@@ -184,11 +185,11 @@ POST('/api/stories/:id/view', { limit: [600, 60] }, (c) => {
   const s = find(c); if (s.user === c.me) return { ok: true }; const t = now();
   const had = one('SELECT 1 FROM story_views WHERE story=? AND user=?', s.id, c.me);
   run('INSERT INTO story_views(story,user,first_at,last_at) VALUES(?,?,?,?) ON CONFLICT(story,user) DO UPDATE SET last_at=excluded.last_at, times=times+1', s.id, c.me, t, t);
-  if (!had) { run('UPDATE stories SET views=views+1 WHERE id=?', s.id); count('view', 1, dayOf()); watched(s.user); }
+  if (!had) { run('UPDATE stories SET views=views+1 WHERE id=?', s.id); count('view', 1, dayOf()); if (!samePhone(phoneOf(c), s.user)) watched(s.user); /* not from a second account of their own */ }
   return { ok: true };
 });
 POST('/api/stories/:id/watched', { limit: [600, 60] }, (c) => { // sent when the person goes on: how much of it they stayed for
-  const s = find(c), part = Math.max(0, Math.min(5, Number(c.body.part) || 0)), secs = Math.max(0, Math.min(600, Number(c.body.secs) || 0)); if (s.user === c.me) return { ok: true };
+  const s = find(c), part = Math.max(0, Math.min(5, Number(c.body.part) || 0)), secs = Math.max(0, Math.min(600, Number(c.body.secs) || 0)); if (s.user === c.me) return { ok: true }; watchedFor(c, s, secs, phoneOf(c)); if (c.body.page) return { ok: true }; // opened by hand somewhere else than in «بلينك»: that says nothing about what should come there
   if (s.audience === 'public' && one('SELECT 1 FROM story_views WHERE story=? AND user=? AND watched IS NULL', s.id, c.me)) run('UPDATE stories SET plays=plays+1, stayed=stayed+? WHERE id=?', Math.min(1.5, part), s.id); // the first time each person sees it
   run('UPDATE story_views SET watched=MAX(COALESCE(watched,0),?) WHERE story=? AND user=?', part, s.id, c.me); learn(c.me, s, watchedPoints(part, secs)); return { ok: true };
 });
@@ -266,7 +267,7 @@ export function dropStory(s, keepCopy = false) {
   if (keepCopy) toMemories(s);
   stale(); media.unlink('story', s.id); run('DELETE FROM stories WHERE id=?', s.id); partSound(s.id);
 }
-DEL('/api/stories/:id', (c) => { const s = find(c); if (s.user !== c.me) denied(); dropStory(s); emit([c.me, ...friendIds(c.me)], 'story', { user: c.me }); return { ok: true }; });
+DEL('/api/stories/:id', (c) => { const s = find(c); if (s.user !== c.me) denied(); gone(s); dropStory(s); emit([c.me, ...friendIds(c.me)], 'story', { user: c.me }); return { ok: true }; });
 
 // ---- memories: my own photos, kept until I delete them, up to the space of my plan
 export const quota = (u) => (isPlus(u) ? S().plus.plusMb : S().plus.freeMb) * 1048576;

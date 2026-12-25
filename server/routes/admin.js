@@ -19,6 +19,7 @@ import { onNow, pinOf, whenText } from '../lib/when.js';
 import { planDays } from './ads.js';
 import { dropStory, storyView } from './stories.js';
 import { unopened, unwatched } from '../lib/ten.js';
+import { monthOf, strike } from '../lib/earn.js';
 import { adView } from '../lib/adserver.js';
 import { callCount } from './chats.js';
 import { importOsm } from '../lib/osm.js';
@@ -30,8 +31,8 @@ import { dropComment } from '../lib/talk.js';
 import * as store from '../lib/store.js';
 
 export function audit(c, action, target = '', details = '') { run('INSERT INTO audit(admin,action,target,details,ip,created_at) VALUES(?,?,?,?,?,?)', c.me, action, String(target), String(details).slice(0, 500), c.ip, now()); }
-const page = (c, size = 40) => ({ size, off: int(c.query.off, 0, 1e6, 0) });
-const paged = (rows, size) => ({ list: rows.slice(0, size), more: rows.length > size });
+export const page = (c, size = 40) => ({ size, off: int(c.query.off, 0, 1e6, 0) });
+export const paged = (rows, size) => ({ list: rows.slice(0, size), more: rows.length > size });
 
 // ---- the door: the admin panel asks for the password again, every 12 hours
 GET('/api/admin/me', { admin: 'any', fresh: false }, (c) => ({ user: card(c.user), role: c.user.admin_role, perms: c.user.admin_role === 'owner' ? PERMS : json(c.user.admin_perms, []), open: c.session.admin_until > now(), totp: !!c.user.totp_on, version: VERSION }));
@@ -53,7 +54,7 @@ export const revenue = (from, to) => {
 };
 export function waiting() {
   return { places: val("SELECT COUNT(*) FROM places WHERE state='pending' AND source<>'merchant'"), merchants: val("SELECT COUNT(*) FROM merchants WHERE state='pending'"), docs: val("SELECT COUNT(*) FROM merchants WHERE doc_state='pending'"), ads: val("SELECT COUNT(*) FROM ads WHERE state='review'"),
-    reports: val("SELECT COUNT(*) FROM reports WHERE state='open'"), tickets: val("SELECT COUNT(*) FROM tickets WHERE state='open'"), payments: val("SELECT COUNT(*) FROM payments WHERE state='pending'"), names: val("SELECT COUNT(*) FROM name_requests WHERE state='pending'") };
+    reports: val("SELECT COUNT(*) FROM reports WHERE state='open'"), tickets: val("SELECT COUNT(*) FROM tickets WHERE state='open'"), earn: val("SELECT (SELECT COUNT(*) FROM earners WHERE state='ask')+(SELECT COUNT(*) FROM earn_months WHERE state='wait')+(SELECT COUNT(*) FROM payouts WHERE state='pending')"), payments: val("SELECT COUNT(*) FROM payments WHERE state='pending'"), names: val("SELECT COUNT(*) FROM name_requests WHERE state='pending'") };
 }
 const sysLoad = () => {
   const mem = (() => { try { const m = fs.readFileSync('/sys/fs/cgroup/memory.max', 'utf8').trim(), u = Number(fs.readFileSync('/sys/fs/cgroup/memory.current', 'utf8')); if (m !== 'max') return { used: u, total: Number(m) }; } catch { /* not in a container */ } return { used: os.totalmem() - os.freemem(), total: os.totalmem() }; })();
@@ -210,12 +211,12 @@ POST('/api/admin/ads/:id/:what', { admin: 'ads' }, (c) => {
 
 // ---- public posts
 GET('/api/admin/content', { admin: 'content' }, (c) => { const p = page(c, 36), s = String(c.query.q || '').trim(); return paged(all("SELECT * FROM stories WHERE (audience='public' OR (audience='followers' AND wide=1)) AND state='live' AND (?1='' OR search LIKE ?2 ESCAPE '\\' OR user IN (SELECT id FROM users WHERE search LIKE ?2 ESCAPE '\\')) ORDER BY id DESC LIMIT ?3 OFFSET ?4", s, like(s), p.size + 1, p.off).map((x) => storyView(x, c.me)), p.size); });
-DEL('/api/admin/content/:id', { admin: 'content' }, (c) => { const s = one('SELECT * FROM stories WHERE id=?', int(c.params.id, 1, 1e12)); if (!s) notFound(); const why = text(c.body.why, 200); unwatched(s); dropStory(s); note(s.user, 'system', { title: 'حذفت الإدارة بلينكس لك', body: why, link: '/settings/account' }); audit(c, 'content.delete', s.id, why); return { ok: true }; });
+DEL('/api/admin/content/:id', { admin: 'content' }, (c) => { const s = one('SELECT * FROM stories WHERE id=?', int(c.params.id, 1, 1e12)); if (!s) notFound(); const why = text(c.body.why, 200); unwatched(s); strike(s.user); dropStory(s); note(s.user, 'system', { title: 'حذفت الإدارة بلينكس لك', body: why, link: '/settings/account' }); audit(c, 'content.delete', s.id, why); return { ok: true }; });
 
 // ---- reports: the supervisor sees only what was reported, never a person's other chats
 GET('/api/admin/reports', { admin: 'reports' }, (c) => { const p = page(c), f = oneOf(c.query.f || 'open', ['open', 'closed'], 'open'); return paged(all(`SELECT * FROM reports WHERE state${f === 'open' ? "='open'" : "<>'open'"} ORDER BY id DESC LIMIT ? OFFSET ?`, p.size + 1, p.off).map((r) => { const x = json(r.copy, {}); return { id: r.id, kind: r.kind, ref: r.ref, reason: r.reason, details: r.details, copy: { ...x, files: undefined }, files: (x.files || []).map(media.info).filter(Boolean), reporter: card(user(r.reporter)), about: r.about ? { ...card(user(r.about)), state: user(r.about)?.state, reports: val('SELECT COUNT(*) FROM reports WHERE about=?', r.about) } : null, state: r.state, action: r.action, at: r.created_at, doneAt: r.handled_at, by: r.handled_by ? user(r.handled_by)?.name : undefined }; }), p.size); });
 export function removeReported(kind, ref) {
-  if (kind === 'story') { const s = one('SELECT * FROM stories WHERE id=?', ref); if (s) { unwatched(s); dropStory(s); } }
+  if (kind === 'story') { const s = one('SELECT * FROM stories WHERE id=?', ref); if (s) { unwatched(s); strike(s.user); dropStory(s); } }
   if (kind === 'comment') dropComment(ref);
   if (kind === 'message') { const m = one('SELECT * FROM messages WHERE id=?', ref); if (m) { if (m.kind === 'snap') unopened(m); media.unlink('msg', m.id); run("UPDATE messages SET deleted=1, body='', media=NULL, meta='{}' WHERE id=?", ref); } }
   if (kind === 'review') { const r = one('SELECT * FROM reviews WHERE id=?', ref); if (r) { media.unlink('review', ref); run('DELETE FROM reviews WHERE id=?', ref); recount(r.place); } }
@@ -294,14 +295,15 @@ DEL('/api/admin/team/:id', { admin: 'admins' }, (c) => { if (c.user.admin_role !
 GET('/api/admin/audit', { admin: 'system' }, (c) => { const p = page(c, 60); return paged(all("SELECT a.*, u.name FROM audit a LEFT JOIN users u ON u.id=a.admin WHERE a.action NOT LIKE 'me.%' ORDER BY a.id DESC LIMIT ? OFFSET ?", p.size + 1, p.off).map((a) => ({ id: a.id, by: a.name, action: a.action, target: a.target, details: a.details, ip: a.ip, at: a.created_at })), p.size); });
 
 // ---- settings
-const GROUPS = { hello: 'broadcast', names: 'settings', signup: 'settings', review: 'settings', blink: 'settings', plus: 'finance', ads: 'finance', pay: 'finance', map: 'settings', support: 'settings', app: 'settings', store: 'system', mail: 'settings', apple: 'settings', keep: 'system', filter: 'settings', flags: 'system', maintenance: 'system' };
+const GROUPS = { hello: 'broadcast', names: 'settings', signup: 'settings', review: 'settings', blink: 'settings', plus: 'finance', ads: 'finance', pay: 'finance', earn: 'finance', map: 'settings', support: 'settings', app: 'settings', store: 'system', mail: 'settings', apple: 'settings', keep: 'system', filter: 'settings', flags: 'system', maintenance: 'system' };
 const shown = () => { const s = structuredClone(S()); s.mail.key = s.mail.key ? '••••' + s.mail.key.slice(-4) : ''; s.apple.key = s.apple.key ? '•••• محفوظ' : ''; s.store.key = s.store.key ? '•••• محفوظ' : ''; return s; };
 // each supervisor gets the groups he may change; the map is needed by every page that draws one
 const forWho = (u) => { const s = shown(); return Object.fromEntries(Object.keys(s).filter((g) => g === 'map' || (GROUPS[g] && can(u, GROUPS[g]))).map((g) => [g, s[g]])); };
 GET('/api/admin/settings', { admin: 'any' }, (c) => ({ settings: forWho(c.user), mailOn: mailOn(), store: can(c.user, 'system') ? store.state() : undefined }));
 POST('/api/admin/settings/:group', { admin: 'any' }, async (c) => {
   const g = c.params.group; if (!GROUPS[g]) notFound(); if (!can(c.user, GROUPS[g])) denied(); const cur = S()[g], out = { ...cur }, d = DEFAULTS[g];
-  for (const [k, v] of Object.entries(c.body)) { if (!(k in d)) continue; if (typeof d[k] === 'boolean') out[k] = !!v; else if (typeof d[k] === 'number') out[k] = num(v, k === 'lat' ? -85 : k === 'lng' ? -180 : 0, 1e6); else out[k] = text(v, g === 'filter' ? 4000 : g === 'hello' ? 800 : 400, { lines: g === 'hello' }); }
+  if (g === 'earn' && c.user.admin_role !== 'owner') denied('المالك فقط يتحكم في «نجوم بلينك»');
+  for (const [k, v] of Object.entries(c.body)) { if (!(k in d) || (g === 'earn' && ['since', 'until'].includes(k))) continue; if (typeof d[k] === 'boolean') out[k] = !!v; else if (typeof d[k] === 'number') out[k] = num(v, k === 'lat' ? -85 : k === 'lng' ? -180 : 0, 1e6); else out[k] = text(v, g === 'filter' ? 4000 : g === 'hello' ? 800 : 400, { lines: g === 'hello' }); }
   if (g === 'hello') { if (!out.text) bad('اكتب رسالة الترحيب'); if ('pic' in c.body && c.body.pic !== cur.pic) { const f = media.take(c, c.body.pic, ['image'], { optional: true }); out.pic = f?.id || ''; if (f) media.relink(f.id, 'host', 2); else media.unlink('host', 2); } }
   if (['mail', 'apple', 'store'].includes(g) && /^••••/.test(out.key)) out.key = cur.key;
   if (g === 'store') { // the files that are there already hang on the address and the bucket; and nothing is kept that has not written, read and deleted there
@@ -311,8 +313,12 @@ POST('/api/admin/settings/:group', { admin: 'any' }, async (c) => {
   }
   if (g === 'apple') { out.keyId = out.keyId.replace(/\s/g, '').toUpperCase(); out.teamId = out.teamId.replace(/\s/g, '').toUpperCase(); if (out.key && !readKey(out.key)) bad('المفتاح غير صحيح. انسخ كل محتوى ملف ‎.p8 مع سطري BEGIN وEND.'); for (const [v, n] of [[out.keyId, 'Key ID'], [out.teamId, 'Team ID']]) if (v && !/^[A-Z0-9]{10}$/.test(v)) bad(`${n} يكون 10 خانات`); }
   if (g === 'names') { out.min = Math.min(8, Math.max(2, out.min)); out.max = Math.min(32, Math.max(12, out.max)); } if (g === 'app') { out.ios = out.ios.trim(); if (out.ios && !/^https:\/\/(testflight|apps)\.apple\.com\/[^\s"'<>]+$/.test(out.ios)) bad('حط رابط TestFlight أو App Store كامل'); } if (g === 'blink') out.secs = Math.min(60, Math.round(out.secs)); if (g === 'signup') out.minAge = Math.min(21, Math.max(13, out.minAge)); if (g === 'map' && !/^https:\/\/[^\s"'<>]+\{z\}[^\s"'<>]*$/.test(out.tiles)) bad('رابط الخريطة غير صحيح'); if (g === 'pay') out.iban = out.iban.replace(/\s/g, '').toUpperCase(); if (g === 'pay' && out.iban && !/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(out.iban)) bad('رقم الآيبان غير صحيح'); if (g === 'ads') { out.cpm = Math.max(0.1, out.cpm); out.cap = Math.max(1, out.cap); out.every = Math.min(60, Math.max(2, Math.round(out.every))); } if (g === 'keep') { out.snapHours = Math.max(1, out.snapHours); out.snapDays = Math.max(1, out.snapDays); out.backups = Math.min(60, Math.max(2, out.backups)); }
+  if (g === 'earn') { // stopped: no more stars come down, and the months after this one put nothing aside
+    for (const [k, lo, hi] of [['share', 0, 90], ['worth', 100, 1e6], ['ten', 0, 100], ['apple', 0, 50], ['vat', 0, 50], ['cost', 0, 1e6], ['followers', 0, 1e6], ['views', 1, 1e6], ['clips', 0, 300], ['secs', 1, 60], ['fresh', 0, 365], ['cap', 1, 100], ['rate', 1, 1e5], ['min', 1, 1e4]]) out[k] = Math.min(hi, Math.max(lo, out[k]));
+    out.worth = Math.round(out.worth / 100) * 100; if (out.worth !== cur.worth && one('SELECT 1 FROM stars')) bad('فيه ناس عندهم نجوم بهذي القيمة، فما تتغير'); if (out.on !== cur.on) out.until = out.on ? '' : monthOf();
+  }
   let apple; if (g === 'apple' && out.key && out.keyId && out.teamId && JSON.stringify(out) !== JSON.stringify(cur)) { save(g, out); apple = await checkKey(); if (apple.say) { save(g, cur); bad(apple.say); } } // Apple itself says whether the key will do
-  save(g, out); if (g === 'store') { if (out.on) store.everything(); else store.wake(); } audit(c, 'settings.' + g, '', Object.keys(c.body).join(' ')); if (['flags', 'maintenance', 'plus', 'names', 'map', 'support', 'pay', 'app', 'blink'].includes(g)) emitAll('config', {});
+  save(g, out); if (g === 'store') { if (out.on) store.everything(); else store.wake(); } audit(c, 'settings.' + g, '', Object.keys(c.body).join(' ')); if (['flags', 'maintenance', 'plus', 'names', 'map', 'support', 'pay', 'app', 'blink', 'earn'].includes(g)) emitAll('config', {});
   return { settings: forWho(c.user), mailOn: mailOn(), store: g === 'store' ? store.state() : undefined, apple: apple && { ok: apple.ok } };
 });
 GET('/api/admin/hello', { admin: 'broadcast' }, () => ({ ...S().hello, shown: media.info(helloPic()) }));

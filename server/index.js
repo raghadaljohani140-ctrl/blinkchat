@@ -25,6 +25,7 @@ import './routes/places.js';
 import './routes/ads.js';
 import { door } from './routes/door.js';
 import './routes/admin.js';
+import './routes/earn.js';
 import { startJobs } from './jobs.js';
 
 load(); plant();

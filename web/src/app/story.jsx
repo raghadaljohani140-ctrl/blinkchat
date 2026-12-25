@@ -4,7 +4,7 @@ import { PiDotsThreeBold, PiHeartFill, PiShareFatFill, PiEyeBold, PiMapPinFill, 
 import { api, media } from '../shared/api.js';
 import { Arrow, Avatar, Btn, Empty, IconBtn, Name, Spin, oops, recall, sheet, tryIt, useEsc } from '../shared/ui.jsx';
 import { ago, cx, dateTime, n, plural } from '../shared/util.js';
-import { bus, me } from './state.js';
+import { app, bus, me } from './state.js';
 import { usePeek } from './peek.js';
 import { back, go, leave, nav } from './nav.jsx';
 import { EASE } from './move.js';
@@ -72,6 +72,7 @@ function Slide({ s, group, i, active, live, near, got, held, h, up, onNext, chan
   const mine = s.user.id === me()?.id, [busy, setB] = useState(true), [open, setO] = useState(false), [txt, setT] = useState(''), [snd, setS] = useState(soundOn), [focus, setF] = useState(false), video = s.kind === 'video', run = active && !held && !busy && !open && !focus;
   usePeek(active && live && !mine && !s.public, 'b' + s.id, () => api(`/api/stories/${s.id}/shot`, {})); const [t, setTime] = useClock(video ? 0 : s.secs, run, onNext);
   useEffect(() => { if (!live) return; if (mine) api(`/api/stories/${s.id}`).then((r) => change(r.story)).catch(() => {}); else api(`/api/stories/${s.id}/view`, {}).catch(() => {}); s.seen = true; }, [live]); // of my own: how many have seen it by now
+  useEffect(() => { if (!live || mine || !s.public || !app.get().config?.earn) return undefined; const t0 = performance.now(); return () => { const secs = (performance.now() - t0) / 1000; if (secs > 1) api(`/api/stories/${s.id}/watched`, { secs, part: Math.min(1, secs / (s.secs || 6)), page: true }).catch(() => {}); }; }, [live]); // a star for whoever made it (earn.jsx), if it was long enough
   const while_ = async (fn) => { setO(true); try { return await fn(); } finally { setO(false); } }, talk = () => while_(() => openTalk(s, (p) => change({ id: s.id, ...p }))), viewers = () => while_(() => sheet(() => <Viewers s={s} />, { tall: true })); useEffect(() => { if (talkNow) talk(); }, []); if (up) up.current = mine ? viewers : null;
   const reply = async (e) => { e?.preventDefault(); const body = txt.trim(); if (!body) return; setT(''); document.activeElement?.blur(); await tryIt(() => api(`/api/stories/${s.id}/reply`, { body }), 'انرسل ردك'); };
   const menu = () => while_(() => blinkMenu(s, { mine, change, drop, viewers }));

@@ -7,6 +7,7 @@ import { choose, sendImage } from '../shared/picture.js';
 import { Character, PARTS, firstLook, randomLook } from '../shared/character.jsx';
 import { app, bus, loadChats, loadReqs, setMe, useMe } from './state.js';
 import { back, go } from './nav.jsx';
+import { StarStrip, openStars } from './earn.jsx';
 import { Screen, Thumb, share, toHost } from './bits.jsx';
 import { Yours } from './home.jsx';
 import { blockUser } from './chatinfo.jsx';
@@ -40,8 +41,8 @@ function Top({ u, k, start, end, ring, onPic, onName, onCover, plus, eye }) { //
 }
 const ShareBtn = ({ onClick }) => <button className="ushare" onClick={onClick}><PiShareFatBold /><span>مشاركة</span></button>;
 // my own page. The head and the two sections stay where they are; what lies under them is mine alone (my stories, then my friends, then the tools), or what everybody sees
-export function Me() {
-  const me = useMe(), { unread, reqs, faces } = app.use(), [tab, set] = useState('mine'), [part, setPart] = useState('blinks'), st = useLoad('mystories', () => api('/api/stories/of/' + me.id)); useEffect(() => bus.on('story', () => st.reload()), []); const all = [...(st.d?.live || []), ...(st.d?.kept || [])], tales = stories(all), c = me.counts, z = zodiac(me.birth);
+export function Me({ stars: toStars }) {
+  const me = useMe(), { unread, reqs, faces } = app.use(), [tab, set] = useState('mine'), [part, setPart] = useState('blinks'), st = useLoad('mystories', () => api('/api/stories/of/' + me.id)); useEffect(() => bus.on('story', () => st.reload()), []); useEffect(() => { if (toStars && me.stars !== undefined) openStars(); }, []); const all = [...(st.d?.live || []), ...(st.d?.kept || [])], tales = stories(all), c = me.counts, z = zodiac(me.birth);
   const status = async () => { const v = await ask('حالتي', '', { field: true, value: me.status, max: 80, ok: 'حفظ' }); if (v !== undefined) saveMe({ status: v }, 'تحدثت حالتك'); }, may = me.open || !minor(me), shown = me.prefs.privacy.count !== false, eye = { on: shown, flip: () => tryIt(async () => setMe((await put('/api/me/prefs', { privacy: { count: !shown } })).user), shown ? 'انخفى العدد عن الناس' : 'صار العدد ظاهر للناس') };
   return <div className="screen me"><i className="skybg" /><div className="body sky">
     <Top u={me} k={c.followers} ring={tales.length ? 'story' : 'gold'} onPic={() => avatarMenu(me)} onName={() => go('editme')} onCover={() => coverMenu(me)} eye={eye} plus={() => go('camera', { to: 'story' })}
@@ -49,6 +50,7 @@ export function Me() {
     <div className="pad"><Seg value={tab} onChange={set} items={[{ v: 'mine', label: 'حسابي' }, { v: 'public', label: 'الملف التعريفي العام' }]} />
     {tab === 'mine' ? <><button className={cx('statusb set', !me.status && 'none')} aria-label="حالتي" onClick={status}><PiChatTeardropTextBold /><span>{me.status || 'وش عندك اليوم؟'}</span></button>
       <div className="mestats card">{me.birth && <span><PiCalendarBlankBold /><b>{date(new Date(me.birth + 'T12:00:00Z')).replace(/[\s،,]*\d{4}$/, '')}</b></span>}<button onClick={() => go('follows', { kind: 'followers' })}><span><PiUsersThreeFill /><b>{n(c.followers)}</b></span><small>المتابعون</small></button><span className="col"><span><B s={16} /><b>{full(me.score)}</b></span><small>نقاط BLINK</small></span>{z && <span><i className="zod"><Zod n={z} /></i><b>{z}</b></span>}</div>
+      {me.stars !== undefined && <StarStrip />}
       <div className="sechead"><h2><span>بلينكساتي</span></h2><button onClick={() => go('memories')}>الذكريات<PiCaretLeftBold /></button></div>
       {!st.d ? <div className="reelwait" /> : all.length ? <div className="hs slims"><Yours slim />{tales.map((s, i) => <button key={s.id} className="scard slim" aria-label={s.caption || 'بلينكس'} onClick={() => go('story', { list: [{ user: me, stories: tales.slice(i) }] })}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} />{s.refused && <em className="nogo"><PiProhibitBold />مرفوض</em>}<span className="sc"><small className="went"><span><PiEyeBold />{n(s.views)}</span><span role="img" aria-label={went(s).map((x) => x[1]).join('، ')}>{went(s).map(([k, , I]) => <I key={k} />)}</span></small></span></button>)}</div>
         : <button className="firstone" onClick={() => go('camera', { to: 'story' })}><i className="ringed"><PiCameraBold /></i><span><b>صوّر أول بلينكس لك</b></span></button>}

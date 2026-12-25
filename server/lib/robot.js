@@ -16,9 +16,10 @@ export const HELLO = 'هلا والله، حياك في بلينك شات 👋 �
 // ---- what it knows: the answers that come with the app, those that the panel changed or switched off, and the panel's own
 // what «بلينك» takes, in words, as the owner has set it
 const seconds = (n) => (n === 1 ? 'ثانية' : n === 2 ? 'ثانيتين' : `${n} ${n < 11 ? 'ثواني' : 'ثانية'}`), terms = () => { const { secs, photos } = S().blink; return secs || !photos ? `«بلينك» ياخذ المقاطع${secs ? ` ${seconds(secs)} وأكثر` : ' بس'}${photos ? '' : '، والصور ما تنزل فيه'}. اللي ما ينطبق عليه الشرط تطلع عليه علامة «مرفوض» عند صاحبه ومعها السبب.` : ''; };
+const riches = () => { const { worth, min } = S().earn, k = (n) => Number(n).toLocaleString('en-US'); return one("SELECT 1 FROM earners WHERE state='in'") ? `«نجوم بلينك» يفتحها فريق بلينك لحسابات يختارها، وما لها طلب ولا تسجيل. إذا انفتحت لك يوصلك تنبيه وتلقاها في ملفك: نجومك تنزل أول كل شهر على مشاهدات مقاطعك في «بلينك»، وكل ${k(worth)} نجمة بريال، وتحوّلها لحسابك البنكي إذا وصلت ${k(worth * min)} نجمة. عدد النجوم يعتمد على مشاهداتك ودخل التطبيق في الشهر، وما فيه مبلغ مضمون.` : 'ما فيه ربح من المقاطع حاليًا.'; };
 export function facts(every = false) {
   const r = S().robot, own = Array.isArray(r.own) ? r.own : [], off = new Set(Array.isArray(r.off) ? r.off : []), mine = new Map(own.map((x) => [x.k, x]));
-  const l = [...own.filter((x) => !FACTS.some((f) => f.k === x.k)).map((x) => ({ ...x, own: true })), ...FACTS.filter((f) => !f.flag || S().flags[f.flag]).map((f) => (mine.has(f.k) ? { ...f, ...mine.get(f.k), changed: true } : f))].map((x) => ({ ...x, a: x.a.replace('{شرط بلينك}', terms).trim(), off: off.has(x.k) }));
+  const l = [...own.filter((x) => !FACTS.some((f) => f.k === x.k)).map((x) => ({ ...x, own: true })), ...FACTS.filter((f) => !f.flag || S().flags[f.flag]).map((f) => (mine.has(f.k) ? { ...f, ...mine.get(f.k), changed: true } : f))].map((x) => ({ ...x, a: x.a.replace('{شرط بلينك}', terms).replace('{نجوم بلينك}', riches).trim(), off: off.has(x.k) }));
   return every ? l : l.filter((x) => !x.off);
 }
 

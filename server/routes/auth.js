@@ -11,6 +11,7 @@ import * as media from '../lib/media.js';
 import { unread } from '../lib/notify.js';
 import { publicKey } from '../lib/push.js';
 import { forgetTaste } from '../lib/taste.js';
+import { monthOf, starsOf, takeAll } from '../lib/earn.js';
 import { recount as recountTalk } from '../lib/talk.js';
 import { dropMedia } from '../lib/chat.js';
 import { hello, host, hostUp } from '../lib/host.js';
@@ -25,11 +26,11 @@ export function meView(u) {
   return { id: u.id, username: u.username, name: u.name, phone: u.phone, email: u.email, emailOk: !!u.email_ok, phoneOk: !!u.phone_ok, birth: u.birth, gender: u.gender, city: u.city, bio: u.bio, status: u.status, statusAt: u.status_at,
     avatar: u.avatar, cover: u.cover, look: json(u.character, null), open: !!u.open, verified: !!u.verified, plus: isPlus(u), plusUntil: isPlus(u) ? u.plus_until : 0, score: u.score, prefs: prefs(u), interests: json(u.interests, []),
     account: u.account, merchant: m ? { state: m.state, verified: !!m.verified, place: m.place, balance: m.balance, doc: m.doc_state, note: m.note } : null,
-    admin: u.admin_role || undefined, perms: u.admin_role ? json(u.admin_perms, []) : undefined, totp: !!u.totp_on, since: u.created_at, counts: counts(u.id), tale: tale(u.id) };
+    admin: u.admin_role || undefined, perms: u.admin_role ? json(u.admin_perms, []) : undefined, totp: !!u.totp_on, since: u.created_at, counts: counts(u.id), tale: tale(u.id), stars: starsOf(u.id) };
 }
 export function publicConfig() {
   const s = S();
-  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, blink: s.blink, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, app: { ios: s.app.ios, links: !!s.apple.teamId }, pay: s.pay.iban ? s.pay : null, mail: mailOn(), pushKey: publicKey,
+  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, blink: s.blink, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, app: { ios: s.app.ios, links: !!s.apple.teamId }, pay: s.pay.iban ? s.pay : null, earn: s.earn.on || undefined, mail: mailOn(), pushKey: publicKey,
     ready: !!owner(), ice: undefined };
 }
 const passRule = (p) => { if (typeof p !== 'string' || [...p].length < 8) bad('كلمة المرور 8 خانات على الأقل'); if (p.length > 200) bad('كلمة المرور طويلة'); if (/^(\d)\1+$|^12345678|^password/i.test(p)) bad('كلمة المرور سهلة. اختر أصعب منها'); return p; };
@@ -280,10 +281,11 @@ GET('/api/me/export', { limit: [4, 3600] }, (c) => {
     reviews: all('SELECT p.name place,r.stars,r.body,r.created_at FROM reviews r JOIN places p ON p.id=r.place WHERE r.user=?', id),
     visits: all('SELECT p.name place,c.created_at FROM checkins c JOIN places p ON p.id=c.place WHERE c.user=?', id),
     payments: all('SELECT kind,plan,amount,code,state,created_at FROM payments WHERE user=?', id),
+    stars: { list: all('SELECT month, kind, n, note, at FROM stars WHERE user=? ORDER BY id', id), payouts: all('SELECT stars, amount/100.0 AS amount, holder, iban, state, created_at FROM payouts WHERE user=?', id) },
     location: one('SELECT lat,lng,at FROM locations WHERE user=?', id) || null,
     sounds: all('SELECT title,secs,open,uses,created_at FROM sounds WHERE owner=?', id),
     explore: all('SELECT what,score,at FROM tastes WHERE user=?', id).map((r) => ({ what: r.what.startsWith('u:') ? '@' + (user(+r.what.slice(2))?.username || '') : r.what, score: Math.round(r.score * 10) / 10 })), // what explore learnt from what was watched
-    devices: all('SELECT created_at,used_at,ip,agent FROM sessions WHERE user=?', id), saved_logins: all('SELECT created_at,used_at,ip,agent FROM saved WHERE user=?', id),
+    devices: all('SELECT created_at,used_at,ip,agent FROM sessions WHERE user=?', id), saved_logins: all('SELECT created_at,used_at,ip,agent FROM saved WHERE user=?', id), phones: all('SELECT first_at,last_at FROM phones WHERE user=?', id),
   };
   const b = Buffer.from(JSON.stringify(data, null, 2));
   c.res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': b.length, 'Content-Disposition': `attachment; filename="blinkchat-${u.username}.json"`, 'Cache-Control': 'no-store' });
@@ -293,6 +295,9 @@ export function eraseUser(id) {
   tx(() => {
     const files = all('SELECT id FROM media WHERE owner=?', id).map((r) => r.id), rated = all('SELECT place FROM reviews WHERE user=?', id), said = all('SELECT DISTINCT story FROM story_comments WHERE user=?', id), liked = all('SELECT DISTINCT comment FROM comment_likes WHERE user=?', id);
     for (const t of ['push_subs', 'codes', 'name_requests', 'follows', 'memories', 'checkins', 'reviews', 'place_follows', 'place_saves', 'locations', 'notes', 'tickets', 'ad_saves', 'ad_likes', 'ad_alerts', 'stories', 'story_comments', 'members', 'blocks', 'story_views', 'story_likes', 'snap_views', 'saved_msgs', 'ad_seen', 'sound_saves', 'sound_days', 'comment_likes', 'talk_seen', 'ten_views', 'ten_held']) run(`DELETE FROM ${t} WHERE user=?`, id);
+    for (const p of all("SELECT stars FROM payouts WHERE user=? AND state='pending'", id)) run("INSERT INTO stars(user,month,kind,n,at) VALUES(?,?,'back',?,?)", id, monthOf(), p.stars, now()); // what they had not turned into money yet goes back into the pot; the rest stays in his books, without a name
+    takeAll(id);
+    run('DELETE FROM earn_views WHERE user=? OR owner=?', id, id); run('DELETE FROM phones WHERE user=?', id); run('DELETE FROM earners WHERE user=?', id); run('DELETE FROM strikes WHERE user=?', id); run("UPDATE stars SET note='' WHERE user=?", id); run("UPDATE payouts SET state='cancelled', handled_at=? WHERE user=? AND state='pending'", now(), id); run("UPDATE payouts SET holder='', iban=substr(iban,-4) WHERE user=?", id);
     run('DELETE FROM sounds WHERE owner=?', id); const h = one('SELECT id FROM convs WHERE pair=?', pair(host(), id).join(':')); if (h) { all('SELECT * FROM messages WHERE conv=?', h.id).forEach(dropMedia); run('DELETE FROM convs WHERE id=?', h.id); } // the greeting has the name in it
     run('DELETE FROM follows WHERE target=?', id); run('DELETE FROM friends WHERE a=? OR b=?', id, id);
     run("UPDATE messages SET body='', media=NULL, meta='{}', deleted=1 WHERE sender=?", id);

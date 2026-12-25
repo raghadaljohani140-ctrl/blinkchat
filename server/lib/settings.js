@@ -12,6 +12,10 @@ export const DEFAULTS = {
   blink: { secs: Number(process.env.BLINK_SECS ?? 6), photos: process.env.BLINK_PHOTOS === '1' }, // what the page «بلينك» takes: videos from so many seconds on, and pictures or not (the tests take everything)
   ads: { cpm: 10, cpc: 0.5, minDaily: 10, cap: 4, every: 6 }, // every: how many clips go by before another ad
   pay: { bank: '', holder: '', iban: '', note: '' },
+  // «نجوم بلينك» (lib/earn.js). since: the month it was first opened for somebody; until: the last month, while all of it is stopped; share: the pot's part of what came in, in percent;
+  // worth: stars to the riyal; ten: what of the pot is for «توب 10», in percent; cap: how much of a month's pot one person can get, in percent; rate: the most stars for one view; min: riyals; apple, vat: percent; cost: riyals in a month;
+  // followers, views, clips: who shows up in the panel by himself; secs: how long a view has to last; fresh: days until a new account's views count
+  earn: { on: true, since: '', until: '', share: 30, worth: 1000, ten: 20, cap: 20, rate: 10, min: 100, apple: 15, vat: 0, cost: 0, followers: 100, views: 1000, clips: 5, secs: 3, fresh: 7 },
   map: { tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', credit: '© OpenStreetMap', lat: 24.4709, lng: 39.6111, zoom: 12 },
   support: { email: '', whatsapp: '' },
   app: { ios: 'https://testflight.apple.com/join/Dqp9VwTv', open: true }, // ios: where an iPhone gets the app; open: a public blink opens from its link without an account
