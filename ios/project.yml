@@ -46,4 +46,5 @@ targets:
         NSCameraUsageDescription: "لتصوير اللقطات والبلينكسات ومكالمات الفيديو."
         NSMicrophoneUsageDescription: "لصوت الفيديو والرسائل الصوتية والمكالمات."
         NSPhotoLibraryAddUsageDescription: "لحفظ صورك وفيديوهاتك في ألبوم الصور."
+        NSContactsUsageDescription: "عشان نلقى أصدقاءك اللي عندهم بلينك شات. نقارن الأرقام والإيميلات فقط، وما نحفظها."
         NSLocationWhenInUseUsageDescription: "لإظهار الأماكن القريبة منك، ومشاركة موقعك مع أصدقائك إذا اخترت."

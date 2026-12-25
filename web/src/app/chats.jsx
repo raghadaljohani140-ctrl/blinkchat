@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PiMagnifyingGlassBold, PiQrCodeBold, PiShareNetworkBold, PiNotePencilBold, PiUsersThreeBold, PiUserPlusBold, PiBellSlashBold, PiPushPinFill, PiBellBold, PiPushPinBold, PiTrashBold, PiCameraBold, PiCaretLeftBold } from 'react-icons/pi';
+import { PiAddressBookBold, PiMagnifyingGlassBold, PiQrCodeBold, PiShareNetworkBold, PiNotePencilBold, PiUsersThreeBold, PiUserPlusBold, PiBellSlashBold, PiPushPinFill, PiBellBold, PiPushPinBold, PiTrashBold, PiCameraBold, PiCaretLeftBold } from 'react-icons/pi';
 import { api, del, put } from '../shared/api.js';
 import { Avatar, Btn, Chips, Empty, IconBtn, Name, Spin, Talk, ask, pick, sheet, toast, tryIt, useHold, useLoad } from '../shared/ui.jsx';
 import { ago, cx } from '../shared/util.js';
@@ -8,6 +8,7 @@ import { go } from './nav.jsx';
 import { TabHead, share } from './bits.jsx';
 import { People } from './home.jsx';
 import { NearOffer } from './around.jsx';
+import { BookBar, canBook } from './contacts.jsx';
 import { PeoplePick, split } from './share.jsx';
 import { myQr } from './profile.jsx';
 
@@ -29,13 +30,13 @@ function ChatRow({ c }) {
 // how friends get here: a card while there is nobody, one line in the list while there are only one or two
 function Pals({ few }) {
   const me = useMe(), send = () => share(`/u/${me.username}`, `أضفني في بلينك شات، يوزري ${me.username}`), code = () => myQr(me), face = <i className="ringed"><PiUsersThreeBold /></i>;
-  if (few) return <button className="pals few" onClick={() => pick([{ icon: <PiShareNetworkBold />, label: 'أرسل رابطك', do: send }, { icon: <PiQrCodeBold />, label: 'رمزي', do: code }, { icon: <PiMagnifyingGlassBold />, label: 'ابحث باليوزر', do: () => go('friends', { tab: 'add' }) }], 'أضف أصدقاءك')}>{face}<span><b>باقي أصدقائك وينهم؟</b><small>أرسل لهم رابطك ويضيفونك</small></span><PiCaretLeftBold /></button>;
-  return <section className="pals">{face}<div><b>بلينك أحلى مع أصدقائك</b><small>أرسل لهم رابطك، أو خلهم يصورون رمزك ويضيفونك.</small></div><div className="two"><Btn icon={<PiShareNetworkBold />} onClick={send}>أرسل رابطك</Btn><Btn cls="soft" icon={<PiQrCodeBold />} onClick={code}>رمزي</Btn></div></section>;
+  if (few) return <button className="pals few" onClick={() => pick([canBook && { icon: <PiAddressBookBold />, label: 'من جهات الاتصال', do: () => go('contacts') }, { icon: <PiShareNetworkBold />, label: 'أرسل رابطك', do: send }, { icon: <PiQrCodeBold />, label: 'رمزي', do: code }, { icon: <PiMagnifyingGlassBold />, label: 'ابحث باليوزر', do: () => go('friends', { tab: 'add' }) }], 'أضف أصدقاءك')}>{face}<span><b>باقي أصدقائك وينهم؟</b><small>أرسل لهم رابطك ويضيفونك</small></span><PiCaretLeftBold /></button>;
+  return <section className="pals">{face}<div><b>بلينك أحلى مع أصدقائك</b><small>أرسل لهم رابطك، أو خلهم يصورون رمزك ويضيفونك.</small></div>{canBook && <Btn cls="wide" icon={<PiAddressBookBold />} onClick={() => go('contacts')}>من جهات الاتصال</Btn>}<div className="two"><Btn icon={<PiShareNetworkBold />} onClick={send}>أرسل رابطك</Btn><Btn cls="soft" icon={<PiQrCodeBold />} onClick={code}>رمزي</Btn></div></section>;
 }
 export function Chats({ here }) {
   const st = useLoad('stories', () => api('/api/stories')), near = useRef(st), { chats, reqs, pals } = app.use(), [f, set] = useState('all'), news = (c) => c.unread || c.snaps, list = (chats || []).filter((c) => (f === 'new' ? news(c) : f === 'groups' ? c.kind === 'group' : true));
   near.current = st; useEffect(() => { if (!here) return undefined; near.current.reload(); const off = ['story', 'seen'].map((k) => bus.on(k, () => near.current.reload())); return () => off.forEach((x) => x()); }, [here]); // whose blinks can be seen: the row above the chats
-  return <><TabHead title="المحادثات" news={() => Promise.all([loadChats(), loadReqs()])} /><div className="body pad chats">{st.d?.friends.length > 0 && <div className="hs bubbles"><People list={st.d.friends} /></div>}<NearOffer here={here} /><Chips value={f} onChange={set} items={[{ v: 'all', label: 'الكل' }, { v: 'new', label: 'غير مقروء', n: (chats || []).filter(news).length }, { v: 'groups', label: 'المجموعات' }]} />
+  return <><TabHead title="المحادثات" news={() => Promise.all([loadChats(), loadReqs()])} /><div className="body pad chats">{st.d?.friends.length > 0 && <div className="hs bubbles"><People list={st.d.friends} /></div>}<BookBar here={here} /><NearOffer here={here} /><Chips value={f} onChange={set} items={[{ v: 'all', label: 'الكل' }, { v: 'new', label: 'غير مقروء', n: (chats || []).filter(news).length }, { v: 'groups', label: 'المجموعات' }]} />
     {reqs > 0 && <button className="reqs" onClick={() => go('friends', { tab: 'got' })}><PiUserPlusBold /><b>{reqs === 1 ? 'عندك طلب صداقة' : `عندك ${reqs} طلبات صداقة`}</b><span>عرض</span></button>}
     {!chats ? <div className="center"><Spin big /></div> : list.length ? <div className="crows">{list.map((c) => <ChatRow key={c.id} c={c} />)}</div> : <Empty icon={<Talk />} title={f === 'new' ? 'ما عندك شي جديد' : f === 'groups' ? 'ما عندك مجموعات' : 'محادثاتك تظهر هنا'} text={f === 'all' ? 'أضف أصدقاءك وابدأ معهم.' : undefined}><Btn cls="small" icon={f === 'groups' ? <PiUsersThreeBold /> : <PiUserPlusBold />} onClick={() => (f === 'groups' ? newChat(true) : go('friends', { tab: 'add' }))}>{f === 'groups' ? 'مجموعة جديدة' : 'إضافة أصدقاء'}</Btn></Empty>}{f === 'all' && list.length > 0 && pals < 3 && <Pals few={pals > 0} />}</div><button className="fab" aria-label="محادثة جديدة" onClick={() => newChat()}><PiNotePencilBold /></button></>;
 }

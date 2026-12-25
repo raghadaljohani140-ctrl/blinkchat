@@ -1,0 +1,10 @@
+// Signing out keeps the account on the phone, and one touch brings it back: whether the cookie that belongs to /api/auth only is kept and sent by the app's own page
+const out = {}, $ = (q) => document.querySelector(q), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), shot = (n) => fetch('/__shot/' + n), app = (m) => window.webkit.messageHandlers.blink.postMessage({ t: 'trial', id: 0, ...m });
+const until = async (f, what, ms = 60000) => { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) throw new Error('waited in vain for ' + what); await sleep(80); } }, who = async () => (await (await fetch('/api/me')).json()).user?.username, press = (box, words) => [...document.querySelectorAll(box)].find((x) => x.textContent.trim() === words).click(); window.onerror = (m) => { out.error = String(m); };
+try {
+  out.who = await who(); app({ link: '/settings' }); const row = await until(() => [...document.querySelectorAll('.row.danger')].find((x) => /تسجيل الخروج/.test(x.textContent)), 'the settings'); await sleep(600); row.click(); await until(() => $('.ask .sw'), 'the question'); await sleep(400); await shot('k1-ask'); press('.ask .btn', 'خروج');
+  await until(() => $('.kept .acct.on'), 'the kept account'); await sleep(1500); out.name = $('.acct-n').textContent; out.gone = (await who()) === undefined; const m = $('.acct.on').getBoundingClientRect(); out.middle = Math.round(m.left + m.width / 2 - innerWidth / 2); await shot('k2-kept'); out.list = (await (await fetch('/api/auth/saved')).json()).list.length; out.hidden = !/bcs=/.test(document.cookie);
+  press('.kept .btn', 'تسجيل الدخول'); await until(() => $('.tabbar'), 'the app again'); await sleep(1200); out.back = await who(); await shot('k3-back');
+  out.done = out.who === out.back && out.name === out.who && out.gone && out.middle === 0 && out.list === 1 && out.hidden && !out.error;
+} catch (e) { out.failed = String(e && e.message || e); await shot('k9-failed').catch(() => {}); }
+return JSON.stringify(out);

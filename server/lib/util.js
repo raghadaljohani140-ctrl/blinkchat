@@ -1,3 +1,4 @@
+import { email, latinDigits, phone } from './tel.js';
 import crypto from 'node:crypto';
 
 export const now = () => Date.now();
@@ -16,6 +17,8 @@ export function same(a, b) {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
+export { email, latinDigits, phone };
+
 export class Fail extends Error {
   constructor(status, code, message, extra) { super(message || code); this.status = status; this.code = code; this.extra = extra; }
 }
@@ -26,9 +29,6 @@ export const denied = (message = 'ما عندك صلاحية لهذا الإجر
 
 export const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 export function json(s, dflt) { try { const v = JSON.parse(s); return v ?? dflt; } catch { return dflt; } }
-
-// digits typed on an Arabic keyboard work everywhere a number is expected
-export const latinDigits = (s) => String(s ?? '').replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x6f0);
 
 // control characters and invisible direction overrides are dropped: they are used to disguise names and links
 const CTRL = /[\u0000-\u0008\u000b-\u001f\u007f\u200b\u2028-\u202e\u2060-\u2069\ufeff]/g;
@@ -54,21 +54,6 @@ export function num(v, lo, hi, dflt) {
 export const oneOf = (v, list, dflt) => (list.includes(v) ? v : dflt !== undefined ? dflt : bad('اختيار غير صحيح'));
 export const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
-export function email(v) {
-  const s = latinDigits(v).trim().toLowerCase();
-  return s.length <= 120 && /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(s) ? s : null;
-}
-// 05xxxxxxxx, 5xxxxxxxx, 9665…, 009665… and +9665… are the same number. Other countries need their + or 00 prefix.
-export function phone(v) {
-  let s = latinDigits(v).replace(/[\s().-]/g, '');
-  if (s.startsWith('00')) s = '+' + s.slice(2);
-  if (/^05\d{8}$/.test(s)) s = '+966' + s.slice(1);
-  else if (/^5\d{8}$/.test(s)) s = '+966' + s;
-  else if (/^9665\d{8}$/.test(s)) s = '+' + s;
-  if (/^\+9660?5\d{8}$/.test(s)) return s.replace('+9660', '+966');
-  if (s.startsWith('+966')) return null;
-  return /^\+[1-9]\d{7,14}$/.test(s) ? s : null;
-}
 // the same word written with or without hamza, taa marbuta or diacritics is found by one search
 export const fold = (s) => latinDigits(String(s ?? '')).toLowerCase().normalize('NFKC')
   .replace(/[\u064b-\u065f\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')

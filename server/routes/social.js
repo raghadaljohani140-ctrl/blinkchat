@@ -1,5 +1,5 @@
 import { all, one, run, tx, val } from '../db.js';
-import { DAY, bad, dayOf, fail, int, json, like, notFound, now, oneOf, text } from '../lib/util.js';
+import { DAY, bad, dayOf, email, fail, int, json, like, notFound, now, oneOf, phone, text } from '../lib/util.js';
 import { DEL, GET, POST } from '../lib/http.js';
 import { alive, areFriends, blocked, card, counts, friendIds, friendRow, isPlus, lostRun, owner, pair, prefs, rel, seenFor, shown, user } from '../lib/people.js';
 import { attach, emit, online, onPresence } from '../lib/live.js';
@@ -28,6 +28,14 @@ GET('/api/people/search', { limit: [120, 60] }, (c) => {
   const s = String(c.query.q || '').trim().replace(/^@/, ''); if ([...s].length < 2) return { list: [] };
   const rows = all("SELECT * FROM users WHERE state='active' AND id<>? AND (ukey=? OR search LIKE ? ESCAPE '\\') AND id NOT IN (SELECT target FROM blocks WHERE user=? UNION SELECT user FROM blocks WHERE target=?) ORDER BY ukey=? DESC, verified DESC, score DESC LIMIT 40", c.me, s.toLowerCase(), like(s), c.me, c.me, s.toLowerCase());
   return { list: rows.filter((u) => u.ukey === s.toLowerCase() || prefs(u).privacy.find || areFriends(c.me, u.id)).slice(0, 25).map((u) => ({ ...card(u), rel: rel(c.me, u.id) })) };
+});
+// Who out of somebody's address book is here. The app sends numbers and addresses without a name to them; they are looked up and forgotten, nothing of them is
+// written down. An address counts only once its owner has proven it. Whoever does not want to be found is not (privacy.find)
+POST('/api/people/contacts', { limit: [40, 86400], max: 512 * 1024 }, (c) => {
+  const clean = (l, f) => [...new Set((Array.isArray(l) ? l : []).slice(0, 2500).map((x) => (typeof x === 'string' ? f(x) : null)).filter(Boolean))], out = new Map();
+  const look = (col, vals, more = '') => { for (let i = 0; i < vals.length; i += 400) { const part = vals.slice(i, i + 400); for (const u of all(`SELECT * FROM users WHERE ${col} IN (${part.map(() => '?').join(',')}) AND state='active'${more}`, ...part)) if (u.id !== c.me && !out.has(u.id)) out.set(u.id, { by: u[col], u }); } };
+  look('phone', clean(c.body.tel, phone)); look('email', clean(c.body.mail, email), ' AND email_ok=1');
+  return { list: [...out.values()].filter(({ u }) => (prefs(u).privacy.find || areFriends(c.me, u.id)) && !blocked(c.me, u.id)).map(({ by, u }) => ({ by, user: { ...card(u), rel: rel(c.me, u.id) } })) };
 });
 GET('/api/people/suggest', (c) => {
   const mine = new Set([c.me, ...all('SELECT CASE WHEN a=?1 THEN b ELSE a END id FROM friends WHERE a=?1 OR b=?1', c.me).map((r) => r.id)]);
