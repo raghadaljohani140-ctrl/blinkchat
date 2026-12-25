@@ -15,11 +15,11 @@ import { recount as recountTalk } from '../lib/talk.js';
 import { dropMedia } from '../lib/chat.js';
 import { hello, host, hostUp } from '../lib/host.js';
 import { VERSION, cfg } from '../config.js';
-import { ROW } from '../lib/pool.js';
+import { LIFE, ROW } from '../lib/pool.js';
 
 
 // my story as it lies in my circle at the top of the app
-const tale = (id) => { const s = one(`SELECT media,fx,overlay,expires_at FROM stories WHERE user=? AND state='live' AND audience<>'none' AND ${ROW} AND expires_at>? ORDER BY id DESC LIMIT 1`, id, now()); return s ? { media: media.info(s.media), fx: s.fx || undefined, overlay: s.overlay || undefined, exp: s.expires_at } : undefined; };
+const tale = (id) => { const t = now(), s = one(`SELECT media,fx,overlay,created_at,expires_at FROM stories WHERE user=? AND state='live' AND (expires_at IS NULL OR expires_at>?) AND ${ROW(t)} ORDER BY id DESC LIMIT 1`, id, t); return s ? { media: media.info(s.media), fx: s.fx || undefined, overlay: s.overlay || undefined, exp: s.expires_at || s.created_at + LIFE } : undefined; };
 export function meView(u) {
   const m = one('SELECT state,verified,place,balance,doc_state,note FROM merchants WHERE user=?', u.id);
   return { id: u.id, username: u.username, name: u.name, phone: u.phone, email: u.email, emailOk: !!u.email_ok, phoneOk: !!u.phone_ok, birth: u.birth, gender: u.gender, city: u.city, bio: u.bio, status: u.status, statusAt: u.status_at,
