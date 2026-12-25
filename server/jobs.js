@@ -25,7 +25,7 @@ const jobs = [
   [HOUR, 'files nobody uses', () => sweep()],
   [Number(process.env.STORE_EVERY_MS || 5e3), 'files to the store', () => store.work()],
   [HOUR, 'samples', () => refreshDemo()],
-  [HOUR, 'old rows', () => { const t = now(); run('DELETE FROM notes WHERE created_at<?', t - 90 * DAY); run('DELETE FROM codes WHERE expires_at<?', t - DAY); run('DELETE FROM ad_seen WHERE day<?', dayOf() - 40); run('DELETE FROM ten_views WHERE day<?', dayOf() - 40); run('DELETE FROM ten_held WHERE day<?', dayOf() - 400); run("DELETE FROM media_refs WHERE scope='report' AND ref IN (SELECT id FROM reports WHERE state<>'open' AND handled_at<?)", t - 30 * DAY); run('DELETE FROM sessions WHERE used_at<?', t - 90 * DAY); }],
+  [HOUR, 'old rows', () => { const t = now(); run('DELETE FROM notes WHERE created_at<?', t - 90 * DAY); run('DELETE FROM codes WHERE expires_at<?', t - DAY); run('DELETE FROM saved WHERE used_at<?', t - 180 * DAY); run('DELETE FROM ad_seen WHERE day<?', dayOf() - 40); run('DELETE FROM ten_views WHERE day<?', dayOf() - 40); run('DELETE FROM ten_held WHERE day<?', dayOf() - 400); run("DELETE FROM media_refs WHERE scope='report' AND ref IN (SELECT id FROM reports WHERE state<>'open' AND handled_at<?)", t - 30 * DAY); run('DELETE FROM sessions WHERE used_at<?', t - 90 * DAY); }],
   // one copy a day, the first time the clock passes three in the morning in Riyadh
   [10 * MIN, 'daily backup', async () => { const last = listBackups()[0]?.at || 0, h = new Date(now() + 3 * HOUR).getUTCHours(); if (now() - last > 25 * HOUR || (h === 3 && now() - last > 3 * HOUR)) await makeBackup(S().keep.backups); }],
 ];

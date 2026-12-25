@@ -22,18 +22,18 @@ export async function checkPass(pass, stored) {
 
 const NAME = 'bc';
 const LIFE = 90 * DAY;
-const cookie = (v, age) => `${NAME}=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(age / 1000)}${cfg.cookieSecure ? '; Secure' : ''}`;
+const cookie = (v, age, name = NAME, path = '/') => `${name}=${v}; Path=${path}; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(age / 1000)}${cfg.cookieSecure ? '; Secure' : ''}`, put = (res, v) => res.appendHeader('Set-Cookie', v);
 export function startSession(ctx, user, { admin = false } = {}) {
   const token = rid(32), t = now();
   run('INSERT INTO sessions(id,user,created_at,used_at,ip,agent,admin_until) VALUES(?,?,?,?,?,?,?)', sha(token), user, t, t, ctx.ip, String(ctx.req.headers['user-agent'] || '').slice(0, 300), admin ? t + 12 * HOUR : 0);
-  ctx.res.setHeader('Set-Cookie', cookie(token, LIFE));
+  put(ctx.res, cookie(token, LIFE));
   // keep the ten most recent devices
   const ids = all('SELECT id FROM sessions WHERE user=? ORDER BY used_at DESC LIMIT -1 OFFSET 10', user);
   for (const s of ids) endSession(s.id);
 }
 export function endSession(id) { run('DELETE FROM push_subs WHERE session=?', id); run('DELETE FROM sessions WHERE id=?', id); dropSession(id); }
 export function endOthers(user, keep) { for (const s of all('SELECT id FROM sessions WHERE user=? AND id<>?', user, keep || '')) endSession(s.id); }
-export const clearCookie = (res) => res.setHeader('Set-Cookie', cookie('', 0));
+export const clearCookie = (res) => put(res, cookie('', 0));
 
 export function readSession(ctx) {
   const m = /(?:^|;\s*)bc=([A-Za-z0-9_-]{43})(?:;|$)/.exec(ctx.req.headers.cookie || '');
@@ -46,9 +46,28 @@ export function readSession(ctx) {
   if (!u || u.state === 'deleted') return null;
   if (u.state === 'suspended' && u.state_until && u.state_until < t) { run("UPDATE users SET state='active', state_until=NULL, state_note=NULL WHERE id=?", u.id); u.state = 'active'; }
   if (u.state !== 'active') return null;
-  if (t - s.used_at > 60e3) { run('UPDATE sessions SET used_at=?, ip=? WHERE id=?', t, ctx.ip, s.id); run('UPDATE users SET seen_at=? WHERE id=?', t, u.id); if (t - s.used_at > DAY) ctx.res.setHeader('Set-Cookie', cookie(m[1], LIFE)); }
+  if (t - s.used_at > 60e3) { run('UPDATE sessions SET used_at=?, ip=? WHERE id=?', t, ctx.ip, s.id); run('UPDATE users SET seen_at=? WHERE id=?', t, u.id); if (t - s.used_at > DAY) put(ctx.res, cookie(m[1], LIFE)); }
   return { session: s, user: u };
 }
+
+// ---- accounts that this phone keeps when somebody signs out: one touch brings them back, without the password. For each of them the phone holds a long
+// random word in a cookie that no page can read and that goes nowhere but to /api/auth; here only its hash is kept. A changed password, a blocked or
+// deleted account, «out of all other devices» and «remove the account» end it, and so does half a year without use.
+const KEPT = 'bcs', KEEP = 180 * DAY, MANY = 5;
+export function savedHere(ctx) { // → the newest first
+  const m = /(?:^|;\s*)bcs=([A-Za-z0-9_.-]{1,400})(?:;|$)/.exec(ctx.req.headers.cookie || ''), out = [];
+  for (const token of (m ? m[1].split('.') : []).filter((x) => /^[A-Za-z0-9_-]{43}$/.test(x)).slice(0, MANY)) { const r = one('SELECT * FROM saved WHERE id=? AND used_at>?', sha(token), now() - KEEP); if (r && !out.some((x) => x.user === r.user)) out.push({ ...r, token }); }
+  return out;
+}
+const writeSaved = (ctx, l) => put(ctx.res, l.length ? cookie(l.map((x) => x.token).join('.'), KEEP, KEPT, '/api/auth') : cookie('', 0, KEPT, '/api/auth'));
+export function saveHere(ctx, user) {
+  const token = rid(32), t = now(), here = savedHere(ctx); for (const x of here.filter((k, i) => k.user === user || i >= MANY)) run('DELETE FROM saved WHERE id=?', x.id);
+  run('INSERT INTO saved(id,user,created_at,used_at,agent,ip) VALUES(?,?,?,?,?,?)', sha(token), user, t, t, String(ctx.req.headers['user-agent'] || '').slice(0, 300), ctx.ip); run('DELETE FROM saved WHERE id IN (SELECT id FROM saved WHERE user=? ORDER BY used_at DESC LIMIT -1 OFFSET 10)', user);
+  const l = [{ token, user }, ...here.filter((x) => x.user !== user)]; for (const x of l.slice(MANY)) run('DELETE FROM saved WHERE id=?', x.id); writeSaved(ctx, l.slice(0, MANY)); return l.slice(0, MANY).map((x) => x.user);
+}
+export function dropHere(ctx, user) { const here = savedHere(ctx), l = here.filter((x) => x.user !== user); for (const x of here) if (x.user === user) run('DELETE FROM saved WHERE id=?', x.id); writeSaved(ctx, l); return l.map((x) => x.user); }
+export const forgetSaved = (user) => run('DELETE FROM saved WHERE user=?', user); // on every phone
+export const usedSaved = (id) => run('UPDATE saved SET used_at=? WHERE id=?', now(), id);
 
 // ---- one-time codes (email confirmation, password reset, first setup)
 export function makeCode(user, kind, target, minutes = 15) {

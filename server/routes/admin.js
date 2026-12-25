@@ -4,7 +4,7 @@ import { all, dbFile, one, run, tx, val } from '../db.js';
 import { DAY, HOUR, bad, csvCell, dayOf, dayStart, dayStr, denied, fail, fold, int, json, latinDigits, like, money, notFound, now, num, oneOf, point, rid, text } from '../lib/util.js';
 import { DEL, GET, PATCH, POST, avgTime, limit, stats } from '../lib/http.js';
 import { DEFAULTS, S, save } from '../lib/settings.js';
-import { PERMS, can, checkPass, checkTotp, endOthers, endSession, makeCode } from '../lib/auth.js';
+import { PERMS, can, checkPass, checkTotp, endOthers, endSession, makeCode, forgetSaved } from '../lib/auth.js';
 import { alive, card, counts, isPlus, pair, user } from '../lib/people.js';
 import { dropUser, emit, emitAll, onlineCount } from '../lib/live.js';
 import { note } from '../lib/notify.js';
@@ -116,7 +116,7 @@ function subject(c) {
 }
 export function stop(c, u, days, why) {
   run('UPDATE users SET state=?, state_until=?, state_note=? WHERE id=?', days ? 'suspended' : 'banned', days ? now() + days * DAY : null, why, u.id);
-  for (const s of all('SELECT id FROM sessions WHERE user=?', u.id)) endSession(s.id); dropUser(u.id);
+  for (const s of all('SELECT id FROM sessions WHERE user=?', u.id)) endSession(s.id); forgetSaved(u.id); dropUser(u.id);
   audit(c, days ? 'user.suspend' : 'user.ban', u.id, `${days ? days + ' يوم · ' : ''}${why}`);
 }
 POST('/api/admin/users/:id/:what', { admin: 'users' }, async (c) => {
@@ -126,7 +126,7 @@ POST('/api/admin/users/:id/:what', { admin: 'users' }, async (c) => {
   if (what === 'verify') { run('UPDATE users SET verified=? WHERE id=?', b.on ? 1 : 0, u.id); audit(c, b.on ? 'user.verify' : 'user.unverify', u.id); if (b.on) note(u.id, 'system', { title: 'تم توثيق حسابك', link: '/me' }); emit(u.id, 'me', {}); }
   if (what === 'plus') { if (!can(c.user, 'finance')) denied(); const d = int(b.days, 0, 3650); run('UPDATE users SET plus_until=? WHERE id=?', d ? Math.max(now(), u.plus_until) + d * DAY : 0, u.id); audit(c, d ? 'user.plus' : 'user.plus_off', u.id, d ? `${d} يوم` : ''); if (d) note(u.id, 'system', { title: `تفعّل BLINKCHAT PLUS لمدة ${d} يوم`, link: '/plus' }); emit(u.id, 'me', {}); }
   if (what === 'reset') { const code = makeCode(u.id, 'reset', null, 24 * 60); audit(c, 'user.reset', u.id); return { code }; }
-  if (what === 'signout') { endOthers(u.id); dropUser(u.id); audit(c, 'user.signout', u.id); }
+  if (what === 'signout') { endOthers(u.id); forgetSaved(u.id); dropUser(u.id); audit(c, 'user.signout', u.id); }
   if (what === 'erase') { if (c.user.admin_role !== 'owner') denied('الحذف النهائي للمالك فقط'); if (!(await checkPass(b.pass, c.user.pass))) fail(403, 'wrong', 'كلمة المرور غير صحيحة'); audit(c, 'user.erase', u.id, u.username); eraseUser(u.id); return { ok: true, gone: true }; }
   if (what === 'note') { note(u.id, 'system', { title: text(b.title, 80, { min: 2, name: 'العنوان' }), body: text(b.body, 300) }); audit(c, 'user.note', u.id, b.title); }
   return { user: uRow(user(u.id)) };

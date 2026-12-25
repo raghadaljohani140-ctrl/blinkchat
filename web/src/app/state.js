@@ -59,9 +59,9 @@ export function start() {
     bus.emit(e.t, e);
   }, () => !!app.get().call);
 }
-export async function signOut(local) {
+export async function signOut(local, save) { // save: this phone keeps the account, and one touch brings it back (auth.jsx)
   stopLive(); try { const r = await navigator.serviceWorker?.getRegistration(), s = await r?.pushManager?.getSubscription(); if (s) { if (!local) await api('/api/push', { endpoint: s.endpoint }, 'DELETE').catch(() => {}); await s.unsubscribe(); } } catch { /* no notifications on this device */ }
-  if (!local) await api('/api/auth/logout', {}).catch(() => {});
+  if (!local) await api('/api/auth/logout', { save }).then((r) => keep.set('saved', r.saved)).catch(() => {});
   forgetAll(); closeSheets(); keep.set('chats', null); keep.set('me', null); keep.set('tales', 0); app.set({ me: null, chats: null, unread: 0, reqs: 0, pals: undefined, tales: 0, talesSeen: 0, call: null, online: new Set() }); history.replaceState(null, '', '/');
 }
 onSignedOut(() => { if (me()) { signOut(true); toast('انتهت جلستك على هذا الجهاز. سجّل الدخول مرة ثانية.', 'bad'); } });

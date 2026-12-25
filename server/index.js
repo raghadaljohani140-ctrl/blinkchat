@@ -85,7 +85,7 @@ if (cmd === 'push-test') { // to every phone of one person: the owner, if nobody
 }
 if (cmd === 'reviewer') { // an account for Apple's reviewer: made once, and each time this is asked for it gets a new password
   if (!owner()) { console.log('There is no owner account yet.'); process.exit(1); } const abc = 'abcdefghjkmnpqrstuvwxyz23456789', pass = Array.from({ length: 11 }, (_, i) => (i === 5 ? '-' : abc[crypto.randomInt(abc.length)])).join(''), hash = await hashPass(pass), had = one("SELECT id FROM users WHERE ukey='apple.review'");
-  if (had) { run("UPDATE users SET pass=?, state='active' WHERE id=?", hash, had.id); run('DELETE FROM sessions WHERE user=?', had.id); } else createUser({ username: 'apple.review', name: 'Apple Review', email: null, pass: hash, birth: '1990-01-01', gender: '', city: 'الرياض' });
+  if (had) { run("UPDATE users SET pass=?, state='active' WHERE id=?", hash, had.id); run('DELETE FROM sessions WHERE user=?', had.id); run('DELETE FROM saved WHERE user=?', had.id); } else createUser({ username: 'apple.review', name: 'Apple Review', email: null, pass: hash, birth: '1990-01-01', gender: '', city: 'الرياض' });
   console.log(`user apple.review\npassword ${pass}`); process.exit(0);
 }
 if (cmd) { console.error('setup-code | owner-code | backup | push-test | reviewer'); process.exit(2); }

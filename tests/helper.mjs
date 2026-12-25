@@ -16,8 +16,8 @@ export async function startServer(env = {}, dir = fs.mkdtempSync(path.join(os.tm
 export class Client {
   constructor(base) { this.base = base; this.cookie = ''; this.events = []; }
   async raw(method, url, body, headers = {}) {
-    const r = await fetch(this.base + url, { method, redirect: 'manual', headers: { ...(this.cookie ? { cookie: this.cookie } : {}), ...(method === 'GET' ? {} : { 'x-blink': '1' }), ...headers }, body });
-    const c = r.headers.get('set-cookie'); if (c) { const v = c.split(';')[0]; this.cookie = v.endsWith('=') ? '' : v; } return r;
+    const jar = [this.cookie, url.startsWith('/api/auth/') && this.kept].filter(Boolean).join('; '), r = await fetch(this.base + url, { method, redirect: 'manual', headers: { ...(jar ? { cookie: jar } : {}), ...(method === 'GET' ? {} : { 'x-blink': '1' }), ...headers }, body });
+    for (const x of r.headers.getSetCookie()) { const v = x.split(';')[0], w = v.endsWith('=') ? '' : v; if (v.startsWith('bcs=')) { this.kept = w; this.keptAs = x; } else this.cookie = w; } return r; // kept: the accounts that a phone keeps after signing out
   }
   async call(method, url, body) { const r = await this.raw(method, url, body === undefined ? undefined : JSON.stringify(body), { 'content-type': 'application/json' }); const j = await r.json().catch(() => null); return { status: r.status, ...j }; }
   get(u) { return this.call('GET', u); } post(u, b = {}) { return this.call('POST', u, b); } patch(u, b) { return this.call('PATCH', u, b); } del(u, b) { return this.call('DELETE', u, b); }

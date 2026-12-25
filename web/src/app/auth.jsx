@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { PiCheckCircleFill, PiWarningCircleFill, PiEyeBold, PiEyeSlashBold, PiShieldCheckBold, PiLifebuoyBold, PiClockBold } from 'react-icons/pi';
-import { api } from '../shared/api.js';
-import { Avatar, Back, Btn, Field, IconBtn, In, Logo, Seg, clearToasts, oops, toast, tryIt, sheet, Face } from '../shared/ui.jsx';
-import { cx, digits, ymd } from '../shared/util.js';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { PiCheckCircleFill, PiWarningCircleFill, PiEyeBold, PiEyeSlashBold, PiShieldCheckBold, PiLifebuoyBold, PiClockBold, PiPlusBold } from 'react-icons/pi';
+import { api, del } from '../shared/api.js';
+import { Avatar, Back, Btn, Field, IconBtn, In, Logo, Seg, ask, clearToasts, oops, toast, tryIt, sheet, Face } from '../shared/ui.jsx';
+import { cx, digits, keep, ymd } from '../shared/util.js';
 import { bus, setMe, start, useConfig } from './state.js';
 import { nav } from './nav.jsx';
 import { Legal } from './legal.jsx';
@@ -20,12 +20,24 @@ export const short = (p) => (p && p.length < 8 ? '8 خانات على الأقل
 const enter = (r) => { clearToasts(); setMe(r.user); start(); history.replaceState({ d: 0 }, '', '/'); };
 
 export function Auth() {
-  const [at, go] = useState(/^\/setup/.test(location.pathname) ? 'setup' : /^\/forgot/.test(location.pathname) ? 'code' : 'hello'), config = useConfig(), d = useDoor();
+  const [at, go] = useState(/^\/setup/.test(location.pathname) ? 'setup' : /^\/forgot/.test(location.pathname) ? 'code' : 'hello'), config = useConfig(), d = useDoor(), [kept, set] = useState(() => keep.get('saved') || []), hold = (l) => { set(l); keep.set('saved', l); }, [who, setWho] = useState('');
+  useEffect(() => { api('/api/auth/saved').then((r) => hold(r.list)).catch(() => {}); }, []); // the phone remembers their names, the server knows whether they may still come in
   useEffect(() => { if (at === 'setup' && config?.ready) go('hello'); }, [config]); useEffect(() => { bus.emit('sky'); }, [at, d]); // from the orange page to a dark one or a light one: the clock above it changes its colour (main.jsx)
-  const props = { back: () => go('hello'), go, d };
-  if (at === 'join') return <Join {...props} />; if (at === 'login') return <Login {...props} />; if (at === 'forgot' || at === 'code') return <Forgot direct={at === 'code'} back={() => go('login')} />; if (at === 'setup') return <Setup />;
-  if (config?.ready !== false) { if (d === undefined) return <div className="boot splash"><Face cls="alive" /></div>; if (d) return <Door d={d} go={go} />; }
+  const props = { back: () => { setWho(''); go('hello'); }, go, d }, saved = kept.length > 0 && <Kept list={kept} set={hold} go={go} pass={(u) => { setWho(u.username); go('login'); }} />;
+  if (at === 'join') return <Join {...props} />; if (at === 'login') return <Login {...props} who={who} />; if (at === 'kept' && saved) return saved; if (at === 'forgot' || at === 'code') return <Forgot direct={at === 'code'} back={() => go('login')} />; if (at === 'setup') return <Setup />;
+  if (config?.ready !== false) { if (d === undefined) return <div className="boot splash"><Face cls="alive" /></div>; if (d) return <Door d={d} go={(w) => go(w === 'login' && saved ? 'kept' : w)} />; if (saved && config) return saved; }
   return <div className="hello"><div className="hello-t"><Face cls="alive" /><span className="logo-w"><img src="/brand/wordmark.svg" alt="BLINKCHAT" /></span><p>تواصل <i>•</i> اكتشف <i>•</i> قيّم <i>•</i> قريب منك</p></div><div className="hello-b">{config && !config.ready ? <><p>التطبيق جاهز وينتظر حساب المالك.</p><Btn cls="deep wide" onClick={() => go('setup')}>إعداد حساب المالك</Btn></> : <Ways go={go} />}<div className="tiny"><button onClick={() => sheet(() => <Legal page="terms" />, { tall: true })}>شروط الاستخدام</button><button onClick={() => sheet(() => <Legal page="privacy" />, { tall: true })}>سياسة الخصوصية</button></div></div></div>;
+}
+// The accounts that this phone keeps: the one in the middle comes back with one touch, the others lie beside it, and at the end there is room for another
+function Kept({ list, set, go, pass }) {
+  const row = useRef(), [i, setI] = useState(0), all = [...list, null], u = all[Math.min(i, list.length)];
+  const see = () => { const b = row.current, m = b.getBoundingClientRect(), c = m.left + m.width / 2, far = [...b.children].map((e) => { const r = e.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - c); }); setI(far.indexOf(Math.min(...far))); }, to = (k, smooth = true) => { const b = row.current, e = b.children[k], m = b.getBoundingClientRect(), r = e.getBoundingClientRect(); b.scrollTo({ left: b.scrollLeft + r.left + r.width / 2 - m.left - m.width / 2, behavior: smooth ? 'smooth' : 'auto' }); };
+  useLayoutEffect(() => { to(0, false); setI(0); }, [list.length]);
+  const enter_ = async (code) => { try { enter(await api('/api/auth/saved', { user: u.id, code })); } catch (e) { if (e.code === 'need_code') { const v = await ask('رمز تطبيق المصادقة', '', { field: true, type: 'tel', max: 6, ok: 'دخول' }); if (v) await enter_(digits(v).replace(/\D/g, '')); return; } oops(e); if (e.code === 'gone') { set(list.filter((x) => x.id !== u.id)); pass(u); } } };
+  const drop = async () => { if (await ask(`إزالة ${u.username} من هذا الجوال؟`, '', { ok: 'إزالة', danger: true })) await tryIt(async () => set((await del('/api/auth/saved/' + u.id)).list)); };
+  return <div className="hello kept"><header><Face cls="alive" /></header><div className="hello-t"><div className="accts" ref={row} onScroll={see}>{all.map((x, k) => <button key={x?.id || 'new'} className={cx('acct', k === i && 'on')} aria-label={x ? x.username : 'حساب آخر'} aria-current={k === i || undefined} onClick={() => (k !== i ? to(k) : x ? undefined : go('login'))}>{x ? <Avatar u={x} s={132} now /> : <span className="acct-o"><PiPlusBold /></span>}</button>)}</div>
+    <b className={cx('acct-n', u && 'ltr')}>{u ? u.username : 'حساب آخر'}</b><button className="link" style={u ? undefined : { visibility: 'hidden' }} onClick={drop}>إزالة الحساب</button></div>
+    <div className="hello-b"><Btn cls="deep wide" onClick={() => (u ? enter_() : go('login'))}>تسجيل الدخول</Btn><div className="orrow"><button onClick={() => go('join')}>تسجيل الاشتراك</button><i /><button onClick={() => go('login')}>استخدام حساب آخر</button></div></div></div>;
 }
 // no code is asked for at the sign-up, so a slip of the finger in a well-known address is pointed out: gmial.com, hotmail.con
 const KNOWN = ['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'icloud.com'], FINE = ['mail.com', 'email.com', 'ymail.com', 'live.com', 'me.com', 'msn.com', 'gmx.com'];
@@ -44,11 +56,11 @@ function Join({ back, d }) { // d: they came through somebody's link, who gets a
       <Btn cls="wide" type="submit" disabled={!ok} onClick={(e) => { e.preventDefault(); return next(); }}>{step < 2 ? 'التالي' : 'إنشاء الحساب'}</Btn>
     </form></Page>;
 }
-function Login({ back, go }) {
-  const [login, setL] = useState(''), [pass, setP] = useState(''), [code, setC] = useState(''), [need, setN] = useState(false);
+function Login({ back, go, who = '' }) {
+  const [login, setL] = useState(who), [pass, setP] = useState(''), [code, setC] = useState(''), [need, setN] = useState(false);
   const send = async () => { try { enter(await api('/api/auth/login', { login, pass, code: need ? code : undefined })); } catch (e) { if (e.code === 'need_code') setN(true); else oops(e); } };
   return <Page title="أهلًا بعودتك" back={back}><form onSubmit={(e) => { e.preventDefault(); send(); }}>
-    {!need ? <><Field label="اليوزر أو الجوال أو الإيميل"><In value={login} onText={setL} className="in ltr" autoCapitalize="none" autoCorrect="off" autoComplete="username" autoFocus /></Field><Field label="كلمة المرور"><Pass value={pass} onChange={setP} /></Field></> : <Field label="رمز تطبيق المصادقة"><In value={code} onText={(v) => setC(digits(v).replace(/\D/g, '').slice(0, 6))} className="in ltr codein" inputMode="numeric" autoComplete="one-time-code" autoFocus /></Field>}
+    {!need ? <><Field label="اليوزر أو الجوال أو الإيميل"><In value={login} onText={setL} className="in ltr" autoCapitalize="none" autoCorrect="off" autoComplete="username" autoFocus={!who} /></Field><Field label="كلمة المرور"><Pass value={pass} onChange={setP} autoFocus={!!who} /></Field></> : <Field label="رمز تطبيق المصادقة"><In value={code} onText={(v) => setC(digits(v).replace(/\D/g, '').slice(0, 6))} className="in ltr codein" inputMode="numeric" autoComplete="one-time-code" autoFocus /></Field>}
     <Btn cls="wide" type="submit" disabled={!login || !pass || (need && code.length < 6)} onClick={(e) => { e.preventDefault(); return send(); }}>تسجيل الدخول</Btn><button type="button" className="link" onClick={() => go('forgot')}>نسيت كلمة المرور؟</button></form></Page>;
 }
 // «direct»: the code is already in hand (the owner got it from the server)
