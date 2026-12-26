@@ -1,13 +1,15 @@
 // The film of a gathering, drawn picture by picture on one canvas: that is what is watched, and what goes into a file, are the same thing. It begins with our face asleep, on which the
 // eyes open; from one shot to the next it blinks; and at its end stand the names of those who were there.
 import { canvas, bake, cover, size, small } from '../shared/picture.js';
-import { clock, date } from '../shared/util.js';
+import { clock, date, isIOS } from '../shared/util.js';
 import { BUBBLE } from '../shared/ui.jsx';
 import { FX, fxCss } from './bits.jsx';
 import { audio } from './state.js';
 
 export const W = 720, H = 1280; const ORANGE = '#ff6a13', PLUM = '#2a0f3a', NIGHT = '#14061d', FONT = 'Letters, Latin, "Geeza Pro", system-ui, sans-serif';
 const INTRO = 2.7, OUTRO = 2.6, CLIP = 4.2, ROOM = 56, LID = 0.15; // seconds. ROOM: what all the shots together may take
+// An iPhone whose bell is switched off lets no page make a sound by itself, unless the page says that something is being played; an older one is told so by a film without a sound
+let hush; const aloud = (on) => { try { if (navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'auto'; else if (isIOS) { hush ||= Object.assign(new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAAAA'), { loop: true }); if (on) hush.play().catch(() => {}); else hush.pause(); } } catch { /* it is heard as the phone likes */ } };
 const film = (s) => s.media.kind === 'video';
 /** Which shots are in it, and how long each: all of them if they fit; otherwise everybody has one, then a second one, and so on, spread over the whole evening. */
 export function plan(shots) {
@@ -65,8 +67,8 @@ export function reel(board, o) {
     if (due && next.s && !(g && g.ok)) { want(i + 1); t = next.t - 0.001; if (!wait) { wait = true; if (rec?.r.state === 'recording') rec.r.pause(); o.onWait?.(true); } draw(); return; } if (wait) { wait = false; if (rec?.r.state === 'paused') rec.r.resume(); o.onWait?.(false); }
     t = Math.min(secs, t + step); enter(at()); draw(); o.onTime?.(t / secs); if (t >= secs) { pause(); if (rec) rec.end(); else o.onEnd?.(); }
   }
-  function play() { if (on || dead) return; hear(); if (ac.state === 'suspended') ac.resume(); if (t >= secs) { t = 0; cur = -1; } on = true; last = performance.now(); sing(); const g = got.get(cur); if (g?.v) g.v.play()?.catch(() => {}); if (cur < 0) for (let k = 1; k <= 3; k++) want(k); raf = requestAnimationFrame(tick); }
-  function pause() { if (!on) return; on = false; cancelAnimationFrame(raf); quiet(); got.get(cur)?.v?.pause(); }
+  function play() { if (on || dead) return; hear(); aloud(true); if (ac.state !== 'running') ac.resume().catch(() => {}); if (t >= secs) { t = 0; cur = -1; } on = true; last = performance.now(); sing(); const g = got.get(cur); if (g?.v) g.v.play()?.catch(() => {}); if (cur < 0) for (let k = 1; k <= 3; k++) want(k); raf = requestAnimationFrame(tick); }
+  function pause() { if (!on) return; on = false; aloud(false); cancelAnimationFrame(raf); quiet(); got.get(cur)?.v?.pause(); }
   draw(); brand.onload = night.onload = () => { if (!on && !dead) draw(); }; document.fonts?.load(`700 40px Letters`, 'لمّة').then(() => { if (!on && !dead) draw(); }).catch(() => {});
   return {
     /** The picture at a moment, once all it needs is there. */
@@ -74,7 +76,7 @@ export function reel(board, o) {
     secs, scenes, play, pause, get on() { return on; }, get t() { return t; }, mute(x) { muted = x; if (out && !rec) out.gain.value = x ? 0 : 1; }, tune(url) { o.sound = url; quiet(); song = null; if (ac && url) load(url); },
     /** From its beginning into a file, as fast as it plays. → { blob, thumb, w, h, secs } */
     async take(mimes, bits = 6e6) {
-      pause(); t = 0; cur = -1; hear(); if (ac.state === 'suspended') await Promise.race([ac.resume().catch(() => {}), new Promise((ok) => setTimeout(ok, 700))]); for (let k = 1; k <= 3; k++) await want(k); const mix = ac.createMediaStreamDestination(); out.gain.value = 1; out.disconnect(); out.connect(mix); const ear = ac.createGain(); ear.gain.value = muted ? 0 : 1; out.connect(ear); ear.connect(ac.destination);
+      pause(); t = 0; cur = -1; hear(); if (ac.state !== 'running') await Promise.race([ac.resume().catch(() => {}), new Promise((ok) => setTimeout(ok, 700))]); for (let k = 1; k <= 3; k++) await want(k); const mix = ac.createMediaStreamDestination(); out.gain.value = 1; out.disconnect(); out.connect(mix); const ear = ac.createGain(); ear.gain.value = muted ? 0 : 1; out.connect(ear); ear.connect(ac.destination);
       draw(); const stream = new MediaStream([...board.captureStream(30).getVideoTracks(), ...mix.stream.getAudioTracks()]), mimeType = mimes.find((m) => MediaRecorder.isTypeSupported(m)), r = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: bits, audioBitsPerSecond: 128e3 }), parts = [];
       try { return await new Promise((ok, no) => { r.ondataavailable = (e) => e.data.size && parts.push(e.data); r.onerror = () => no(new Error('ما قدرنا نجهز الفيلم. جرّب مرة ثانية.')); r.onstop = async () => { try { const x = canvas(W, H); intro(2); x.getContext('2d').drawImage(board, 0, 0); ok({ kind: 'video', blob: new Blob(parts, { type: (r.mimeType || 'video/mp4').split(';')[0] }), thumb: await small(x), w: W, h: H, secs }); } catch (e) { no(e); } }; rec = { r, end: () => setTimeout(() => r.state !== 'inactive' && r.stop(), 120), quit: () => { if (r.state !== 'inactive') { r.onstop = null; r.stop(); } no(Object.assign(new Error(), { quit: true })); } }; r.start(500); play(); }); }
       finally { rec = null; stream.getTracks().forEach((x) => x.stop()); if (!dead) { out.disconnect(); out.connect(ac.destination); out.gain.value = muted ? 0 : 1; } }

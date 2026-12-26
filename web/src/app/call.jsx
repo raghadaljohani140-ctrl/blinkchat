@@ -48,7 +48,7 @@ bus.on('ringing', async ({ id, yes }) => {
 });
 bus.on('open', () => { if (!cur()) api('/api/calls/waiting').then((r) => r.call && incoming(r.call)).catch(() => {}); });
 // A video call keeps the screen lit; a voice call lets it go dark, and goes on
-let lamp = null; async function lit(on) { if (native) { native.awake?.(on); return; } try { if (!on) { const l = lamp; lamp = null; await l?.release(); } else if (!lamp || lamp.released) lamp = await navigator.wakeLock?.request('screen'); } catch { /* not on this device */ } }
+let lamp = null; export async function lit(on) { if (native) { native.awake?.(on); return; } try { if (!on) { const l = lamp; lamp = null; await l?.release(); } else if (!lamp || lamp.released) lamp = await navigator.wakeLock?.request('screen'); } catch { /* not on this device */ } }
 const Vid = ({ s, cls, muted }) => { const r = useRef(); useEffect(() => { if (r.current && r.current.srcObject !== s) { r.current.srcObject = s; r.current.play?.().catch(() => {}); } }); return <video ref={r} className={cls} playsInline autoPlay muted={muted} />; };
 const Voice = ({ s }) => { const r = useRef(); useEffect(() => { if (r.current && r.current.srcObject !== s) { r.current.srcObject = s; r.current.play?.().catch(() => {}); } }); return <audio ref={r} autoPlay />; };
 const Key = ({ I, label, cls, onClick }) => <button className={cls} onClick={onClick}><span><I /></span><small>{label}</small></button>;

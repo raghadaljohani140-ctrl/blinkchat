@@ -200,7 +200,7 @@ export function evidence(kind, ref, me) {
   if (kind === 'place') { const p = one("SELECT * FROM places WHERE id=? AND state='live'", ref); return pick(p, p?.owner || p?.added_by, [p?.cover], { name: p?.name, about: p?.about }); }
   if (kind === 'review') { const r = one("SELECT r.* FROM reviews r JOIN places p ON p.id=r.place AND p.state='live' WHERE r.id=?", ref); return pick(r, r?.user, json(r?.media, []), { text: r?.body, stars: r?.stars, place: r?.place }); }
   if (kind === 'ad') { const a = one("SELECT * FROM ads WHERE id=? AND state IN ('active','paused','ended')", ref); return pick(a, a?.owner, [a?.media], { title: a?.title, text: a?.body, url: a?.url }); }
-  if (kind === 'shot') { const s = one("SELECT s.* FROM lamma_shots s JOIN lammas l ON l.id=s.lamma AND l.opened IS NOT NULL JOIN lamma_people p ON p.lamma=s.lamma AND p.user=? AND p.state='in' WHERE s.id=?", me, ref); return pick(s, s?.user, [s?.media, s?.overlay], { text: 'لقطة في لمّة' }); }
+  if (kind === 'shot') { const s = one("SELECT s.*, l.name FROM lamma_shots s JOIN lammas l ON l.id=s.lamma AND l.opened IS NOT NULL JOIN lamma_people p ON p.lamma=s.lamma AND p.user=? AND p.state='in' WHERE s.id=?", me, ref); return pick(s, s?.user, [s?.media, s?.overlay], { text: `«${s?.name}»` }); }
   return null;
 }
 POST('/api/reports', { limit: [30, 3600] }, (c) => {

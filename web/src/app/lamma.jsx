@@ -1,7 +1,7 @@
 // «لمّة»: one camera for a gathering, behind the second word of the chats section. As long as it is shut, all there is of a shot is a face of ours that sleeps, in the colour of
 // whoever took it; at its hour the eyes open, for everybody at once, and the film of the evening begins (film.jsx).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PiCameraBold, PiClockBold, PiCopyBold, PiDotsThreeBold, PiDownloadSimpleBold, PiEyeBold, PiEyeSlashBold, PiFlagBold, PiHashBold, PiImagesBold, PiPencilSimpleBold, PiPlayFill, PiPlusBold, PiShareNetworkBold, PiSignOutBold, PiTrashBold, PiUserBold, PiUserPlusBold, PiUserMinusBold, PiXBold } from 'react-icons/pi';
+import { PiCameraBold, PiClockBold, PiCopyBold, PiDotsThreeBold, PiDownloadSimpleBold, PiEyeBold, PiEyeSlashBold, PiFlagBold, PiHashBold, PiLockOpenBold, PiPencilSimpleBold, PiPlayFill, PiPlusBold, PiShareNetworkBold, PiSignOutBold, PiTrashBold, PiUserBold, PiUserPlusBold, PiUserMinusBold, PiXBold } from 'react-icons/pi';
 import { api, del, put as patch } from '../shared/api.js';
 import { Arrow, Avatar, Back, Btn, Chips, Empty, Eyes, IconBtn, Name, Qr, Row, Seg, Spin, ask, oops, pick, recall, remember, sheet, toast, tryIt } from '../shared/ui.jsx';
 import { DAY, HOUR, MIN, buzz, clock, copy, cx, date, plural } from '../shared/util.js';
@@ -101,10 +101,10 @@ function Waking({ l, done }) {
 }
 async function options(l, set) {
   const save = (b, msg) => tryIt(async () => { set((await patch('/api/lamma/' + l.id, b)).lamma); loadLammas(); }, msg), end = async () => { if (await ask(l.opened ? 'حذف اللمّة عند الجميع؟' : 'إنهاء اللمّة؟', l.n ? 'وتنحذف كل لقطاتها.' : '', { ok: 'حذف', danger: true })) tryIt(async () => { await del('/api/lamma/' + l.id); loadLammas(); slip(); }); };
-  pick([l.code && { icon: <PiHashBold />, label: `الرمز ${spaced(l.code)}`, do: () => invite(l) }, l.opened && !l.shut && l.n > 0 && { icon: <PiDownloadSimpleBold />, label: 'احفظ كل اللقطات', do: () => saveAll(l) },
+  pick([l.code && { icon: <PiHashBold />, label: `الرمز \u2066${spaced(l.code)}\u2069`, do: () => invite(l) }, l.opened && !l.shut && l.n > 0 && { icon: <PiDownloadSimpleBold />, label: 'احفظ كل اللقطات', do: () => saveAll(l) },
     l.mine && { icon: <PiPencilSimpleBold />, label: 'تغيير الاسم', do: async () => { const v = await ask('اسم اللمّة', '', { ok: 'حفظ', field: true, value: l.name, max: 40 }); if (v?.trim()) save({ name: v.trim() }); } },
     l.mine && !l.opened && { icon: <PiClockBold />, label: 'تغيير وقت الفتح', do: () => sheet((close) => <NewHour l={l} close={close} save={save} />) }, l.mine && !l.opened && { icon: l.shut ? <PiEyeBold /> : <PiEyeSlashBold />, label: 'بدون حفظ ولا نشر', on: !!l.shut, do: () => save({ shut: !l.shut }) },
-    l.mine && !l.opened && l.n > 0 && { icon: <PiImagesBold />, label: 'افتحها الحين', do: async () => { if (await ask('تفتحها الحين؟', 'تنفتح لكم كلكم.', { ok: 'افتحها' })) tryIt(async () => set((await api(`/api/lamma/${l.id}/open`, {})).lamma)); } },
+    l.mine && !l.opened && l.n > 0 && { icon: <PiLockOpenBold />, label: 'افتحها الحين', do: async () => { if (await ask('تفتحها الحين؟', 'تنفتح لكم كلكم.', { ok: 'افتحها' })) tryIt(async () => set((await api(`/api/lamma/${l.id}/open`, {})).lamma)); } },
     { icon: <PiSignOutBold />, label: 'الخروج من اللمّة', danger: true, do: async () => { if (await ask('تطلع من اللمّة؟', l.opened ? '' : 'وتنحذف لقطاتك منها.', { ok: 'خروج', danger: true })) tryIt(async () => { await del(`/api/lamma/${l.id}/people/${me().id}`); loadLammas(); slip(); }); } }, l.mine && { icon: <PiTrashBold />, label: 'حذف اللمّة', danger: true, do: end }], l.name);
 }
 function NewHour({ l, close, save }) { const [v, set] = useState(l.opens); return <div className="lamnew"><h3>متى تنفتح؟</h3><When value={v} onChange={set} /><Btn cls="wide" onClick={() => { close(); save({ opens: v }); }}>تم</Btn></div>; }
