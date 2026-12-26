@@ -253,6 +253,8 @@ once('ten: every view', () => run(`INSERT INTO ten_views(day,user,n) SELECT day,
     SELECT (v.first_at+10800000)/86400000 AS day, s.user AS user FROM story_views v JOIN stories s ON s.id=v.story WHERE s.audience NOT IN ('public','none') AND v.hidden=0 AND v.user<>s.user
     UNION ALL SELECT (v.opened_at+10800000)/86400000, m.sender FROM snap_views v JOIN messages m ON m.id=v.msg WHERE m.kind='snap' AND v.opened_at IS NOT NULL AND v.user<>m.sender)
   WHERE day>? GROUP BY day, user ON CONFLICT(day,user) DO UPDATE SET n=n+excluded.n`, Math.floor((Date.now() + 10800000) / 86400000) - 8));
+// until the night of 25 December 2026 a clip sent to «بلينك» lasted a day; since then it stays until it is deleted. What is still there of the clips from before stays as well
+once('blink: it stays', () => run("UPDATE stories SET expires_at=NULL WHERE audience='public' AND state='live' AND expires_at<=created_at+?", 2 * 86400000));
 db.exec('CREATE INDEX IF NOT EXISTS stories_wide ON stories(created_at) WHERE wide=1'); // the trend (lib/pool.js)
 // looked through every minute (lib/chat.js, expire) and every hour: without these the whole table of messages, or of friends, would be read each time
 db.exec("CREATE INDEX IF NOT EXISTS messages_snap ON messages(created_at) WHERE kind='snap' AND media IS NOT NULL; CREATE INDEX IF NOT EXISTS friends_run ON friends(streak_day) WHERE streak>0; CREATE INDEX IF NOT EXISTS friends_asked ON friends(asked_by, created_at); CREATE INDEX IF NOT EXISTS story_views_user ON story_views(user, story); CREATE INDEX IF NOT EXISTS media_away ON media(away) WHERE away=1;")
