@@ -37,7 +37,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
       var post = function (m) { window.webkit.messageHandlers.blink.postMessage(m); }, cbs = {}, n = 0;
       var ask = function (t, o) { return new Promise(function (ok) { var id = ++n; cbs[id] = ok; post(Object.assign({ t: t, id: id }, o)); }); };
       window.__blink = function (id, v) { var c = cbs[id]; if (c) { delete cbs[id]; c(v); } };
-      window.BLINK_APP = { v: 5, team: '\(team)', push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
+      window.BLINK_APP = { v: 6, team: '\(team)', push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
         cam: function (a, o) { return ask('cam', Object.assign({ a: a }, o)); }, bar: function (on) { post({ t: 'bar', id: 0, light: !!on }); }, ready: function () { post({ t: 'ready', id: 0 }); },
         vid: function (a, o) { return ask('vid', Object.assign({ a: a }, o)); }, book: function (a, o) { return ask('book', Object.assign({ a: a }, o)); }, tap: function (k) { post({ t: 'tap', id: 0, k: k || '' }); }, badge: function (n) { post({ t: 'badge', id: 0, n: n }); }, awake: function (on) { post({ t: 'awake', id: 0, on: !!on }); } };
       var once = function (s, e) { ask('place').then(function (v) {
@@ -273,7 +273,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
     private static func walk(_ web: WKWebView, _ js: String, _ n: Int) {    // once the page is there
         web.evaluateJavaScript("!!window.BLINK_APP && !!document.querySelector('#root > *')") { v, _ in
-            guard v as? Bool == true || n > 90 else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { walk(web, js, n + 1) }; return }
+            guard v as? Bool == true || n > 240 else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { walk(web, js, n + 1) }; return }
             web.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { r in
                 switch r { case .success(let v): print("TRIAL ok:", v); case .failure(let e): print("TRIAL failed:", e) }
                 fflush(stdout)

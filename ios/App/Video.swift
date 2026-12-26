@@ -15,7 +15,7 @@ final class Video {
             switch m["a"] as? String ?? "" {
             case "put": self.put(m["data"] as? String ?? "", first: (m["i"] as? Int ?? 0) == 0, ext: m["ext"] as? String ?? "", last: m["last"] as? Bool ?? false, tune: m["tune"] as? Bool ?? false, reply)
             case "look": self.look(min(16, max(1, m["n"] as? Int ?? 8)), reply)
-            case "cut": self.cut(from: m["from"] as? Double ?? 0, to: m["to"] as? Double ?? 0, speed: m["speed"] as? Double ?? 1, mute: m["mute"] as? Bool ?? false, tune: m["tune"] as? Double, reply)
+            case "cut": self.cut(from: m["from"] as? Double ?? 0, to: m["to"] as? Double ?? 0, speed: m["speed"] as? Double ?? 1, mute: m["mute"] as? Bool ?? false, tune: m["tune"] as? Double, rate: m["rate"] as? Double ?? 0, reply)
             case "voice": self.voice(reply)
             case "part": self.part(m["i"] as? Int ?? 0, reply)
             case "drop": self.drop(); reply([:])
@@ -60,7 +60,8 @@ final class Video {
     }
 
     /// tune: where the other sound begins. It goes round until the video ends, a little lower than the video's own voice when that stays.
-    private func cut(from: Double, to: Double, speed: Double, mute: Bool, tune: Double?, _ done: @escaping Done) {
+    /// rate: how many bytes a second the new file may have. The film of a gathering that goes into the phone's own photos may have twice as many as one that is sent.
+    private func cut(from: Double, to: Double, speed: Double, mute: Bool, tune: Double?, rate: Double, _ done: @escaping Done) {
         remove(&made)
         let s = AVMutableComposition()
         guard let a = asset(), let v = a.tracks(withMediaType: .video).first, speed >= 0.25, speed <= 4,
@@ -84,7 +85,7 @@ final class Video {
         e.audioMix = mix
         e.audioTimePitchAlgorithm = .spectral                                     // voices keep their pitch
         e.shouldOptimizeForNetworkUse = true
-        e.fileLengthLimit = Int64(secs * 620_000 + 400_000)                       // about 5 Mbit a second, like the camera's own
+        e.fileLengthLimit = Int64(secs * min(1_600_000, max(620_000, rate)) + 400_000)   // about 5 Mbit a second, like the camera's own
         work = e
         e.exportAsynchronously {
             self.queue.async {
