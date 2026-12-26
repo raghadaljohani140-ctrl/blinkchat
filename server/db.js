@@ -289,3 +289,4 @@ db.exec(`CREATE TABLE IF NOT EXISTS lammas(id INTEGER PRIMARY KEY AUTOINCREMENT,
   CREATE INDEX IF NOT EXISTS lamma_people_user ON lamma_people(user);
   CREATE TABLE IF NOT EXISTS lamma_shots(id INTEGER PRIMARY KEY AUTOINCREMENT, lamma INTEGER NOT NULL REFERENCES lammas(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, media TEXT NOT NULL, overlay TEXT, fx TEXT NOT NULL DEFAULT '', cid TEXT NOT NULL, at INTEGER NOT NULL, created_at INTEGER NOT NULL, UNIQUE(lamma,user,cid));
   CREATE INDEX IF NOT EXISTS lamma_shots_at ON lamma_shots(lamma, at)`);
+if (!all('PRAGMA table_info(lammas)').some((c) => c.name === 'tuned')) db.exec('ALTER TABLE lammas ADD COLUMN tuned INTEGER NOT NULL DEFAULT 0'); // somebody has chosen what is heard under it
