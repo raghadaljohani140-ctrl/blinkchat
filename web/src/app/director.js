@@ -1,5 +1,5 @@
 // The director of the film of a gathering (cinema.js): which shots are in it, when each comes and for how long, how one goes over into the next, and what is heard at which moment.
-// Nothing here draws or plays anything; it is numbers only (tests/film.test.mjs goes through it with all sorts of gatherings).
+// Nothing here draws or plays anything; it is numbers only (tests/cinema.test.mjs goes through it with all sorts of gatherings).
 export const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k, soft = (x, a = 0, b = 1) => { const k = cl((x - a) / (b - a)); return k * k * (3 - 2 * k); }, out3 = (x) => 1 - (1 - cl(x)) ** 3, out5 = (x) => 1 - (1 - cl(x)) ** 5, snap = (x) => { const k = cl(x); return k < 0.5 ? 8 * k ** 4 : 1 - (-2 * k + 2) ** 4 / 2; }, pop = (x) => { const k = cl(x); return 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2; }, bell = (x) => (x <= 0 || x >= 1 ? 0 : Math.sin(Math.PI * x)), rnd = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 
 // ---- time is counted in beats. A slow piece counts its halves, a fast one every second one, so that a step is about half a second everywhere
