@@ -23,8 +23,16 @@ export async function checkPass(pass, stored) {
 const NAME = 'bc';
 const LIFE = 90 * DAY;
 const cookie = (v, age, name = NAME, path = '/') => `${name}=${v}; Path=${path}; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(age / 1000)}${cfg.cookieSecure ? '; Secure' : ''}`, put = (res, v) => res.appendHeader('Set-Cookie', v);
+// The phone itself, whoever is signed in on it: a long random word in a cookie, of which only the hash is kept here. It says that two accounts were used on one phone, and nothing
+// else about it: nobody earns by watching himself from a second account (earn.js)
+const PHONE = 'bp', YEARS = 730 * DAY;
+export const phoneOf = (ctx) => { const m = /(?:^|;\s*)bp=([A-Za-z0-9_-]{43})(?:;|$)/.exec(ctx.req.headers.cookie || ''); return m ? sha(m[1]) : ''; };
+function knowPhone(ctx, user) {
+  let id = phoneOf(ctx); const t = now(); if (!id) { if (val('SELECT COUNT(*) FROM phones WHERE user=? AND first_at>?', user, t - DAY) > 20) return; /* whoever sends no cookies back */ const word = rid(32); put(ctx.res, cookie(word, YEARS, PHONE)); id = sha(word); }
+  if ((val('SELECT last_at FROM phones WHERE id=? AND user=?', id, user) || 0) < t - DAY) run('INSERT INTO phones(id,user,first_at,last_at) VALUES(?,?,?,?) ON CONFLICT(id,user) DO UPDATE SET last_at=excluded.last_at', id, user, t, t);
+}
 export function startSession(ctx, user, { admin = false } = {}) {
-  const token = rid(32), t = now();
+  const token = rid(32), t = now(); knowPhone(ctx, user);
   run('INSERT INTO sessions(id,user,created_at,used_at,ip,agent,admin_until) VALUES(?,?,?,?,?,?,?)', sha(token), user, t, t, ctx.ip, String(ctx.req.headers['user-agent'] || '').slice(0, 300), admin ? t + 12 * HOUR : 0);
   put(ctx.res, cookie(token, LIFE));
   // keep the ten most recent devices
@@ -46,6 +54,7 @@ export function readSession(ctx) {
   if (!u || u.state === 'deleted') return null;
   if (u.state === 'suspended' && u.state_until && u.state_until < t) { run("UPDATE users SET state='active', state_until=NULL, state_note=NULL WHERE id=?", u.id); u.state = 'active'; }
   if (u.state !== 'active') return null;
+  if (t - s.used_at > 60e3 || !/(?:^|;\s*)bp=/.test(ctx.req.headers.cookie)) knowPhone(ctx, u.id);
   if (t - s.used_at > 60e3) { run('UPDATE sessions SET used_at=?, ip=? WHERE id=?', t, ctx.ip, s.id); run('UPDATE users SET seen_at=? WHERE id=?', t, u.id); if (t - s.used_at > DAY) put(ctx.res, cookie(m[1], LIFE)); }
   return { session: s, user: u };
 }

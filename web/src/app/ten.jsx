@@ -1,6 +1,5 @@
 // The ten most watched people of the week, by number (server/lib/ten.js), over the whole of a page: the first is large, and under them stand the others, three in a row,
-// so that all ten are seen at once. Whoever holds the same place again the next day has a flame there, with the number of days in a row; it goes out when somebody else
-// takes the place. A place that nobody holds yet waits for a clip. Their story stands for them, and a touch plays it and goes on with the places after it; whoever has
+// so that all ten are seen at once. The first has a flame from the second day on, with the number of days in a row; it goes out when somebody else takes the place. A place that nobody holds yet waits for a clip. Their story stands for them, and a touch plays it and goes on with the places after it; whoever has
 // none is there with their own picture. What went to «بلينك» only brings them views
 import { useEffect, useState } from 'react';
 import { PiEyeBold, PiPlusBold } from 'react-icons/pi';
@@ -27,10 +26,10 @@ export function Ten({ list, live }) { // without a list: it is on its way, and t
   const me = useMe(); if (!list) return <div className="tens" role="progressbar" aria-label="جاري التحميل">{PLACES.map((p) => <span key={p} className={cx('tenc', p === 1 && 'first', 'p' + p)}><b className="tenn">{p}</b></span>)}</div>;
   const by = new Map(list.map((x) => [x.place, x])), up = list.filter((x) => x.stories?.length), places = PLACES.filter((p) => !by.has(p) || by.get(p).user); // left out: one of us two has blocked the other
   return <div className="tens">{places.map((p, i) => {
-    const x = by.get(p), first = !i, mine = x?.user.id === me.id, s = x?.stories?.at(-1); // always the newest of theirs, seen or not: it is what makes one curious
+    const x = by.get(p), first = !i, lit = p === 1 && x?.days > 1, mine = x?.user.id === me.id, s = x?.stories?.at(-1); // always the newest of theirs, seen or not: it is what makes one curious
     if (!x) return <button key={p} className={cx('tenc free', first && 'first', 'p' + p)} aria-label={`المركز ${p} فاضي`} onClick={toAll}><i className="ringed"><PiPlusBold /></i><b className="tenn">{p}</b></button>;
-    return <button key={p} className={cx('tenc', first && 'first', 'p' + p, mine && 'mine')} aria-label={`المركز ${p}: ${x.user.name}${x.days > 1 ? `، ${plural(x.days, '', 'يومين', 'أيام', 'يوم')} على التوالي` : ''}`} onClick={() => (up.includes(x) ? go('story', { list: up.slice(up.indexOf(x)) }) : mine ? go('me') : go('user', { name: x.user.username }))}>
+    return <button key={p} className={cx('tenc', first && 'first', 'p' + p, mine && 'mine')} aria-label={`المركز ${p}: ${x.user.name}${lit ? `، ${plural(x.days, '', 'يومين', 'أيام', 'يوم')} على التوالي` : ''}`} onClick={() => (up.includes(x) ? go('story', { list: up.slice(up.indexOf(x)) }) : mine ? go('me') : go('user', { name: x.user.username }))}>
       {!up.includes(x) ? <Own u={x.user} first={first} /> : first ? <Living key={s.id} s={s} live={live} /> : <Thumb m={s.media} fx={s.fx} overlay={s.overlay} />}
-      {x.days > 1 && <span className="tend"><Flame /><b>{x.days}</b></span>}<b className="tenn">{p}</b><span className="tenw"><b dir={first ? undefined : 'auto'}>{mine ? 'أنت' : first ? <Name u={x.user} tag={false} /> : x.user.name}</b>{first && x.n > 0 && <small><PiEyeBold />{n(x.n)}</small>}</span></button>;
+      {lit && <span className="tend"><Flame /><b>{x.days}</b></span>}<b className="tenn">{p}</b><span className="tenw"><b dir={first ? undefined : 'auto'}>{mine ? 'أنت' : first ? <Name u={x.user} tag={false} /> : x.user.name}</b>{first && x.n > 0 && <small><PiEyeBold />{n(x.n)}</small>}</span></button>;
   })}</div>;
 }

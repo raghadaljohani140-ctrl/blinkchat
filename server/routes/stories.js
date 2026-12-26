@@ -7,7 +7,7 @@ import * as media from '../lib/media.js';
 import { note } from '../lib/notify.js';
 import { dm, mayMessage, post } from '../lib/chat.js';
 import { fxRule } from './chats.js';
-import { can } from '../lib/auth.js';
+import { can, phoneOf } from '../lib/auth.js';
 import { S } from '../lib/settings.js';
 import { between, gapOf } from '../lib/adserver.js';
 import { fine, learn, odds, tagsIn, watchedPoints } from '../lib/taste.js';
@@ -15,6 +15,9 @@ import { brief, find as findSound, isOpen, keepVoice, partSound, soundView, useO
 import * as talk from '../lib/talk.js';
 import { LIFE, ROW, among, pool, stale, trend } from '../lib/pool.js';
 import { ten, watched } from '../lib/ten.js';
+import { gone, samePhone, watchedFor } from '../lib/earn.js';
+import { enter, parade, prizeOf } from '../lib/prize.js';
+import { prizeTime } from './prize.js';
 
 export function canSee(me, s) {
   if (!s) return false; if (s.user === me) return true;
@@ -42,7 +45,7 @@ export function storyView(s, me) {
   const mine = s.user === me, p = s.place && one('SELECT id,name,logo,cover,verified,owner FROM places WHERE id=?', s.place);
   return { id: s.id, user: card(user(s.user)), kind: s.kind, media: media.info(s.media), fx: s.fx || undefined, overlay: s.overlay || undefined, caption: s.caption || undefined, sound: brief(s.sound, s.sound_at, s.sound_in), audience: mine ? s.audience : undefined, also: (mine && s.also) || undefined,
     place: p ? { id: p.id, name: p.name, logo: p.logo || p.cover, own: p.owner === s.user } : undefined, secs: s.secs, at: s.created_at, exp: s.expires_at || undefined, keep: !s.expires_at || undefined, pin: s.pin || undefined, public: s.audience === 'public' || undefined, solo: !among(s, now()) || undefined, wide: s.audience === 'followers' || undefined,
-    views: s.views, likes: s.likes, comments: s.comments, shares: s.shares, reposts: s.reposts, passed: s.audience === 'public' && !!one('SELECT 1 FROM reposts WHERE story=? AND user=?', s.id, me) || undefined, talk: !!s.comments_on, news: (s.comments > 0 && !!s.comments_on && s.audience === 'public' && talk.fresh(s.id, me)) || undefined, boosted: mine && s.boosted_until > now() ? s.boosted_until : undefined, refused: (mine && s.refused) || undefined,
+    views: s.views, likes: s.likes, comments: s.comments, shares: s.shares, reposts: s.reposts, passed: s.audience === 'public' && !!one('SELECT 1 FROM reposts WHERE story=? AND user=?', s.id, me) || undefined, talk: !!s.comments_on, news: (s.comments > 0 && !!s.comments_on && s.audience === 'public' && talk.fresh(s.id, me)) || undefined, boosted: mine && s.boosted_until > now() ? s.boosted_until : undefined, refused: (mine && s.refused) || undefined, prize: prizeOf(s),
     liked: !!one('SELECT 1 FROM story_likes WHERE story=? AND user=?', s.id, me), seen: mine || !!one('SELECT 1 FROM story_views WHERE story=? AND user=?', s.id, me) };
 }
 // What «بلينك» takes is the owner's to say (settings, blink): videos from six seconds on, and no pictures. What does not fit is not turned away while it is
@@ -55,7 +58,7 @@ const openNow = (sql, id) => { const s = S().app.open && one(`SELECT * FROM stor
 media.allowGuest('story', (ref) => !!openNow('id', ref)); media.allowGuest('sound', (ref) => !!openNow('sound', ref));
 export function forGuest(id) {
   const s = openNow('id', id), m = s && media.info(s.media); if (!m) return null;
-  return { kind: 'story', user: card(user(s.user)), text: s.caption, media: m, fx: s.fx || undefined, overlay: s.overlay || undefined, sound: brief(s.sound, s.sound_at, s.sound_in), pic: m.thumb || m.kind === 'image' ? `/media/${m.id}${m.thumb ? '/thumb' : ''}` : undefined };
+  return { kind: 'story', user: card(user(s.user)), text: s.caption, prize: prizeOf(s), media: m, fx: s.fx || undefined, overlay: s.overlay || undefined, sound: brief(s.sound, s.sound_at, s.sound_in), pic: m.thumb || m.kind === 'image' ? `/media/${m.id}${m.thumb ? '/thumb' : ''}` : undefined };
 }
 POST('/api/stories', { flag: 'stories', limit: [40, 3600] }, async (c) => {
   const b = c.body, f = media.take(c, b.media, ['image', 'video']), o = media.take(c, b.overlay, ['image'], { optional: true });
@@ -74,6 +77,7 @@ POST('/api/stories', { flag: 'stories', limit: [40, 3600] }, async (c) => {
   });
   points(c.me, 1); count('story', 1, dayOf()); count(f.kind === 'video' ? 'video' : 'photo', 1, dayOf());
   let voice; if (b.voice === true && !snd && f.kind === 'video' && ['public', 'followers'].includes(audience)) try { voice = (await keepVoice(one('SELECT * FROM stories WHERE id=?', id), { title: text(b.name, 60, { name: 'اسم الصوت', open: true }), open: true })) ? undefined : 'ask'; } catch (x) { voice = 'none'; if (x?.code !== 'silent') log('voice', String(x?.message || x)); } // its maker wants the sound of it saved
+  if (audience === 'public') { enter(one('SELECT * FROM stories WHERE id=?', id)); prizeTime(); } // it may be the one that a hidden card has been waiting for
   const s = one('SELECT * FROM stories WHERE id=?', id), fr = friendIds(c.me).filter((x) => inRow(x, s));
   emit([...fr, c.me], 'story', { user: c.me });
   for (const x of fr) if (isBest(x, c.me)) note(x, 'story', { actor: c.me, title: 'نشر بلينكس جديدة', link: `/s/${id}` });
@@ -158,16 +162,19 @@ function mixed(me, seed, gone, off) {
 }
 GET('/api/explore', { flag: 'explore' }, (c) => {
   const tab = oneOf(c.query.tab, ['public', 'friends'], 'public'), tag = fold(c.query.tag || ''), off = int(c.query.off, 0, 4000, 0), t = now(), s = String(c.query.q || '').trim(), seed = int(c.query.seed, t - 2 * DAY, t, t), gone = [...new Set(String(c.query.gone || '').split(',').map(Number).filter((x) => Number.isSafeInteger(x) && x > 0))].slice(0, 120);
-  let rows;
+  let rows, count_ = -1;
   if (tab === 'friends') { const fr = friendIds(c.me), m = marks(fr); rows = fr.length ? all(`SELECT stories.*, (SELECT r.user FROM reposts r WHERE r.story=stories.id AND r.user IN (${m}) ORDER BY r.at DESC LIMIT 1) AS by FROM stories WHERE (user IN (${m}) OR (audience='public' AND user<>? AND id IN (SELECT story FROM reposts WHERE user IN (${m})))) AND ${LIVE} ORDER BY id DESC LIMIT 24 OFFSET ?`, ...fr, ...fr, c.me, ...fr, t, off) : []; } // theirs, and what they passed on
   else if (tag) rows = all(`SELECT s.* FROM story_tags t JOIN stories s ON s.id=t.story WHERE t.tag=? AND s.audience='public' AND s.state='live' AND (s.expires_at IS NULL OR s.expires_at>?) ORDER BY s.id DESC LIMIT 24 OFFSET ?`, tag, t, off);
   else if (c.query.sound) rows = all(`SELECT * FROM stories WHERE sound=? AND audience='public' AND ${LIVE} ORDER BY id DESC LIMIT 24 OFFSET ?`, findSound(c.query.sound, c.me, c.user).id, t, off);
-  else if (!s) rows = mixed(c.me, seed, gone, off).map((r) => ({ ...one('SELECT * FROM stories WHERE id=?', r.id), why: r.why || undefined, by: r.by })); // one that was deleted since is left out below
+  else if (!s) { // one that was deleted since is left out below
+    const got = mixed(c.me, seed, gone, off); rows = got.map((r) => ({ ...one('SELECT * FROM stories WHERE id=?', r.id), why: r.why || undefined, by: r.by })); count_ = got.length;
+    const won = off ? null : parade(c.me).find((x) => !gone.includes(x.id) && canSee(c.me, x)); if (won) { rows = rows.filter((r) => r.id !== won.id); rows.splice(Math.min(1, rows.length), 0, won); } // whoever has won comes right after the first one, until this person has watched it with its frame
+  }
   else rows = all(`SELECT *, (likes*3 + comments*4 + shares*5 + reposts*5 + views*0.2 + 1 + (boosted_until>?1)*60) / ((?1-created_at)/3600000.0 + 3) AS heat FROM stories
       WHERE audience='public' AND state='live' AND (expires_at IS NULL OR expires_at>?1) AND (?2='' OR search LIKE ?3 ESCAPE '\\' OR user IN (SELECT id FROM users WHERE search LIKE ?3 ESCAPE '\\') OR place IN (SELECT id FROM places WHERE search LIKE ?3 ESCAPE '\\'))
       ORDER BY heat DESC, id DESC LIMIT 24 OFFSET ?4`, t, fold(s), like(s), off);
   const list = rows.filter((x) => x.id && canSee(c.me, x)).map((x) => ({ ...storyView(x, c.me), why: x.why, by: x.by && !blocked(c.me, x.by) ? card(user(x.by)) : undefined, near: x.user === c.me || areFriends(c.me, x.user) || follows(c.me, x.user) || undefined })); // near: nothing to add or follow any more
-  return { list, more: rows.length === 24, next: off + rows.length, seed, ads: !s && !tag && !c.query.sound ? between(c.user, list.length) : [], gap: gapOf() };
+  const k = count_ < 0 ? rows.length : count_; return { list, more: k === 24, next: off + k, seed, ads: !s && !tag && !c.query.sound ? between(c.user, list.length) : [], gap: gapOf() };
 });
 
 // the #words people use now
@@ -184,11 +191,11 @@ POST('/api/stories/:id/view', { limit: [600, 60] }, (c) => {
   const s = find(c); if (s.user === c.me) return { ok: true }; const t = now();
   const had = one('SELECT 1 FROM story_views WHERE story=? AND user=?', s.id, c.me);
   run('INSERT INTO story_views(story,user,first_at,last_at) VALUES(?,?,?,?) ON CONFLICT(story,user) DO UPDATE SET last_at=excluded.last_at, times=times+1', s.id, c.me, t, t);
-  if (!had) { run('UPDATE stories SET views=views+1 WHERE id=?', s.id); count('view', 1, dayOf()); watched(s.user); }
+  if (!had) { run('UPDATE stories SET views=views+1 WHERE id=?', s.id); count('view', 1, dayOf()); if (!samePhone(phoneOf(c), s.user)) watched(s.user); /* not from a second account of their own */ }
   return { ok: true };
 });
 POST('/api/stories/:id/watched', { limit: [600, 60] }, (c) => { // sent when the person goes on: how much of it they stayed for
-  const s = find(c), part = Math.max(0, Math.min(5, Number(c.body.part) || 0)), secs = Math.max(0, Math.min(600, Number(c.body.secs) || 0)); if (s.user === c.me) return { ok: true };
+  const s = find(c), part = Math.max(0, Math.min(5, Number(c.body.part) || 0)), secs = Math.max(0, Math.min(600, Number(c.body.secs) || 0)); if (s.user === c.me) return { ok: true }; watchedFor(c, s, secs, phoneOf(c)); if (c.body.page) return { ok: true }; // opened by hand somewhere else than in «بلينك»: that says nothing about what should come there
   if (s.audience === 'public' && one('SELECT 1 FROM story_views WHERE story=? AND user=? AND watched IS NULL', s.id, c.me)) run('UPDATE stories SET plays=plays+1, stayed=stayed+? WHERE id=?', Math.min(1.5, part), s.id); // the first time each person sees it
   run('UPDATE story_views SET watched=MAX(COALESCE(watched,0),?) WHERE story=? AND user=?', part, s.id, c.me); learn(c.me, s, watchedPoints(part, secs)); return { ok: true };
 });
@@ -266,7 +273,7 @@ export function dropStory(s, keepCopy = false) {
   if (keepCopy) toMemories(s);
   stale(); media.unlink('story', s.id); run('DELETE FROM stories WHERE id=?', s.id); partSound(s.id);
 }
-DEL('/api/stories/:id', (c) => { const s = find(c); if (s.user !== c.me) denied(); dropStory(s); emit([c.me, ...friendIds(c.me)], 'story', { user: c.me }); return { ok: true }; });
+DEL('/api/stories/:id', (c) => { const s = find(c); if (s.user !== c.me) denied(); gone(s); dropStory(s); emit([c.me, ...friendIds(c.me)], 'story', { user: c.me }); return { ok: true }; });
 
 // ---- memories: my own photos, kept until I delete them, up to the space of my plan
 export const quota = (u) => (isPlus(u) ? S().plus.plusMb : S().plus.freeMb) * 1048576;

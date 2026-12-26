@@ -3,7 +3,7 @@ on: { push: { branches: [layer] } }
 permissions: { contents: read }
 jobs:
   safari:
-    strategy: { fail-fast: false, matrix: { include: [{ os: macos-15, want: '18' }, { os: macos-14, want: '17' }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ os: macos-26, want: '26' }, { os: macos-15, want: '18' }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:

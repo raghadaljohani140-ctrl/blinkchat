@@ -30,6 +30,7 @@ export function openLink(path) {
   const t = Object.entries(PATHS).find(([, v]) => v === p); if (t) { tab(t[0]); return true; }
   if ((m = /^\/call\/([\w-]+?)(\/answer)?$/.exec(p))) { bus.emit('ringing', { id: m[1], yes: !!m[2] }); return true; } // a call that rang while the app was closed
   if ((m = /^\/c\/(\d+)$/.exec(p))) { nav.set((x) => ({ tab: 'chats', seen: { ...x.seen, chats: true } })); go('chat', { id: +m[1] }); } else if ((m = /^\/u\/([\w.]+)$/.exec(p))) go('user', { name: m[1] }); else if ((m = /^\/p\/(\d+)$/.exec(p))) go('place', { id: +m[1] }); else if ((m = /^\/s\/(\d+)(\/talk)?$/.exec(p))) go('story', { id: +m[1], comments: !!m[2] }); else if ((m = /^\/sound\/(\d+)$/.exec(p))) go('sound', { id: +m[1] }); else if ((m = /^\/ad\/(\d+)$/.exec(p))) go('ad', { id: +m[1] }); else if ((m = /^\/ads\/mine\/(\d+)$/.exec(p))) go('myad', { id: +m[1] }); else if ((m = /^\/settings\/?(\w*)$/.exec(p))) go('settings', { page: m[1] || undefined });
+  else if (p === '/earn') go('me', { stars: true }); else if (p === '/prize') go('prize'); else if ((m = /^\/prize\/try\/(gold|silver|bronze)$/.exec(p))) go('prize', { try_: m[1] });
   else { const k = { '/me': 'me', '/map': 'map', '/places': 'places', '/plus': 'plus', '/merchant': 'merchant', '/notes': 'notes', '/friends': 'friends', '/contacts': 'contacts', '/ads/mine': 'myads', '/ads/topup': 'topup' }[p]; if (!k) return false; go(k, k === 'friends' && path.includes('?got') ? { tab: 'got' } : {}); }
   return true;
 }
@@ -53,7 +54,7 @@ export function Pager({ pages }) {
 }
 
 // What was opened on top leaves the way it came: after «back» by itself, or under the finger that draws it away
-const FULL = ['story', 'camera', 'snap'];
+const FULL = ['story', 'camera', 'snap', 'prize', 'framed'];
 export const leave = () => { const t = nav.get().stack.at(-1); if (t) t.away = true; back(); }; // already out of sight: nothing left to show
 function Layer({ x, screen: S, top, bye }) {
   const box = useRef(), full = FULL.includes(x.name); useEffect(() => (top && !full ? draw(box.current, { begin: () => nav.set({ peel: true }), stay: () => nav.set({ peel: false }), gone: leave }) : undefined), [top]);

@@ -6,6 +6,7 @@ import { Avatar, Btn, Logo, Name } from '../shared/ui.jsx';
 import { isIOS, native } from '../shared/util.js';
 import { bus, useConfig } from './state.js';
 import { Shot, wide } from './bits.jsx';
+import { Won } from './prize.jsx';
 
 export const firstName = (u) => u.name.trim().split(/\s+/)[0];
 const at = () => (/^\/(u|s|p)\/[^/]+/.test(location.pathname) ? { p: location.pathname } : null);
@@ -20,7 +21,7 @@ export function Ways({ go, d }) {
 }
 function Clip({ d, go }) {
   const [quiet, hush] = useState(true), m = d.media, heard = m.kind === 'video' || !!d.sound;
-  return <div className="door clip"><div className="stage-w fb"><div className="stage"><Shot m={m} fx={d.fx} overlay={d.overlay} sound={d.sound} cover={!wide(m)} loop muted={quiet} /><div className="f-shade" /></div></div>
+  return <div className="door clip"><div className="stage-w fb"><div className="stage"><Shot m={m} fx={d.fx} overlay={d.overlay} sound={d.sound} cover={!wide(m)} loop muted={quiet} /><div className="f-shade" />{d.prize && <Won p={d.prize} />}</div></div>
     <Logo h={24} />{heard && <button className="hearit" aria-label={quiet ? 'تشغيل الصوت' : 'كتم الصوت'} onClick={() => hush(!quiet)}>{quiet ? <PiSpeakerSlashFill /> : <PiSpeakerHighFill />}</button>}
     <div className="door-c"><span className="door-u"><Avatar u={d.user} s={46} now /><b><Name u={d.user} tag={false} /></b></span>{d.text && <p>{d.text}</p>}<Ways go={go} d={d} /></div></div>;
 }

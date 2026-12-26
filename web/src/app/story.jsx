@@ -4,7 +4,7 @@ import { PiDotsThreeBold, PiHeartFill, PiShareFatFill, PiEyeBold, PiMapPinFill, 
 import { api, media } from '../shared/api.js';
 import { Arrow, Avatar, Btn, Empty, IconBtn, Name, Spin, oops, recall, sheet, tryIt, useEsc } from '../shared/ui.jsx';
 import { ago, cx, dateTime, n, plural } from '../shared/util.js';
-import { bus, me } from './state.js';
+import { app, bus, me } from './state.js';
 import { usePeek } from './peek.js';
 import { back, go, leave, nav } from './nav.jsx';
 import { EASE } from './move.js';
@@ -12,6 +12,7 @@ import { Shot, Sound, Under, Words, unpack, useGot, wide } from './bits.jsx';
 import { Refusal, blinkMenu, went } from './acts.jsx';
 import { HeartBtn, PassBtn, SendBtn, TalkBtn, Why } from './touch.jsx';
 import { openTalk } from './talk.jsx';
+import { Won, WonTag } from './prize.jsx';
 import { SoundTag } from './sounds.jsx';
 import { openShare } from './share.jsx';
 import { reportSheet } from './report.jsx';
@@ -72,13 +73,14 @@ function Slide({ s, group, i, active, live, near, got, held, h, up, onNext, chan
   const mine = s.user.id === me()?.id, [busy, setB] = useState(true), [open, setO] = useState(false), [txt, setT] = useState(''), [snd, setS] = useState(soundOn), [focus, setF] = useState(false), video = s.kind === 'video', run = active && !held && !busy && !open && !focus;
   usePeek(active && live && !mine && !s.public, 'b' + s.id, () => api(`/api/stories/${s.id}/shot`, {})); const [t, setTime] = useClock(video ? 0 : s.secs, run, onNext);
   useEffect(() => { if (!live) return; if (mine) api(`/api/stories/${s.id}`).then((r) => change(r.story)).catch(() => {}); else api(`/api/stories/${s.id}/view`, {}).catch(() => {}); s.seen = true; }, [live]); // of my own: how many have seen it by now
+  useEffect(() => { if (!live || mine || !s.public || !app.get().config?.earn) return undefined; const t0 = performance.now(); return () => { const secs = (performance.now() - t0) / 1000; if (secs > 1) api(`/api/stories/${s.id}/watched`, { secs, part: Math.min(1, secs / (s.secs || 6)), page: true }).catch(() => {}); }; }, [live]); // a star for whoever made it (earn.jsx), if it was long enough
   const while_ = async (fn) => { setO(true); try { return await fn(); } finally { setO(false); } }, talk = () => while_(() => openTalk(s, (p) => change({ id: s.id, ...p }))), viewers = () => while_(() => sheet(() => <Viewers s={s} />, { tall: true })); useEffect(() => { if (talkNow) talk(); }, []); if (up) up.current = mine ? viewers : null;
   const reply = async (e) => { e?.preventDefault(); const body = txt.trim(); if (!body) return; setT(''); document.activeElement?.blur(); await tryIt(() => api(`/api/stories/${s.id}/reply`, { body }), 'انرسل ردك'); };
   const menu = () => while_(() => blinkMenu(s, { mine, change, drop, viewers }));
-  return <div className="stage-w"><div className="stage">{(busy || !wide(s.media)) && <Under m={s.media} fx={s.fx} />}<Shot m={s.media} fx={s.fx} overlay={s.overlay} sound={s.sound} cover={!wide(s.media)} play={run || (video && active && !held && !open && !focus)} near={near} muted={!snd} onReady={() => { setB(false); got(s.id); }} onTime={setTime} onEnd={onNext} />{busy && live && <span className="f-wait"><Spin big /></span>}<div className="tapzone" {...h} />
+  return <div className="stage-w"><div className={cx('stage', s.prize && 'framed')}>{(busy || !wide(s.media)) && <Under m={s.media} fx={s.fx} />}<Shot m={s.media} fx={s.fx} overlay={s.overlay} sound={s.sound} cover={!wide(s.media)} play={run || (video && active && !held && !open && !focus)} near={near} muted={!snd} onReady={() => { setB(false); got(s.id); }} onTime={setTime} onEnd={onNext} />{busy && live && <span className="f-wait"><Spin big /></span>}{s.prize && <Won p={s.prize} />}<div className="tapzone" {...h} />
     <div className="s-top"><Bars total={group.stories.length} i={i} t={t} /><div className="s-head"><button className="s-who" onClick={() => go('user', { name: s.user.username, from: s.id })}><Avatar u={s.user} s={38} ring="gold" /><span><b><Name u={s.user} /></b><small>{ago(s.at)}{s.boosted ? ' · معززة' : ''}</small></span></button><div className="s-act">{(video || s.sound) && <Sound on={snd} set={(v) => { soundOn = v; setS(v); }} />}<IconBtn label="خيارات" onClick={menu}><PiDotsThreeBold /></IconBtn><IconBtn label="إغلاق" onClick={back}><PiXBold /></IconBtn></div></div></div>
     <div className="s-side">{(s.public || mine) && <><HeartBtn s={s} />{s.talk && s.public && <TalkBtn s={s} onClick={talk} />}{s.public && <><PassBtn s={s} /><SendBtn x={s} url={`/s/${s.id}`} text={s.caption} onClick={(send) => while_(async () => send())} /></>}</>}</div>
-    <div className="s-cap">{mine && s.refused && <Refusal after k={s.refused} secs={s.kind === 'video' && s.media.secs} />}{s.place && <button className="place" onClick={() => go('place', { id: s.place.id })}><PiMapPinFill />{s.place.name}</button>}{s.passed && <Why s={s} />}{s.caption && <p><Words text={s.caption} /></p>}<SoundTag s={s.sound} />{mine && went(s).length > 0 && <small className="went">{went(s).map(([k, l, I]) => <span key={k}><I />{l}</span>)}</small>}</div></div>
+    <div className="s-cap">{mine && s.refused && <Refusal after k={s.refused} secs={s.kind === 'video' && s.media.secs} />}{s.place && <button className="place" onClick={() => go('place', { id: s.place.id })}><PiMapPinFill />{s.place.name}</button>}{s.passed && <Why s={s} />}{s.prize && <WonTag p={s.prize} />}{s.caption && <p><Words text={s.caption} /></p>}<SoundTag s={s.sound} />{mine && went(s).length > 0 && <small className="went">{went(s).map(([k, l, I]) => <span key={k}><I />{l}</span>)}</small>}</div></div>
     <div className="s-foot">{mine ? <button className="seenby" onClick={viewers}><PiCaretUpBold /><PiEyeBold />{s.views ? `شاهدها ${plural(s.views, 'شخص', 'شخصين', 'أشخاص', 'شخص')}` : 'ما شاهدها أحد للحين'}</button> : <form className="replybar" onSubmit={reply}><input value={txt} onChange={(e) => setT(e.target.value)} onFocus={() => setF(true)} onBlur={() => setF(false)} placeholder={`رد على ${s.user.name}...`} maxLength={500} enterKeyHint="send" />{txt.trim() ? <IconBtn label="إرسال" onPointerDown={(e) => e.preventDefault()} onClick={reply}><Arrow /></IconBtn> : !s.public && <HeartBtn s={s} line bare />}</form>}</div></div>;
 }
 function AdSlide({ a, active, near, got, held, h, onNext }) {
