@@ -10,13 +10,13 @@ import * as media from '../lib/media.js';
 import { dm, member, memberIds, post } from '../lib/chat.js';
 import { find as findSound, soundView } from '../lib/sounds.js';
 import { fxRule } from './chats.js';
-import { CODE, begin, call, codeOf, drop, enter, erase, find, fresh, friendsOf, full, inside, leave, list, open, openDue, seat, shots, told, view } from '../lib/lamma.js';
+import { CODE, begin, call, codeOf, drop, enter, erase, find, fresh, friendsOf, full, inside, leave, light, list, open, openDue, seat, shots, told, view } from '../lib/lamma.js';
 
 export const lammaTime = () => openDue(); // every minute (jobs.js)
 const F = { flag: 'lamma' }, id = (c) => int(c.params.id, 1, 1e12), gone = 'اللمّة غير موجودة';
 const at = (c) => { const l = fresh(find(id(c))), p = l && seat(l.id, c.me); if (!p) notFound(gone); return { l, p }; }, mineIn = (c) => { const x = at(c); if (x.p.state !== 'in') denied('ادخل اللمّة أول'); return x; }, owned = (c) => { const x = mineIn(c); if (x.l.owner !== c.me) denied('صاحب اللمّة فقط يقدر'); return x; };
 const whenRule = (v) => { const t = int(v, 0, 1e15), from = now(); if (t < from + MIN) bad('اختر وقت قدام'); if (t > from + S().lamma.days * DAY) bad(`أبعد وقت ${S().lamma.days} يوم`); return t; }, nameRule = (v) => text(v, 40, { min: 1, name: 'اسم اللمّة' });
-const heard = (l, c) => { const s = l.sound && one("SELECT * FROM sounds WHERE id=? AND state='live'", l.sound); return s ? soundView(s, c.me) : undefined; }, whole = (l, c) => ({ lamma: { ...view(l, c.me, true), sound: l.opened ? heard(l, c) : undefined } });
+const heard = (id, c) => { const s = id && one("SELECT * FROM sounds WHERE id=? AND state='live'", id); return s ? soundView(s, c.me) : undefined; }, under = (l, c) => { if (!l.opened) return {}; const id = light(l); return { sound: heard(id, c), beat: id === l.sound ? undefined : heard(l.sound, c) }; }, whole = (l, c) => ({ lamma: { ...view(l, c.me, true), ...under(l, c) } }); // sound: under the mini vlog; beat: under the one like a cinema's, where that is another
 
 GET('/api/lamma', F, (c) => ({ list: list(c.me), days: S().lamma.days }));
 POST('/api/lamma', { ...F, limit: [20, 3600] }, (c) => { if (val('SELECT COUNT(*) FROM lammas WHERE owner=? AND opened IS NULL', c.me) >= 10) bad('عندك 10 لمّات ما انفتحت للحين'); const l = begin(c.me, { name: nameRule(c.body.name), opens: whenRule(c.body.opens), shut: !!c.body.shut }); ask_(c, l); return whole(l, c); });
@@ -29,7 +29,7 @@ POST('/api/lamma/:id/in', F, (c) => goIn(c, at(c).l)); // called by name
 GET('/api/lamma/:id', F, (c) => { const { l, p } = at(c); return p.state === 'in' ? whole(l, c) : { lamma: view(l, c.me) }; });
 PATCH('/api/lamma/:id', F, (c) => {
   const { l } = owned(c), b = c.body; if ('name' in b) run('UPDATE lammas SET name=? WHERE id=?', nameRule(b.name), l.id); if ('shut' in b) { if (l.opened && !b.shut && l.shut) bad('اللي دخلوها دخلوا على إنها بدون حفظ ولا نشر'); run('UPDATE lammas SET shut=? WHERE id=?', b.shut ? 1 : 0, l.id); }
-  if ('opens' in b) { if (l.opened) bad('انفتحت اللمّة'); run('UPDATE lammas SET opens=? WHERE id=?', whenRule(b.opens), l.id); } if ('sound' in b) run('UPDATE lammas SET sound=? WHERE id=?', b.sound ? findSound(b.sound, c.me, c.user).id : null, l.id); told(l.id, 'edit'); return whole(find(l.id), c);
+  if ('opens' in b) { if (l.opened) bad('انفتحت اللمّة'); run('UPDATE lammas SET opens=? WHERE id=?', whenRule(b.opens), l.id); } if ('sound' in b) run('UPDATE lammas SET sound=?, tuned=1 WHERE id=?', b.sound ? findSound(b.sound, c.me, c.user).id : null, l.id); told(l.id, 'edit'); return whole(find(l.id), c);
 });
 POST('/api/lamma/:id/open', F, (c) => { const { l } = owned(c); if (!l.opened && !shots(l.id)) bad('ما فيها لقطات للحين'); return whole(open(l), c); });
 // who else is there: friends, or whoever is in one of my groups. The call comes into the chat, and stands in their list of gatherings

@@ -25,3 +25,15 @@ test('whatever was taken, the film holds together', () => {
   }
   assert.deepEqual([...seen].sort(), ['clip', 'eyes', 'fly', 'logo', 'names', 'open', 'rise', 'shot', 'wall']);
 });
+
+test('and so does the mini vlog', async () => {
+  const { typed, vlog } = await import('../web/src/app/director.js'), beats = [null, tune(120), tune(84), tune(142)], r = seeded(23), names = ['قهوة', 'استراحة الخميس', 'عيد عائلة الجهني في الاستراحة الكبيرة'];
+  for (let k = 0; k < 900; k++) {
+    const N = [1, 2, 3, 4, 5, 6, 8, 12, 15, 25, 60, 170][k % 12], users = 1 + Math.floor(r() * Math.min(12, N)), S = gathering(N, users, [0, 0.25, 1][k % 3], r), calm = k % 10 === 9, G = clockwork(calm ? null : beats[k % 4], () => 6), took = new Map(); for (const s of S) took.set(s.user, (took.get(s.user) || 0) + 1);
+    const F = vlog(S, G, { name: names[k % 3], calm, people: people(users).map((p) => ({ ...p, n: took.get(p.id) || 0 })) }), l = F.scenes, say = `N ${N} users ${users} k ${k}: ${l.map((s) => s.kind[0] + s.un + (s.tr.k === 'cut' ? '' : s.tr.k)).join(' ')}`; let u = 0;
+    for (const s of l) { assert.equal(s.u, u, say); assert.ok(s.un > 0 && s.d > 0.3 && Math.abs(s.t - G.B(u)) < 1e-6, say); u += s.un; } assert.equal(l.at(-1).kind, 'card', say); const shown = l.slice(0, -1).map((s) => s.s); assert.equal(new Set(shown).size, shown.length, 'one of them twice: ' + say); assert.ok(shown.every((s) => S.includes(s)), say); assert.ok(shown.length >= Math.min(N, 3), say);
+    assert.ok(F.secs > 3.5 && F.secs < 34, `${F.secs} ${say}`); if (!calm && N >= 14) assert.ok(shown.length >= 12, `only ${shown.length}: ${say}`); if (N <= 8) assert.equal(shown.length, N, 'somebody is missing: ' + say); if (shown.length >= took.size) assert.ok([...took.keys()].every((id) => shown.some((s) => s.user === id)), 'not everybody is in it: ' + say);
+    const rest = shown.slice(1); assert.ok(rest.every((s, i) => !i || rest[i - 1].at <= s.at), 'the evening goes back: ' + say); for (const s of l) if (s.kind === 'clip' && s !== l[0] && s !== l.at(-2)) assert.ok(s.d <= s.s.s.media.secs + 0.1, `longer than it is, ${s.d} of ${s.s.s.media.secs}: ${say}`);
+    const t = typed(names[k % 3]); assert.ok(l[0].d >= t.end - 0.02, 'the title is cut off: ' + say); assert.ok(calm || l.filter((s) => s.tr.k !== 'cut').length <= 4, say); if (calm) assert.ok(!l.some((s) => s.tr.k === 'mark'), say); assert.ok(F.words[0] < F.words[1] && F.eyes[0] < F.eyes[1], say);
+  }
+});
