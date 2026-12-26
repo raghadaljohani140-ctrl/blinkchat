@@ -6,6 +6,8 @@ import UIKit
 // over in pieces and takes the new one the same way: window.BLINK_APP.vid, used by web/src/app/cut.jsx.
 final class Video {
     typealias Done = ([String: Any]) -> Void
+    /// Puts a file into the phone's own photos (WebViewController).
+    var store: (URL) -> Void = { _ in }
     private let queue = DispatchQueue(label: "blink.video", qos: .userInitiated)
     private var given: URL?, song: URL?, made: URL?, pen: FileHandle?, work: AVAssetExportSession?
 
@@ -17,6 +19,7 @@ final class Video {
             case "look": self.look(min(16, max(1, m["n"] as? Int ?? 8)), reply)
             case "cut": self.cut(from: m["from"] as? Double ?? 0, to: m["to"] as? Double ?? 0, speed: m["speed"] as? Double ?? 1, mute: m["mute"] as? Bool ?? false, tune: m["tune"] as? Double, rate: m["rate"] as? Double ?? 0, reply)
             case "voice": self.voice(reply)
+            case "keep": self.keep(reply)
             case "part": self.part(m["i"] as? Int ?? 0, reply)
             case "drop": self.drop(); reply([:])
             default: reply(["err": "none"])
@@ -99,6 +102,24 @@ final class Video {
                 let box = r.tracks(withMediaType: .video).first.map { CGRect(origin: .zero, size: $0.naturalSize).applying($0.preferredTransform) } ?? .zero
                 let size = (try? FileManager.default.attributesOfItem(atPath: out.path))?[.size] as? Int ?? 0
                 done(["size": size, "w": Int(abs(box.width).rounded()), "h": Int(abs(box.height).rounded()), "secs": CMTimeGetSeconds(r.duration), "thumb": still.base64EncodedString()])
+            }
+        }
+    }
+
+    /// The video as it was handed over goes into the phone's own photos: its parts are only put in order, no picture is written anew. So nothing of it is lost, and it takes a moment.
+    private func keep(_ done: @escaping Done) {
+        guard let a = asset(), a.tracks(withMediaType: .video).first != nil, let e = AVAssetExportSession(asset: a, presetName: AVAssetExportPresetPassthrough) else { done(["err": "lost"]); return }
+        let out = Video.temp("mp4")
+        e.outputURL = out
+        e.outputFileType = .mp4
+        e.shouldOptimizeForNetworkUse = true
+        work = e
+        e.exportAsynchronously {
+            self.queue.async {
+                self.work = nil
+                guard e.status == .completed else { print("BLINK keeping:", (e.error as NSError?)?.code ?? 0); try? FileManager.default.removeItem(at: out); done(["err": "busy"]); return }
+                done(["ok": true])
+                DispatchQueue.main.async { self.store(out) }
             }
         }
     }

@@ -65,6 +65,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         web = Page(frame: .zero, configuration: conf)
         web.navigationDelegate = self
         web.uiDelegate = self
+        video.store = { [weak self] in self?.store($0) }
         web.scrollView.contentInsetAdjustmentBehavior = .never      // the page places itself around the notch
         web.scrollView.bounces = false
         web.isOpaque = false
@@ -191,7 +192,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         completionHandler(url)
     }
     func downloadDidFinish(_ download: WKDownload) {
-        guard let url = downloads.removeValue(forKey: ObjectIdentifier(download)) else { return }
+        if let url = downloads.removeValue(forKey: ObjectIdentifier(download)) { store(url) }
+    }
+    private func store(_ url: URL) {
         let video = ["mp4", "mov"].contains(url.pathExtension.lowercased())
         guard video || ["jpg", "jpeg", "png"].contains(url.pathExtension.lowercased()) else { share(url); return }
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { s in
@@ -200,7 +203,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 if video { PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url) } else { PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: url) }
             }, completionHandler: { ok, _ in
                 DispatchQueue.main.async {
-                    if ok { self.web.evaluateJavaScript("window.blinkSaved && window.blinkSaved()", completionHandler: nil) } else { self.share(url) }
+                    if ok { try? FileManager.default.removeItem(at: url); self.web.evaluateJavaScript("window.blinkSaved && window.blinkSaved()", completionHandler: nil) } else { self.share(url) }
                 }
             })
         }
