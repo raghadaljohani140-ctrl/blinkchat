@@ -18,3 +18,16 @@ export const smile = (c, x, y, s, mood = '', look = 0) => {
 export const burst = (g, r, x, y, n, cols, push = 620) => { for (let i = 0; i < n; i++) { const a = r() * TAU, v = push * (0.35 + r() * 0.75); g.bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 160, t: 0, life: 0.45 + r() * 0.35, r: 9 + r() * 13, col: cols[Math.floor(r() * cols.length)] }); } };
 export const fly = (g, dt) => { for (const b of g.bits) { b.t += dt; b.vy += 1700 * dt; b.x += b.vx * dt; b.y += b.vy * dt; } g.bits = g.bits.filter((b) => b.t < b.life); };
 export const bits = (c, g) => { for (const b of g.bits) disc(c, b.x, b.y, b.r * (1 - b.t / b.life), b.col, 6); };
+// ---- words that rise where something has happened. They live in g.says
+export const say = (g, s, x, y, col = '#fff', size = 110) => { g.says.push({ s, x, y, col, size, t: 0 }); }, saying = (g, dt) => { for (const s of g.says) { s.t += dt; s.y -= 190 * dt; } g.says = g.says.filter((s) => s.t < 0.75); }, said = (c, g, font) => { for (const s of g.says) word(c, s.s, s.x, s.y, s.size, s.col, `Latin, ${font}`, ease(s.t * 8)); };
+/** a football of the radius r. a: how far it has turned */
+export const ball = (c, x, y, r, a = 0) => {
+  c.save(); c.translate(x, y); c.rotate(a); c.lineJoin = 'round'; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fillStyle = '#fff'; c.fill(); c.save(); c.clip(); c.fillStyle = c.strokeStyle = INK; c.lineWidth = r * 0.075;
+  const five = (d, q, w) => { c.beginPath(); for (let i = 0; i < 5; i++) { const b = w + (i * TAU) / 5; c.lineTo(Math.cos(d[0]) * d[1] + Math.cos(b) * q, Math.sin(d[0]) * d[1] + Math.sin(b) * q); } c.closePath(); c.fill(); }; five([0, 0], r * 0.36, -Math.PI / 2);
+  for (let i = 0; i < 5; i++) { const b = -Math.PI / 2 + (i * TAU) / 5; c.beginPath(); c.moveTo(Math.cos(b) * r * 0.34, Math.sin(b) * r * 0.34); c.lineTo(Math.cos(b) * r * 0.72, Math.sin(b) * r * 0.72); c.stroke(); five([b, r * 1.02], r * 0.38, b + Math.PI); } c.restore();
+  c.lineWidth = Math.max(4, Math.min(OUT, r * 0.13)); c.strokeStyle = INK; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke(); c.restore();
+};
+/** how many tries are left, as a row under the number */
+export const tries = (c, left, of, one, y = 318) => { for (let i = 0; i < of; i++) { c.save(); c.translate(540 + ((of - 1) / 2 - i) * 74, y); c.globalAlpha = i < left ? 1 : 0.32; one(c); c.restore(); } };
+/** an arm or a leg: a thick line with an edge */
+export const limb = (c, d, w, col) => { const p = new Path2D(d); c.lineCap = c.lineJoin = 'round'; c.lineWidth = w + OUT * 2; c.strokeStyle = INK; c.stroke(p); c.lineWidth = w; c.strokeStyle = col; c.stroke(p); };

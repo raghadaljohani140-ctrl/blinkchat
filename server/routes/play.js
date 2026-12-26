@@ -7,7 +7,7 @@ import { push } from '../lib/push.js';
 import { member, memberIds, post, view } from '../lib/chat.js';
 import { targets } from './chats.js';
 
-const PLAYS = { pour: 'لا يفيض', date: 'صيد التمر', blink: 'لا ترمش', nose: 'فرقعها بخشمك', tower: 'البرج', light: 'الإشارة', memo: 'الذاكرة', pop: 'البالونات' }, F = { flag: 'play', limit: [120, 600] }, MOST = 999;
+const PLAYS = { pour: 'لا يفيض', race: 'السباق', goal: 'البلنتي', tower: 'البرج', pop: 'البالونات', memo: 'الذاكرة', light: 'الإشارة', blink: 'لا ترمش' }, F = { flag: 'play', limit: [120, 600] }, MOST = 999;
 const game = (c) => (Object.hasOwn(PLAYS, c.params.k) ? c.params.k : notFound('اللعبة غير موجودة')), number = (c) => int(c.body.n, 0, MOST);
 const keep = (me, k, n) => { const was = val('SELECT best FROM plays WHERE user=? AND game=?', me, k) || 0; if (n > was) run('INSERT INTO plays(user,game,best,at) VALUES(?,?,?,?) ON CONFLICT(user,game) DO UPDATE SET best=excluded.best, at=excluded.at', me, k, n, now()); return { best: Math.max(n, was), record: n > was }; };
 
@@ -20,7 +20,7 @@ POST('/api/play/:k/dare', { flag: 'play', limit: [40, 600] }, (c) => {
 // the answer to a dare: the first try counts, as it did for whoever dared
 POST('/api/games/:id/score', F, (c) => {
   const m = one('SELECT * FROM messages WHERE id=? AND deleted=0', int(c.params.id, 1, 1e15)), x = m && member(m.conv, c.me); if (!x || m.id <= x.cleared_id || m.kind !== 'game') notFound('الرسالة غير موجودة');
-  const g = json(m.meta, {}), n = number(c); if (g.g !== 'dare') notFound(); const kept = keep(c.me, g.k, n); if (g.by === c.me || g.res[c.me] !== undefined) return { ...kept, g };
+  const g = json(m.meta, {}), n = number(c); if (g.g !== 'dare') notFound(); if (!Object.hasOwn(PLAYS, g.k)) bad('هذه اللعبة لم تعد موجودة'); const kept = keep(c.me, g.k, n); if (g.by === c.me || g.res[c.me] !== undefined) return { ...kept, g };
   g.res[c.me] = n; run('UPDATE messages SET meta=? WHERE id=?', JSON.stringify(g), m.id); const now_ = one('SELECT * FROM messages WHERE id=?', m.id); for (const u of memberIds(m.conv)) emit(u, 'upd', { conv: m.conv, msg: view(now_, u) });
   push(g.by, { title: c.user.name, body: n > g.n ? `غلبك في «${PLAYS[g.k]}»: ${n} مقابل ${g.n}` : `لعب تحديك في «${PLAYS[g.k]}» وجاب ${n}`, link: `/c/${m.conv}`, tag: 'dare' + m.id });
   return { ...kept, g };
