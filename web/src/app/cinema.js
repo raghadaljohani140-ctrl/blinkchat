@@ -3,7 +3,7 @@
 import { BUBBLE } from '../shared/ui.jsx';
 import { bake, canvas, cover as lay, small } from '../shared/picture.js';
 import { clock, date } from '../shared/util.js';
-import { FX, fxCss } from './bits.jsx';
+import { FX, fxCss } from './fx.js';
 import { board } from './gl.js';
 import { beatsOf } from './beat.js';
 import { bell, cl, clockwork, direct, middle, mix, out3, out5, pop, rnd, snap, soft, vlog } from './director.js';

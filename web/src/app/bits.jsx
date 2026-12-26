@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { fxCss } from './fx.js';
 import { PiCompassBold, PiPlayBold, PiMapPinBold, PiPlayFill, PiCompassFill, PiMapPinFill, PiMagnifyingGlassBold, PiUserPlusBold, PiBellBold, PiSpeakerHighBold, PiSpeakerSlashBold } from 'react-icons/pi';
 import { Avatar, Back, Btn, IconBtn, Talk, TalkFull, Wink, closeSheets, sheet, toast, tryIt } from '../shared/ui.jsx';
 import { cx, keep, native } from '../shared/util.js';
@@ -32,8 +33,6 @@ export const Screen = ({ title, children, end, plain, foot, cls, onBack, sub }) 
 
 // ---- photo or video with its filter and drawing on top
 export const wide = (m) => m.kind === 'video' && !!m.w && m.w / m.h > 0.8; // a video filmed sideways is shown whole, not cut to its middle
-export const FX = { warm: ['دافئ', [['sepia', 0.22], ['saturate', 1.25], ['brightness', 1.04]]], cool: ['بارد', [['hue-rotate', 12], ['saturate', 0.92], ['brightness', 1.05], ['contrast', 1.05]]], gold: ['ذهبي', [['sepia', 0.42], ['saturate', 1.5], ['contrast', 1.04]]], rose: ['وردي', [['hue-rotate', -14], ['saturate', 1.2], ['brightness', 1.06]]], mono: ['أبيض وأسود', [['grayscale', 1], ['contrast', 1.12]]], film: ['فيلم', [['sepia', 0.16], ['contrast', 0.9], ['brightness', 1.08], ['saturate', 0.82]]], vivid: ['زاهي', [['saturate', 1.6], ['contrast', 1.1]]], dusk: ['غروب', [['sepia', 0.3], ['hue-rotate', -18], ['saturate', 1.5], ['contrast', 1.06]]], desert: ['صحراء', [['sepia', 0.5], ['saturate', 1.25], ['contrast', 1.1], ['brightness', 1.02]], 1], night: ['ليلي', [['brightness', 0.84], ['contrast', 1.22], ['saturate', 1.12], ['hue-rotate', 8]], 1], royal: ['ملكي', [['hue-rotate', -24], ['saturate', 1.36], ['contrast', 1.12], ['brightness', 0.96]], 1], pearl: ['لؤلؤي', [['brightness', 1.12], ['contrast', 0.92], ['saturate', 0.9], ['sepia', 0.08]], 1] };
-export const fxCss = (k) => (FX[k] ? FX[k][1].map(([f, v]) => `${f}(${f === 'hue-rotate' ? v + 'deg' : v})`).join(' ') : undefined);
 export const Under = ({ m, fx }) => m?.thumb && <img className="under-pic" src={media(m.id, true)} alt="" draggable="false" decoding="sync" style={{ filter: fxCss(fx) }} />; // the small picture is there at once, the real one comes over it
 // pictures fetched and unpacked ahead and kept at hand: what comes next is there as a picture, not as an empty page that fills up later
 const held = new Map(); export const unpack = (u) => { let h = held.get(u); if (!h) { const i = new Image(); i.src = u; held.set(u, (h = { i, p: i.decode().catch(() => { held.delete(u); }) })); if (held.size > 14) held.delete(held.keys().next().value); } return h.p; };

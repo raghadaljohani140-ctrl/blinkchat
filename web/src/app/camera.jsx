@@ -6,7 +6,8 @@ import { Arrow, Back, Btn, Chips, Empty, Eyes, Face, IconBtn, Row, Spin, ask, fo
 import { buzz, cx, keep as store, mmss, native, uid } from '../shared/util.js';
 import { bitmap, choose, fitTall, send, size, small, toBlob } from '../shared/picture.js';
 import { H, W, appCam, appLens, webLens } from './lens.js';
-import { FX, Mine, fxCss } from './bits.jsx';
+import { Mine } from './bits.jsx';
+import { FX, fxCss } from './fx.js';
 import { Editor } from './editor.jsx';
 import { MOST, readFilm } from './cut.jsx';
 import { app, bus, loadChats, useConfig, useMe } from './state.js';

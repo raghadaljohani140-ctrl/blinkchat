@@ -1,6 +1,8 @@
 // Work on a video before it is sent, in the iPhone app: a shorter part of it, slower or faster, without its sound. The phone itself writes the new
 // file (ios/App/Video.swift), so what was cut away is really gone; the page hands the video over in pieces and takes the new one back.
 import { useEffect, useRef, useState } from 'react';
+import { PiCheckBold } from 'react-icons/pi';
+import { IconBtn } from '../shared/ui.jsx';
 import { mmss, native } from '../shared/util.js';
 import { send, videoInfo } from '../shared/picture.js';
 import { bytes } from './lens.js';
@@ -33,12 +35,12 @@ export async function sendFilm(f, o) { let x = await readFilm(f); if (canCut && 
 export const isCut = (h, secs) => h.from > 0.05 || h.to < secs - 0.05 || h.speed !== 1 || h.mute;
 
 // the video as a strip of stills with a handle at each end; it runs from the left, as videos do everywhere. v: the video that shows it
-export function Strip({ v, blob, secs, how, set }) {
+export function Strip({ v, blob, secs, how, set, done }) {
   const [pics, setP] = useState([]), [at, setAt] = useState(0), box = useRef(), drag = useRef(null), LEAST = Math.min(0.7, secs);
   useEffect(() => { let on = true; hand(blob).then(() => ask('look', { n: 9 })).then((r) => on && setP(r.stills)).catch(() => {}); let id; const f = () => { if (v.current && !drag.current) setAt(v.current.currentTime); id = requestAnimationFrame(f); }; f(); return () => { on = false; cancelAnimationFrame(id); }; }, []);
   const time = (e) => { const r = box.current.getBoundingClientRect(); return Math.max(0, Math.min(secs, ((e.clientX - r.left) / r.width) * secs)); };
   const down = (e) => { const t = time(e), which = Math.abs(t - how.from) <= Math.abs(t - how.to) ? 'from' : 'to'; drag.current = { which }; e.currentTarget.setPointerCapture?.(e.pointerId); native?.tap?.('notch'); v.current?.pause(); move(e); };
   const move = (e) => { const d = drag.current; if (!d) return; const t = time(e), x = d.which === 'from' ? Math.min(t, how.to - LEAST) : Math.max(t, how.from + LEAST); set((h) => { const n = { ...h, [d.which]: Math.round(x * 100) / 100 }; if (n.to - n.from > MOST) n[d.which === 'from' ? 'to' : 'from'] = d.which === 'from' ? n.from + MOST : n.to - MOST; return n; }); if (v.current) v.current.currentTime = d.which === 'from' ? x : Math.max(how.from, x - 0.05); setAt(x); };
   const up = () => { if (!drag.current) return; drag.current = null; if (v.current) { v.current.currentTime = how.from; v.current.play().catch(() => {}); } }, pc = (x) => `${(x / secs) * 100}%`;
-  return <div className="cutbar"><small>{mmss(Math.max(1, Math.round((how.to - how.from) / how.speed)))}</small><div className="strip" dir="ltr" ref={box} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>{Array.from({ length: 9 }, (_, i) => <span key={i} style={pics[i] ? { backgroundImage: `url(data:image/jpeg;base64,${pics[i]})` } : undefined} />)}<i className="off" style={{ left: 0, width: pc(how.from) }} /><i className="off" style={{ right: 0, width: pc(secs - how.to) }} /><b className="keep" style={{ left: pc(how.from), right: pc(secs - how.to) }}><u /><u /></b><em style={{ left: pc(Math.max(how.from, Math.min(how.to, at))) }} /></div></div>;
+  return <div className="cutbar"><small>{mmss(Math.max(1, Math.round((how.to - how.from) / how.speed)))}</small><IconBtn label="تم" cls="cutok" onClick={done}><PiCheckBold /></IconBtn><div className="strip" dir="ltr" ref={box} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>{Array.from({ length: 9 }, (_, i) => <span key={i} style={pics[i] ? { backgroundImage: `url(data:image/jpeg;base64,${pics[i]})` } : undefined} />)}<i className="off" style={{ left: 0, width: pc(how.from) }} /><i className="off" style={{ right: 0, width: pc(secs - how.to) }} /><b className="keep" style={{ left: pc(how.from), right: pc(secs - how.to) }}><u /><u /></b><em style={{ left: pc(Math.max(how.from, Math.min(how.to, at))) }} /></div></div>;
 }

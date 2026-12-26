@@ -3,7 +3,7 @@
 import { canvas, bake, cover, size, small } from '../shared/picture.js';
 import { clock, date, isIOS } from '../shared/util.js';
 import { BUBBLE } from '../shared/ui.jsx';
-import { FX, fxCss } from './bits.jsx';
+import { FX, fxCss } from './fx.js';
 import { audio } from './state.js';
 import { bytes } from './lens.js';
 

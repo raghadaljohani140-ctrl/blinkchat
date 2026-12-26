@@ -16,7 +16,7 @@ import { watched } from '../lib/ten.js';
 import { phoneOf } from '../lib/auth.js';
 import { samePhone } from '../lib/earn.js';
 
-export const FX = ['', 'warm', 'cool', 'gold', 'rose', 'mono', 'film', 'vivid', 'dusk', 'desert', 'night', 'royal', 'pearl'];
+export const FX = ['', 'warm', 'cool', 'gold', 'rose', 'mono', 'film', 'vivid', 'dusk', 'crisp', 'matte', 'latte', 'candy', 'snow', 'lawn', 'noir', 'olden', 'desert', 'night', 'royal', 'pearl']; // web/src/app/fx.js says what they look like
 export const PLUS_FX = ['desert', 'night', 'royal', 'pearl'];
 export function fxRule(u, v) { const f = oneOf(v || '', FX, ''); if (PLUS_FX.includes(f) && !isPlus(u)) fail(402, 'plus', 'هذا الفلتر ضمن BLINKCHAT PLUS'); return f; }
 

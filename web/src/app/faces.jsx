@@ -1,8 +1,9 @@
 // The row of face filters on the camera, as in Snapchat: it is pushed along under the shutter, and whatever stops there is on the face.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PiProhibitBold, PiXBold } from 'react-icons/pi';
-import { buzz, cx } from '../shared/util.js';
+import { cx } from '../shared/util.js';
 import { LOOKS } from './facelist.js';
+import { useRow } from './row.js';
 
 // ---- a small drawing for each of them
 const SKIN = '#f2c39b', DARK = '#2b1a14', BG = { hair: '#ffb35c', wear: '#7ad3e6', bend: '#ff9db1', eyes: '#b9a5f3', none: '#4a2a5e', look: '#d9c2f7' }; const Cheeks = ({ f, o = 0.75 }) => <><ellipse cx="20.6" cy="39.6" rx="4.2" ry="2.9" fill={f} opacity={o} /><ellipse cx="43.4" cy="39.6" rx="4.2" ry="2.900" fill={f} opacity={o} /></>, Star = ({ x, y, r, f = '#fff' }) => <path transform={`translate(${x} ${y}) scale(${r})`} d="M0-1C.16-.3.3-.16 1 0 .3.16.16.3 0 1-.16.3-.3.16-1 0-.3-.16-.16-.3 0-1Z" fill={f} />, Shut = () => <path d="M21.600 31C23.200 33.400 27 33.400 28.600 31M35.400 31C37 33.400 40.800 33.400 42.400 31" stroke={DARK} strokeWidth="2.200" fill="none" strokeLinecap="round" />;
@@ -34,12 +35,7 @@ export const FacePic = ({ f }) => <svg viewBox="0 0 64 64" aria-hidden="true"><r
 // ---- the row. value: which one is on; press: what the shutter does; held: the row stands still while something is recorded
 export const NONE = { k: '', name: 'بدون فلتر' };
 export function FaceRow({ list = LOOKS, Pic = FacePic, none = true, value, onPick, press, held, off, ring, load, hint, onClose }) {
-  const box = useRef(), wait = useRef(0), at = useRef(value), all = none ? [NONE, ...list] : list, now = all.find((f) => f.k === value) || NONE, [near, setNear] = useState(value), [say, setSay] = useState(true), still = useRef(false), rests = useRef(false); still.current = held; useEffect(() => { setSay(true); const t = setTimeout(() => setSay(false), 2200); return () => clearTimeout(t); }, [near, hint, load < 1]); // its name is shown for a moment, then only the way out stays
-  const gap = (el) => { const r = box.current.getBoundingClientRect(), q = el.getBoundingClientRect(); return q.left + q.width / 2 - r.left - r.width / 2; }, els = () => [...box.current.querySelectorAll('button')], to = (k) => { const el = els().find((e) => e.dataset.k === k); if (el) box.current.scrollTo({ left: box.current.scrollLeft + gap(el), behavior: 'smooth' }); };
-  // it opens with the last one in the ring. On an iPhone a row that has only just been laid out comes to rest one further, which would put another face on after every shot: it is set right until it stands
-  const open = (n) => { const b = box.current, el = b && els().find((e) => e.dataset.k === at.current); if (!el) { rests.current = true; return; } const g = gap(el); if (Math.abs(g) > 1) b.scrollLeft += g; if (n > 0) requestAnimationFrame(() => open(Math.abs(g) > 1 ? n - 1 : Math.min(n - 1, 2))); else { rests.current = true; scroll(); } };
-  useLayoutEffect(() => { open(12); }, []); useEffect(() => { const b = box.current, stop = (e) => { if (still.current || press.held()) e.preventDefault(); }; b.addEventListener('touchmove', stop, { passive: false }); return () => { b.removeEventListener('touchmove', stop); clearTimeout(wait.current); }; }, []);
-  const scroll = () => { if (!rests.current) return; let best = null, d = 1e9; for (const e of els()) { const x = Math.abs(gap(e)); if (x < d) { d = x; best = e.dataset.k; } } if (best !== at.current) { at.current = best; setNear(best); buzz('notch'); } clearTimeout(wait.current); wait.current = setTimeout(() => { if (at.current !== value) onPick(at.current); }, 110); };
+  const all = none ? [NONE, ...list] : list, now = all.find((f) => f.k === value) || NONE, { box, near, gap, to, scroll } = useRow(value, onPick, () => held || press.held()), [say, setSay] = useState(true); useEffect(() => { setSay(true); const t = setTimeout(() => setSay(false), 2200); return () => clearTimeout(t); }, [near, hint, load < 1]); // its name is shown for a moment, then only the way out stays
   const mid = (f) => f.k === near;
   return <div className={cx('flt', held && 'held')}><div className={cx('fc-name', !say && !hint && load >= 1 && 'short')}><button aria-label="إغلاق الفلاتر" onClick={onClose}><PiXBold /></button><span>{load < 1 ? <>نجهّز الفلاتر <bdi>{Math.round(load * 100)}%</bdi></> : hint || (all.find((f) => f.k === near) || now).name}</span></div>
     <div className="fc-row" ref={box} onScroll={scroll}>{all.map((f) => <button key={f.k} data-k={f.k} className={cx(mid(f) && 'on')} aria-label={mid(f) ? 'التقاط' : f.name} aria-pressed={mid(f)} disabled={mid(f) && off} onContextMenu={(e) => e.preventDefault()} onPointerDown={(e) => { if (mid(f) && Math.abs(gap(e.currentTarget)) < 12) press.down(e); }} onPointerMove={press.slide} onPointerUp={press.up} onPointerCancel={press.drop} onClick={() => { if (!mid(f)) to(f.k); }}><i>{f.k ? <Pic f={f} /> : <PiProhibitBold />}</i></button>)}</div>{ring}</div>;
