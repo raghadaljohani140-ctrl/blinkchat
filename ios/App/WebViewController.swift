@@ -120,6 +120,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == Self.start.host,
               let m = message.body as? [String: Any], let t = m["t"] as? String, let id = (m["id"] as? NSNumber)?.intValue else { return }
+        if t == "press" { web.evaluateJavaScript("window.BLINK_PRESS && window.BLINK_PRESS()", completionHandler: nil); return }    // only on the side branch of the trial: as if a finger had done it
         switch t {
         case "state": Push.shared.state { self.reply(id, $0) }
         case "on": Push.shared.turnOn { self.reply(id, $0) }
