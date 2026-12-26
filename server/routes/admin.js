@@ -20,6 +20,7 @@ import { planDays } from './ads.js';
 import { dropStory, storyView } from './stories.js';
 import { unopened, unwatched } from '../lib/ten.js';
 import { monthOf, strike } from '../lib/earn.js';
+import { drop as dropShot } from '../lib/lamma.js';
 import { adView } from '../lib/adserver.js';
 import { callCount } from './chats.js';
 import { importOsm } from '../lib/osm.js';
@@ -218,6 +219,7 @@ GET('/api/admin/reports', { admin: 'reports' }, (c) => { const p = page(c), f = 
 export function removeReported(kind, ref) {
   if (kind === 'story') { const s = one('SELECT * FROM stories WHERE id=?', ref); if (s) { unwatched(s); strike(s.user); dropStory(s); } }
   if (kind === 'comment') dropComment(ref);
+  if (kind === 'shot') { const s = one('SELECT * FROM lamma_shots WHERE id=?', ref); if (s) dropShot(s); }
   if (kind === 'message') { const m = one('SELECT * FROM messages WHERE id=?', ref); if (m) { if (m.kind === 'snap') unopened(m); media.unlink('msg', m.id); run("UPDATE messages SET deleted=1, body='', media=NULL, meta='{}' WHERE id=?", ref); } }
   if (kind === 'review') { const r = one('SELECT * FROM reviews WHERE id=?', ref); if (r) { media.unlink('review', ref); run('DELETE FROM reviews WHERE id=?', ref); recount(r.place); } }
   if (kind === 'place') run("UPDATE places SET state='rejected' WHERE id=?", ref);
@@ -295,7 +297,7 @@ DEL('/api/admin/team/:id', { admin: 'admins' }, (c) => { if (c.user.admin_role !
 GET('/api/admin/audit', { admin: 'system' }, (c) => { const p = page(c, 60); return paged(all("SELECT a.*, u.name FROM audit a LEFT JOIN users u ON u.id=a.admin WHERE a.action NOT LIKE 'me.%' ORDER BY a.id DESC LIMIT ? OFFSET ?", p.size + 1, p.off).map((a) => ({ id: a.id, by: a.name, action: a.action, target: a.target, details: a.details, ip: a.ip, at: a.created_at })), p.size); });
 
 // ---- settings
-const GROUPS = { hello: 'broadcast', names: 'settings', signup: 'settings', review: 'settings', blink: 'settings', plus: 'finance', ads: 'finance', pay: 'finance', earn: 'finance', map: 'settings', support: 'settings', app: 'settings', store: 'system', mail: 'settings', apple: 'settings', keep: 'system', filter: 'settings', flags: 'system', maintenance: 'system' };
+const GROUPS = { hello: 'broadcast', names: 'settings', signup: 'settings', review: 'settings', blink: 'settings', lamma: 'settings', plus: 'finance', ads: 'finance', pay: 'finance', earn: 'finance', map: 'settings', support: 'settings', app: 'settings', store: 'system', mail: 'settings', apple: 'settings', keep: 'system', filter: 'settings', flags: 'system', maintenance: 'system' };
 const shown = () => { const s = structuredClone(S()); s.mail.key = s.mail.key ? '••••' + s.mail.key.slice(-4) : ''; s.apple.key = s.apple.key ? '•••• محفوظ' : ''; s.store.key = s.store.key ? '•••• محفوظ' : ''; return s; };
 // each supervisor gets the groups he may change; the map is needed by every page that draws one
 const forWho = (u) => { const s = shown(); return Object.fromEntries(Object.keys(s).filter((g) => g === 'map' || (GROUPS[g] && can(u, GROUPS[g]))).map((g) => [g, s[g]])); };
@@ -313,6 +315,7 @@ POST('/api/admin/settings/:group', { admin: 'any' }, async (c) => {
   }
   if (g === 'apple') { out.keyId = out.keyId.replace(/\s/g, '').toUpperCase(); out.teamId = out.teamId.replace(/\s/g, '').toUpperCase(); if (out.key && !readKey(out.key)) bad('المفتاح غير صحيح. انسخ كل محتوى ملف ‎.p8 مع سطري BEGIN وEND.'); for (const [v, n] of [[out.keyId, 'Key ID'], [out.teamId, 'Team ID']]) if (v && !/^[A-Z0-9]{10}$/.test(v)) bad(`${n} يكون 10 خانات`); }
   if (g === 'names') { out.min = Math.min(8, Math.max(2, out.min)); out.max = Math.min(32, Math.max(12, out.max)); } if (g === 'app') { out.ios = out.ios.trim(); if (out.ios && !/^https:\/\/(testflight|apps)\.apple\.com\/[^\s"'<>]+$/.test(out.ios)) bad('حط رابط TestFlight أو App Store كامل'); } if (g === 'blink') out.secs = Math.min(60, Math.round(out.secs)); if (g === 'signup') out.minAge = Math.min(21, Math.max(13, out.minAge)); if (g === 'map' && !/^https:\/\/[^\s"'<>]+\{z\}[^\s"'<>]*$/.test(out.tiles)) bad('رابط الخريطة غير صحيح'); if (g === 'pay') out.iban = out.iban.replace(/\s/g, '').toUpperCase(); if (g === 'pay' && out.iban && !/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(out.iban)) bad('رقم الآيبان غير صحيح'); if (g === 'ads') { out.cpm = Math.max(0.1, out.cpm); out.cap = Math.max(1, out.cap); out.every = Math.min(60, Math.max(2, Math.round(out.every))); } if (g === 'keep') { out.snapHours = Math.max(1, out.snapHours); out.snapDays = Math.max(1, out.snapDays); out.backups = Math.min(60, Math.max(2, out.backups)); }
+  if (g === 'lamma') for (const [k, lo, hi] of [['people', 2, 500], ['shots', 1, 500], ['days', 1, 90]]) out[k] = Math.round(Math.min(hi, Math.max(lo, out[k])));
   if (g === 'earn') { // stopped: no more stars come down, and the months after this one put nothing aside
     for (const [k, lo, hi] of [['share', 0, 90], ['worth', 100, 1e6], ['ten', 0, 100], ['apple', 0, 50], ['vat', 0, 50], ['cost', 0, 1e6], ['followers', 0, 1e6], ['views', 1, 1e6], ['clips', 0, 300], ['secs', 1, 60], ['fresh', 0, 365], ['cap', 1, 100], ['rate', 1, 1e5], ['min', 1, 1e4]]) out[k] = Math.min(hi, Math.max(lo, out[k]));
     out.worth = Math.round(out.worth / 100) * 100; if (out.worth !== cur.worth && one('SELECT 1 FROM stars')) bad('فيه ناس عندهم نجوم بهذي القيمة، فما تتغير'); if (out.on !== cur.on) out.until = out.on ? '' : monthOf();

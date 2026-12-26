@@ -280,3 +280,12 @@ db.exec(`CREATE TABLE IF NOT EXISTS prize_rounds(id INTEGER PRIMARY KEY, licence
     found_at INTEGER, won_at INTEGER, holder TEXT NOT NULL DEFAULT '', iban TEXT NOT NULL DEFAULT '', claimed_at INTEGER, paid_at INTEGER, told INTEGER NOT NULL DEFAULT 0);
   CREATE TABLE IF NOT EXISTS prize_entries(story INTEGER PRIMARY KEY, round INTEGER NOT NULL, user INTEGER NOT NULL, day INTEGER NOT NULL, at INTEGER NOT NULL, UNIQUE(round,user,day));
   CREATE INDEX IF NOT EXISTS prize_cards_round ON prize_cards(round, state); CREATE INDEX IF NOT EXISTS prize_cards_user ON prize_cards(user, state); CREATE INDEX IF NOT EXISTS prize_cards_story ON prize_cards(story)`);
+// «لمّة» (lib/lamma.js): one camera for everybody at a gathering. Nobody sees what was taken until it opens (opens), and then all of them at once (opened). shut: nothing of it is saved or
+// passed on; sound: what is heard under its film. lamma_people: state in|asked, asker: who called them, seen: when they looked at it after it had opened. lamma_shots: at: when it was taken, which
+// may be long before it arrived, and cid: what the phone calls it, so that a second try does not count twice
+db.exec(`CREATE TABLE IF NOT EXISTS lammas(id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, owner INTEGER NOT NULL, opens INTEGER NOT NULL, opened INTEGER, shut INTEGER NOT NULL DEFAULT 0, sound INTEGER, created_at INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS lammas_due ON lammas(opens) WHERE opened IS NULL;
+  CREATE TABLE IF NOT EXISTS lamma_people(lamma INTEGER NOT NULL REFERENCES lammas(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, state TEXT NOT NULL, asker INTEGER, at INTEGER NOT NULL, seen INTEGER, PRIMARY KEY(lamma,user)) WITHOUT ROWID;
+  CREATE INDEX IF NOT EXISTS lamma_people_user ON lamma_people(user);
+  CREATE TABLE IF NOT EXISTS lamma_shots(id INTEGER PRIMARY KEY AUTOINCREMENT, lamma INTEGER NOT NULL REFERENCES lammas(id) ON DELETE CASCADE, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, media TEXT NOT NULL, overlay TEXT, fx TEXT NOT NULL DEFAULT '', cid TEXT NOT NULL, at INTEGER NOT NULL, created_at INTEGER NOT NULL, UNIQUE(lamma,user,cid));
+  CREATE INDEX IF NOT EXISTS lamma_shots_at ON lamma_shots(lamma, at)`);

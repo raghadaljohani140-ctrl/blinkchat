@@ -14,11 +14,13 @@ import * as store from './lib/store.js';
 import { sweepTickets } from './lib/host.js';
 import { earnTime } from './routes/earn.js';
 import { prizeTime } from './routes/prize.js';
+import { lammaTime } from './routes/lamma.js';
 
 const jobs = [
   [MIN, 'expire messages and snaps', () => expire(S().keep)],
   [MIN, 'expire blinks', () => expireStories()],
   [MIN, 'questions to the team', () => sweepTickets()],
+  [MIN / 2, 'gatherings that open', () => lammaTime()],
   [5 * MIN, 'ads', () => rollAds()],
   [10 * MIN, 'active users', () => { const d = dayOf(), n = val("SELECT COUNT(*) FROM users WHERE seen_at>=? AND state='active' AND demo=0", dayStart(d)); run('INSERT INTO counters(day,name,n) VALUES(?,?,?) ON CONFLICT(day,name) DO UPDATE SET n=MAX(n,excluded.n)', d, 'active', n); }],
   [HOUR, 'streaks', () => closeStreaks()],

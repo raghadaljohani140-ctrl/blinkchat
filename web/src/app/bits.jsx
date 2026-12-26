@@ -3,7 +3,7 @@ import { PiCompassBold, PiPlayBold, PiMapPinBold, PiPlayFill, PiCompassFill, PiM
 import { Avatar, Back, Btn, IconBtn, Talk, TalkFull, Wink, closeSheets, sheet, toast, tryIt } from '../shared/ui.jsx';
 import { cx, keep, native } from '../shared/util.js';
 import { api, media, mediaOf } from '../shared/api.js';
-import { app, bus, unreadChats, useMe } from './state.js';
+import { app, bus, lammaNews, unreadChats, useMe } from './state.js';
 import { back, go, nav, tab } from './nav.jsx';
 import { appCam } from './lens.js';
 import { pullDown } from './move.js';
@@ -25,8 +25,8 @@ export function TabHead({ title, news, glass, pull }) { // glass: over a picture
 }
 const ITEMS = [['explore', 'بلينك', PiCompassBold, PiCompassFill], ['blinks', 'البلينكسات', PiPlayBold, PiPlayFill], ['camera', 'الكاميرا', Wink, Wink], ['chats', 'المحادثات', Talk, TalkFull], ['ads', 'حولك', PiMapPinBold, PiMapPinFill]];
 export function TabBar() { // the same five places on every page: nothing in it moves, only the sign of the page in sight is filled. Under the camera it is glass
-  const { tab: cur, bare, eye } = nav.use(), dark = cur === 'explore', n = app.use((s) => unreadChats(s.chats)), fresh = app.use((s) => s.tales > s.talesSeen), cam = cur === 'camera'; if (cam && bare) return null;
-  return <nav className={cx('tabbar', (cam || dark) && 'dark', (eye || dark) && 'moving')} aria-label="الأقسام">{ITEMS.map(([k, l, I, F]) => <button key={k} className={cx(cur === k && 'on', k === 'camera' && 'tabcam')} aria-label={l} aria-current={cur === k ? 'page' : undefined} onPointerDown={k === 'camera' && !cam && appCam ? () => appCam('warm') : undefined} onClick={() => (cur !== k ? tab(k) : k === 'explore' ? bus.emit('again') : k === 'ads' && document.querySelector('.page.on .around') ? bus.emit('recenter') : document.querySelector('.page.on .body')?.scrollTo({ top: 0, behavior: 'smooth' }))}>{cur === k ? <F /> : <I />}{k === 'chats' && n > 0 && <b className="pip" aria-label={`${n} غير مقروءة`}>{n > 99 ? '99+' : n}</b>}{k === 'blinks' && fresh && cur !== k && <b className="pip dotp" aria-label="بلينكسات جديدة" />}</button>)}</nav>;
+  const { tab: cur, bare, eye } = nav.use(), dark = cur === 'explore', n = app.use((s) => unreadChats(s.chats)), fresh = app.use((s) => s.tales > s.talesSeen), lam = app.use((s) => lammaNews(s.lammas)), cam = cur === 'camera'; if (cam && bare) return null;
+  return <nav className={cx('tabbar', (cam || dark) && 'dark', (eye || dark) && 'moving')} aria-label="الأقسام">{ITEMS.map(([k, l, I, F]) => <button key={k} className={cx(cur === k && 'on', k === 'camera' && 'tabcam')} aria-label={l} aria-current={cur === k ? 'page' : undefined} onPointerDown={k === 'camera' && !cam && appCam ? () => appCam('warm') : undefined} onClick={() => (cur !== k ? tab(k) : k === 'explore' ? bus.emit('again') : k === 'ads' && document.querySelector('.page.on .around') ? bus.emit('recenter') : document.querySelector('.page.on .body')?.scrollTo({ top: 0, behavior: 'smooth' }))}>{cur === k ? <F /> : <I />}{k === 'chats' && n > 0 && <b className="pip" aria-label={`${n} غير مقروءة`}>{n > 99 ? '99+' : n}</b>}{k === 'chats' && !n && lam && cur !== k && <b className="pip dotp" aria-label="لمّة جديدة" />}{k === 'blinks' && fresh && cur !== k && <b className="pip dotp" aria-label="بلينكسات جديدة" />}</button>)}</nav>;
 }
 export const Screen = ({ title, children, end, plain, foot, cls, onBack, sub }) => <div className={cx('screen', plain && 'plain', cls)}><header className="bar">{onBack !== null && <IconBtn label="رجوع" onClick={onBack || back}><Back /></IconBtn>}<div className="bar-t"><h1>{title}</h1>{sub && <small>{sub}</small>}</div><div className="bar-e">{end}</div></header><div className="body">{children}</div>{foot && <div className="foot">{foot}</div>}</div>;
 

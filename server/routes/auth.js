@@ -13,6 +13,7 @@ import { publicKey } from '../lib/push.js';
 import { forgetTaste } from '../lib/taste.js';
 import { monthOf, starsOf, takeAll } from '../lib/earn.js';
 import { back, cardOf, told } from '../lib/prize.js';
+import { leaveAll } from '../lib/lamma.js';
 import { recount as recountTalk } from '../lib/talk.js';
 import { dropMedia } from '../lib/chat.js';
 import { hello, host, hostUp } from '../lib/host.js';
@@ -284,6 +285,7 @@ GET('/api/me/export', { limit: [4, 3600] }, (c) => {
     visits: all('SELECT p.name place,c.created_at FROM checkins c JOIN places p ON p.id=c.place WHERE c.user=?', id),
     payments: all('SELECT kind,plan,amount,code,state,created_at FROM payments WHERE user=?', id),
     prizes: all('SELECT kind, amount/100.0 AS amount, state, holder, iban, won_at, paid_at FROM prize_cards WHERE user=?', id), stars: { list: all('SELECT month, kind, n, note, at FROM stars WHERE user=? ORDER BY id', id), payouts: all('SELECT stars, amount/100.0 AS amount, holder, iban, state, created_at FROM payouts WHERE user=?', id) },
+    gatherings: all("SELECT l.name, l.created_at, l.opened, (SELECT COUNT(*) FROM lamma_shots s WHERE s.lamma=l.id AND s.user=p.user) AS shots FROM lamma_people p JOIN lammas l ON l.id=p.lamma WHERE p.user=? AND p.state='in'", id),
     location: one('SELECT lat,lng,at FROM locations WHERE user=?', id) || null,
     sounds: all('SELECT title,secs,open,uses,created_at FROM sounds WHERE owner=?', id),
     explore: all('SELECT what,score,at FROM tastes WHERE user=?', id).map((r) => ({ what: r.what.startsWith('u:') ? '@' + (user(+r.what.slice(2))?.username || '') : r.what, score: Math.round(r.score * 10) / 10 })), // what explore learnt from what was watched
@@ -297,6 +299,7 @@ export function eraseUser(id) {
   tx(() => {
     const files = all('SELECT id FROM media WHERE owner=?', id).map((r) => r.id), rated = all('SELECT place FROM reviews WHERE user=?', id), said = all('SELECT DISTINCT story FROM story_comments WHERE user=?', id), liked = all('SELECT DISTINCT comment FROM comment_likes WHERE user=?', id);
     for (const t of ['push_subs', 'codes', 'name_requests', 'follows', 'memories', 'checkins', 'reviews', 'place_follows', 'place_saves', 'locations', 'notes', 'tickets', 'ad_saves', 'ad_likes', 'ad_alerts', 'stories', 'story_comments', 'members', 'blocks', 'story_views', 'story_likes', 'snap_views', 'saved_msgs', 'ad_seen', 'sound_saves', 'sound_days', 'comment_likes', 'talk_seen', 'ten_views', 'ten_held']) run(`DELETE FROM ${t} WHERE user=?`, id);
+    leaveAll(id);
     for (const p of all("SELECT stars FROM payouts WHERE user=? AND state='pending'", id)) run("INSERT INTO stars(user,month,kind,n,at) VALUES(?,?,'back',?,?)", id, monthOf(), p.stars, now()); // what they had not turned into money yet goes back into the pot; the rest stays in his books, without a name
     takeAll(id);
     for (const x of all("SELECT * FROM prize_cards WHERE user=? AND state='found'", id)) back(x); run("UPDATE prize_cards SET state='none' WHERE user=? AND state IN ('won','claimed')", id); run("UPDATE prize_cards SET holder='', iban=substr(iban,-4) WHERE user=?", id); run('DELETE FROM prize_entries WHERE user=?', id);

@@ -27,6 +27,7 @@ import { door } from './routes/door.js';
 import './routes/admin.js';
 import './routes/earn.js';
 import './routes/prize.js';
+import './routes/lamma.js';
 import { startJobs } from './jobs.js';
 
 load(); plant();
@@ -49,6 +50,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 function preview(p) {
   const d = door(p), base = cfg.siteUrl; if (!d) return null;
   if (d.kind === 'user') return { title: `${d.user.name} على BLINKCHAT`, text: d.text || `أضف ${d.user.username} في بلينك شات`, img: d.user.avatar && `${base}/media/${d.user.avatar}` };
+  if (d.kind === 'lamma') return { title: `لمّة «${d.lamma.name}»`, text: d.text, img: d.user.avatar && `${base}/media/${d.user.avatar}` };
   if (d.kind === 'place') return { title: `${d.place.name} · BLINK PLACES`, text: d.text, img: d.place.cover && `${base}/media/${d.place.cover}` };
   return { title: `${d.user.name} على BLINKCHAT`, text: d.text || 'شوف البلينكس', img: d.pic && base + d.pic };
 }

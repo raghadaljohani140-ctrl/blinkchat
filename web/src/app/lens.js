@@ -31,7 +31,7 @@ export function appLens(place) { // place(): where the picture lies on the page,
   };
 }
 
-const MIMES = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+export const MIMES = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
 // video(): the element that shows the picture; fresh(): a new one in its place. iPhones draw the picture small and turned when a second
 // stream is put into the element that showed the first, so every stream gets its own.
 // face: what draws the face filters over that picture (face.js), if somebody wants them. Then the photo and the film are taken from its canvas
