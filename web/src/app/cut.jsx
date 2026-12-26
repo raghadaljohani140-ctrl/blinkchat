@@ -20,6 +20,8 @@ export async function cut(blob, { from, to, speed, mute, rate }, tune, said) { /
   await hand(blob, said); if (tune) await give(tune.blob, true); const r = await ask('cut', { from, to, speed, mute, ...(rate && { rate }), ...(tune && { tune: tune.at }) });
   return { blob: new Blob(await take(r.size), { type: 'video/mp4' }), thumb: new Blob([bytes(r.thumb)], { type: 'image/jpeg' }), w: r.w, h: r.h, secs: r.secs };
 }
+// straight into the phone's own photos, as it is (the app from v 6 on); the app itself says when it is there
+export const canKeep = canCut && native.v >= 6; export async function keep(blob) { await hand(blob); await ask('keep'); }
 export async function voiceOf(blob) { await hand(blob); const r = await ask('voice'); if (!r.size) throw new Error('هذا الفيديو بدون صوت'); return { blob: new Blob(await take(r.size), { type: 'audio/mp4' }), secs: r.secs }; }
 // A video of the phone's photos. What the page cannot read the phone often can; a browser can only send it as it is
 const whole = { from: 0, to: MOST, speed: 1, mute: false };

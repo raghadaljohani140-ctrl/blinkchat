@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { PiArrowClockwiseBold, PiDownloadSimpleBold, PiMusicNotesBold, PiPaperPlaneTiltBold, PiShareNetworkBold, PiXBold } from 'react-icons/pi';
 import { api, put } from '../shared/api.js';
 import { Btn, Empty, IconBtn, Spin, ask, oops, pick, recall, remember, toast, tryIt } from '../shared/ui.jsx';
-import { buzz, cx, native } from '../shared/util.js';
+import { buzz, cx } from '../shared/util.js';
 import { audio, bus } from './state.js';
 import { back } from './nav.jsx';
 import { Sound } from './bits.jsx';
 import { usePeek } from './peek.js';
-import { canCut, cut } from './cut.jsx';
+import { canCut, canKeep, cut, keep } from './cut.jsx';
 import { lit } from './call.jsx';
 import { Send } from './camera.jsx';
 import { pickSound } from './sounds.jsx';
@@ -28,13 +28,16 @@ export function Film({ id, active }) {
   useEffect(() => { bus.emit('sky'); }, [!!send]); useEffect(() => { lit(on); return () => { lit(false); }; }, [on]); /* nobody touches the phone while a film plays */ useEffect(() => { const h = () => { if (document.hidden && f.current && on) { if (job) f.current.quit(); else { f.current.pause(); setOn(false); } } }; document.addEventListener('visibilitychange', h); return () => document.removeEventListener('visibilitychange', h); }, [job, on]);
   useEffect(() => { if (!active && f.current && on && !job) { f.current.pause(); setOn(false); } }, [active]); usePeek(!!active && !!l?.shut, 'l' + id, (film) => api(`/api/lamma/${id}/shot`, { film: !!film }));
   const flip = () => { if (job) return; const r = f.current; if (on) { r.pause(); setOn(false); } else { setOver(false); r.play(); setOn(true); } };
-  // it becomes a file while it plays once, and is kept as long as this page is open. The phone then writes it anew: finely for its own photos, lighter for what goes out
+  // It was written into a file while it was watched, or it plays once more for that; the file is kept as long as this page is open. The iPhone app puts it into the phone's photos as it is, and
+  // writes it anew for what goes out: finely for another app, lighter for ourselves
+  const work = async (fn) => { setOver(false); try { return await fn(); } catch (e) { if (!e.quit) oops(e); return null; } finally { setJob(null); setOn(false); setOver(true); } };
+  const raw = async () => { const m = made.current; if (!m.raw) { setJob({ p: 0 }); setOn(true); m.raw = await f.current.take(KINDS); } setJob({ end: true }); return m.raw; };
   const make = async (fine) => {
-    const m = made.current, how = fine && native?.v >= 6 ? 'fine' : 'light'; if (m[how]) return m[how]; if (m.fine?.blob.size < 32e6) return m.fine; setOver(false);
-    try { if (!m.raw) { setJob({ p: 0 }); setOn(true); m.raw = await f.current.take(KINDS); } let r = m.raw; if (canCut) { setJob({ end: true }); try { const x = await cut(r.blob, { from: 0, to: 180, speed: 1, mute: false, rate: how === 'fine' ? 1.25e6 : undefined }); r = { ...r, blob: x.blob, secs: x.secs, w: x.w, h: x.h }; } catch (e) { if (!/mp4/.test(r.blob.type)) throw e; /* then as it was taken */ } } return (m[how] = r); } catch (e) { if (!e.quit) oops(e); return null; } finally { setJob(null); setOn(false); setOver(true); }
+    const m = made.current, how = fine && canKeep ? 'fine' : 'light'; if (m[how]) return m[how]; if (m.fine?.blob.size < 32e6) return m.fine;
+    return work(async () => { let r = await raw(); if (canCut) try { const x = await cut(r.blob, { from: 0, to: 180, speed: 1, mute: false, rate: how === 'fine' ? 1.25e6 : undefined }); r = { ...r, blob: x.blob, secs: x.secs, w: x.w, h: x.h }; } catch (e) { if (!/mp4/.test(r.blob.type)) throw e; /* then as it was taken */ } return (m[how] = r); });
   };
-  const ext = (r) => (/mp4/.test(r.blob.type) ? 'mp4' : 'webm'), save = async () => { const r = await make(true); if (!r) return; const u = URL.createObjectURL(r.blob); download(u, `blinkchat-lamma-${l.id}.${ext(r)}`); setTimeout(() => URL.revokeObjectURL(u), 20e3); };
-  const pass = async () => { const had = !!(made.current.fine || (!(native?.v >= 6) && made.current.light)), r = await make(true); if (!r) return; const file = new File([r.blob], `lamma.${ext(r)}`, { type: r.blob.type }); if (!navigator.canShare?.({ files: [file] })) { save(); return; } if (!had) { toast('الفيلم جاهز، اضغط «مشاركة»'); return; } navigator.share({ files: [file] }).catch(() => {}); };
+  const ext = (r) => (/mp4/.test(r.blob.type) ? 'mp4' : 'webm'), save = async () => { if (canKeep) { await work(async () => { await keep((await raw()).blob); }); return; } const r = await make(); if (!r) return; const u = URL.createObjectURL(r.blob); download(u, `blinkchat-lamma-${l.id}.${ext(r)}`); setTimeout(() => URL.revokeObjectURL(u), 20e3); };
+  const pass = async () => { const m = made.current, had = !!(canKeep ? m.fine : m.light), r = await make(true); if (!r) return; const file = new File([r.blob], `lamma.${ext(r)}`, { type: r.blob.type }); if (!navigator.canShare?.({ files: [file] })) { save(); return; } if (!had) { toast('الفيلم جاهز، اضغط «مشاركة»'); return; } navigator.share({ files: [file] }).catch(() => {}); };
   const post = async () => { if (!(await ask('كلهم موافقين على النشر؟', '', { ok: 'أيوه' }))) return; const r = await make(); if (r) setSend({ ...r, hush: false, fx: '', sound: song ? { ...song, at: 0, in: 1 } : undefined }); };
   const sing = (s) => { setSong(s); made.current = {}; f.current?.tune(plain ? own(s) : tuned(s)); remember('lamma' + id, { ...l, sound: s || undefined }); if (l.mine) tryIt(() => put('/api/lamma/' + id, { sound: s?.id || null })); };
   const tune = async () => { f.current.pause(); setOn(false); const k = await pick([{ label: 'اختر صوت', value: 'new' }, song && { label: 'بدون موسيقى', value: 'none' }], song?.title || 'صوت الفيلم'); if (k === 'none') sing(null); else if (k === 'new') { const s = await pickSound(); if (s) sing(s); } if (!f.current) return; setOver(false); f.current.play(); setOn(true); };
