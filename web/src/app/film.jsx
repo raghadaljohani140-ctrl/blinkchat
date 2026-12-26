@@ -30,7 +30,7 @@ export function Film({ id, active }) {
   const flip = () => { if (job) return; const r = f.current; if (on) { r.pause(); setOn(false); } else { setOver(false); r.play(); setOn(true); } };
   // it becomes a file while it plays once, and is kept as long as this page is open. The phone then writes it anew: finely for its own photos, lighter for what goes out
   const make = async (fine) => {
-    const m = made.current, how = fine && native?.v >= 6 ? 'fine' : 'light'; if (m[how]) return m[how]; setOver(false);
+    const m = made.current, how = fine && native?.v >= 6 ? 'fine' : 'light'; if (m[how]) return m[how]; if (m.fine?.blob.size < 32e6) return m.fine; setOver(false);
     try { if (!m.raw) { setJob({ p: 0 }); setOn(true); m.raw = await f.current.take(KINDS); } let r = m.raw; if (canCut) { setJob({ end: true }); try { const x = await cut(r.blob, { from: 0, to: 180, speed: 1, mute: false, rate: how === 'fine' ? 1.25e6 : undefined }); r = { ...r, blob: x.blob, secs: x.secs, w: x.w, h: x.h }; } catch (e) { if (!/mp4/.test(r.blob.type)) throw e; /* then as it was taken */ } } return (m[how] = r); } catch (e) { if (!e.quit) oops(e); return null; } finally { setJob(null); setOn(false); setOver(true); }
   };
   const ext = (r) => (/mp4/.test(r.blob.type) ? 'mp4' : 'webm'), save = async () => { const r = await make(true); if (!r) return; const u = URL.createObjectURL(r.blob); download(u, `blinkchat-lamma-${l.id}.${ext(r)}`); setTimeout(() => URL.revokeObjectURL(u), 20e3); };

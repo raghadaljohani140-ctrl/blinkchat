@@ -20,7 +20,7 @@ test('whatever was taken, the film holds together', () => {
     assert.ok(F.secs > 14 && F.secs < 80, `${F.secs} ${say}`); for (const s of l) for (const x of s.kind === 'eyes' ? s.g : s.kind === 'rise' ? s.l.map((y) => y.s) : s.kind === 'fly' ? s.p : s.s ? [s.s] : []) assert.ok(S.includes(x), say);
     for (const s of l) if (s.kind === 'eyes') { assert.ok(s.g.length > 1 && s.g.length < 5, say); assert.equal(new Set(s.g.map((x) => x.user)).size, s.g.length, 'the same person twice: ' + say); }
     const mid = l.filter((s) => ['shot', 'clip', 'eyes'].includes(s.kind)), units = mid.reduce((a, s) => a + s.un, 0); assert.equal(units, middle(N, G.unit), say); const first = (s) => (s.g ? s.g[0] : s.s), ids = mid.map((s) => first(s).i); if (new Set(ids).size === ids.length && mid.every((s) => s.kind !== 'eyes')) assert.ok(mid.every((s, i) => !i || first(mid[i - 1]).at <= s.s.at), 'the hours go back: ' + say);
-    assert.ok(F.cues.every((c) => c.t >= 0 && c.t <= F.secs && Number.isFinite(c.t)), say); assert.equal(l.some((s) => s.kind === 'fly'), N >= 5 && !calm, say); assert.ok(l.find((s) => s.kind === 'names').cast.length > 0, say);
+    if (S.some((s) => s.film)) assert.ok(l.some((s) => s.kind === 'clip'), 'nothing in it moves: ' + say); assert.ok(F.cues.every((c) => c.t >= 0 && c.t <= F.secs && Number.isFinite(c.t)), say); assert.equal(l.some((s) => s.kind === 'fly'), N >= 5 && !calm, say); assert.ok(l.find((s) => s.kind === 'names').cast.length > 0, say);
     assert.ok(Math.abs(F.drop - G.B(12 + middle(N, G.unit) + (N >= 5 && !calm ? 8 : 0))) < 1e-6, 'the music is not laid for its strongest moment: ' + say);
   }
   assert.deepEqual([...seen].sort(), ['clip', 'eyes', 'fly', 'logo', 'names', 'open', 'rise', 'shot', 'wall']);
