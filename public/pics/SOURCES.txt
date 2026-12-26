@@ -1,0 +1,9 @@
+1.jpg: small cuttings, laid side by side, for the circles of the filters.
+
+From the Budgie Backgrounds (github.com/BuddiesOfBudgie/budgie-backgrounds), CC0 1.0:
+blue-periwinkle, extreme-desert-hike, lake-sherburne, tea-gardens, beacon-street-sunset, singaporean-cityscape, the-spices-of-life, high-trestle-trail, canyon-wren, casa-mila, roman-colosseum, pondering-heron
+
+From the elementary wallpapers (github.com/elementary/wallpapers):
+CC0: Ashim D'Silva, Canazei Granite Ridges (Benjamin Voros), Sunset by the Pier (Paul Carmona)
+Unsplash licence: Martin Adams, Morskie Oko (Nick Cooper), Nattu Adnan, Tj Holowaychuk, Viktor Forgacs, A Large Body of Water Surrounded By Mountains (Peter Thomas), A Trail of Footprints In The Sand (David Emrich), Photo of Valley (Aniket Deole)
+Pexels licence: Snow-Capped Mountain (Ian Beckley)

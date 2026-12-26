@@ -7,7 +7,7 @@ import { push } from '../lib/push.js';
 import { member, memberIds, post, view } from '../lib/chat.js';
 import { targets } from './chats.js';
 
-const PLAYS = { pour: 'لا يفيض' }, F = { flag: 'play', limit: [120, 600] }, MOST = 999;
+const PLAYS = { pour: 'لا يفيض', date: 'صيد التمر', blink: 'لا ترمش', nose: 'فرقعها بخشمك', tower: 'البرج', light: 'الإشارة', memo: 'الذاكرة', pop: 'البالونات' }, F = { flag: 'play', limit: [120, 600] }, MOST = 999;
 const game = (c) => (Object.hasOwn(PLAYS, c.params.k) ? c.params.k : notFound('اللعبة غير موجودة')), number = (c) => int(c.body.n, 0, MOST);
 const keep = (me, k, n) => { const was = val('SELECT best FROM plays WHERE user=? AND game=?', me, k) || 0; if (n > was) run('INSERT INTO plays(user,game,best,at) VALUES(?,?,?,?) ON CONFLICT(user,game) DO UPDATE SET best=excluded.best, at=excluded.at', me, k, n, now()); return { best: Math.max(n, was), record: n > was }; };
 

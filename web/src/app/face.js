@@ -42,11 +42,11 @@ const known = (p) => { const e = [p[263 * 3] - p[33 * 3], p[263 * 3 + 1] - p[33 
 
 // ---- the picture on the screen: a canvas over the element that plays the camera, with the filter on it. seen: tells whether there is a face to put it on
 export function faceEye({ seen, sorry, lost } = {}) {
-  let cv = null, art = null, tools = null, filter = null, v = null, turn = 0, held = [], faces = [], stamp = 0, big = true, cost = 0, count = 0, none = 0, shown = true, failed = 0, W = 1080, H = 1920;
+  let cv = null, art = null, tools = null, filter = null, v = null, turn = 0, held = [], faces = [], big = true, cost = 0, count = 0, none = 0, shown = true, failed = 0, W = 1080, H = 1920;
   const told = (x) => { if (x !== shown) { shown = x; seen?.(x); } }, size = (on) => { W = on || !big ? 720 : 1080; H = (W * 16) / 9; };
   const find = (t) => {
     const w = v.videoWidth, h = v.videoHeight, [cx, cy, cw, ch] = art.crop(), t0 = performance.now(); if (cost > 48 && count % 2 && faces.length) { count++; return; } // a slow phone looks at every second picture
-    stamp = Math.max(stamp + 1, Math.round(t)); let r; try { r = tools.find.detectForVideo(v, stamp); failed = 0; } catch (e) { if (++failed > 5) throw e; return; }
+    tools.stamp = Math.max((tools.stamp || 0) + 1, Math.round(t)); let r; try { r = tools.find.detectForVideo(v, tools.stamp); failed = 0; } catch (e) { if (++failed > 5) throw e; return; }
     cost += (performance.now() - t0 - cost) * (count++ < 8 ? 0.3 : 0.06); const wide = cw * w, tall = ch * h, free = [...held]; faces = [];
     (r.faceLandmarks || []).forEach((l) => { const p = new Float32Array(POINTS * 3); if (l.length < POINTS) return; for (let j = 0; j < POINTS; j++) { p[j * 3] = (l[j].x - cx) / cw; p[j * 3 + 1] = ((l[j].y - cy) / ch) * (tall / wide); p[j * 3 + 2] = (l[j].z * w) / wide; }
       let s = free.filter((q) => q.near(p) < gap(p, 234, 454) * 0.8).sort((a, b) => a.near(p) - b.near(p))[0]; if (s) free.splice(free.indexOf(s), 1); else held.push((s = steady())); faces.push(known(s.go(p, t))); });
@@ -65,4 +65,15 @@ export function faceEye({ seen, sorry, lost } = {}) {
     film(on) { size(on); return !!art && paint(); }, // a film is recorded at 720 × 1280
     stream: () => cv.captureStream(30), info: () => ({ cost: Math.round(cost * 10) / 10, count, faces: faces.length, W, big }), end() { turn++; art?.end(); art = null; cv = null; },
   };
+}
+
+/** For the games that are played with the face: where it is and what it does, on a board 1080 wide. look() gives what it saw last as long as the camera has no new picture, and nothing when nobody is there */
+export function faceWatch(kit) {
+  let held = steady(), was = -1, seen = null, last = 0; const far = (l, i, j) => Math.hypot(l[i].x - l[j].x, (l[i].y - l[j].y) * far.k);
+  return { look(v, mirror) {
+    if (!v?.videoWidth || v.readyState < 2) return null; if (v.currentTime === was) return seen; was = v.currentTime; const t = performance.now(), w = v.videoWidth, h = v.videoHeight, cw = Math.min(w, (h * 9) / 16), ch = (cw * 16) / 9, x0 = (w - cw) / 2, y0 = (h - ch) / 2; kit.stamp = Math.max((kit.stamp || 0) + 1, Math.round(t)); const r = kit.find.detectForVideo(v, kit.stamp);
+    far.k = h / w; const l = (r.faceLandmarks || []).filter((q) => q.length >= POINTS).sort((a, b) => far(b, 234, 454) - far(a, 234, 454))[0]; if (!l) { if (t - last > 350) seen = null; return seen; } last = t; const p = new Float32Array(POINTS * 3); for (let j = 0; j < POINTS; j++) { p[j * 3] = (l[j].x * w - x0) / cw; p[j * 3 + 1] = (l[j].y * h - y0) / cw; p[j * 3 + 2] = (l[j].z * w) / cw; }
+    const q = held.go(p, t), at = (...i) => { const x = i.reduce((s, k) => s + q[k * 3], 0) / i.length, y = i.reduce((s, k) => s + q[k * 3 + 1], 0) / i.length; return [(mirror ? 1 - x : x) * 1080, y * 1080]; }, a = at(33, 133), b = at(263, 362), [left, right] = a[0] < b[0] ? [a, b] : [b, a];
+    seen = { nose: at(4), mouth: at(13, 14), top: at(10), chin: at(152), left, right, w: gap(q, 234, 454) * 1080, roll: Math.atan2(right[1] - left[1], right[0] - left[0]), open: far(l, 13, 14) / Math.max(1e-6, far(l, 78, 308)), eyes: ((far(l, 159, 145) + far(l, 158, 153)) / 2 / far(l, 33, 133) + (far(l, 386, 374) + far(l, 385, 380)) / 2 / far(l, 263, 362)) / 2 }; return seen; // eyes and mouth as they are in this picture: a wink is over before anything smoothed has followed it
+  } };
 }
