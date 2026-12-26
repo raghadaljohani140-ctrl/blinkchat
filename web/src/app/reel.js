@@ -5,11 +5,12 @@ import { clock, date, isIOS } from '../shared/util.js';
 import { BUBBLE } from '../shared/ui.jsx';
 import { FX, fxCss } from './bits.jsx';
 import { audio } from './state.js';
+import { bytes } from './lens.js';
 
 export const W = 720, H = 1280; const ORANGE = '#ff6a13', PLUM = '#2a0f3a', NIGHT = '#14061d', FONT = 'Letters, Latin, "Geeza Pro", system-ui, sans-serif';
 const INTRO = 2.7, OUTRO = 2.6, CLIP = 4.2, ROOM = 56, LID = 0.15; // seconds. ROOM: what all the shots together may take
 // An iPhone whose bell is switched off lets no page make a sound by itself, unless the page says that something is being played; an older one is told so by a film without a sound
-let hush; const aloud = (on) => { try { if (navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'auto'; else if (isIOS) { hush ||= Object.assign(new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAAAA'), { loop: true }); if (on) hush.play().catch(() => {}); else hush.pause(); } } catch { /* it is heard as the phone likes */ } };
+let hush; const aloud = (on) => { try { if (navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'auto'; else if (isIOS) { hush ||= Object.assign(new Audio(URL.createObjectURL(new Blob([bytes('UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAAAA')], { type: 'audio/wav' }))), { loop: true }); if (on) hush.play().catch(() => {}); else hush.pause(); } } catch { /* it is heard as the phone likes */ } };
 const film = (s) => s.media.kind === 'video';
 /** Which shots are in it, and how long each: all of them if they fit; otherwise everybody has one, then a second one, and so on, spread over the whole evening. */
 export function plan(shots) {
