@@ -49,7 +49,7 @@ export function Layers() {
 }
 function SheetBox({ x }) {
   const box = useRef(), put = useRef(x); put.current = x; useEffect(() => (x.center || x.stuck ? undefined : pullSheet(box.current, () => put.current.close(undefined))), []); useLayoutEffect(() => { if (x.bye) box.current.style.animation = box.current.style.transform = box.current.style.transition = ''; }, [x.bye]); // what the finger left behind gives way to the movement out
-  return <div className={cx('veil', x.center && 'mid', x.tall && 'tall', x.bye && 'bye')} inert={!!x.bye} onClick={(e) => e.target === e.currentTarget && !x.stuck && x.close(undefined)}><div ref={box} role="dialog" aria-modal="true" className={cx('sheet', x.cls)}>{!x.center && !x.stuck && <div className="grab" />}{x.render(x.close)}</div></div>;
+  return <div className={cx('veil', x.center && 'mid', x.tall && 'tall', x.bye && 'bye')} inert={!!x.bye} onPointerDown={() => { x.met = true; }} onClick={(e) => x.met && e.target === e.currentTarget && !x.stuck && x.close(undefined)}><div ref={box} role="dialog" aria-modal="true" className={cx('sheet', x.cls)}>{!x.center && !x.stuck && <div className="grab" />}{x.render(x.close)}</div></div>;
 }
 // A sheet follows the finger down from anywhere on it, as long as nothing under the finger can still be scrolled back; let go low or fast, it closes
 function pullSheet(el, gone) {
