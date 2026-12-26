@@ -1,4 +1,4 @@
-const TAPE = false; // whether it is written while it is watched
+const TAPE = true; // whether it is written while it is watched
 window.BLINK_TAPE = TAPE;
 // «لمّة» on a phone: a gathering is begun, the app's own camera fills it, it opens, and its film becomes a file that is cut anew by the phone and saved
 const out = {}, $ = (q) => document.querySelector(q), all = (q) => [...document.querySelectorAll(q)], sleep = (ms) => new Promise((r) => setTimeout(r, ms)), shot = (n) => fetch('/__shot/' + n).then((r) => r.text()), has = (q, re) => all(q).find((b) => re.test(b.textContent));
