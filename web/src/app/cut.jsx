@@ -16,8 +16,8 @@ export function hand(blob, said) { // said: how much of it the phone has got, fr
 async function take(size) { const parts = []; for (let i = 0, got = 0; got < size; i++) { const b = bytes((await ask('part', { i })).data || ''); if (!b.length) throw new Error('ما قدرنا نجهز الفيديو. جرّب مرة ثانية.'); got += b.length; parts.push(b); } return parts; }
 export const letGo = () => { if (has) { has = null; native.vid('drop'); } };
 // tune: { blob, at }: a sound that is mixed into the video, under its own voice or in place of it
-export async function cut(blob, { from, to, speed, mute }, tune, said) {
-  await hand(blob, said); if (tune) await give(tune.blob, true); const r = await ask('cut', { from, to, speed, mute, ...(tune && { tune: tune.at }) });
+export async function cut(blob, { from, to, speed, mute, rate }, tune, said) { // rate: how many bytes a second it may have (the app from v 6 on)
+  await hand(blob, said); if (tune) await give(tune.blob, true); const r = await ask('cut', { from, to, speed, mute, ...(rate && { rate }), ...(tune && { tune: tune.at }) });
   return { blob: new Blob(await take(r.size), { type: 'video/mp4' }), thumb: new Blob([bytes(r.thumb)], { type: 'image/jpeg' }), w: r.w, h: r.h, secs: r.secs };
 }
 export async function voiceOf(blob) { await hand(blob); const r = await ask('voice'); if (!r.size) throw new Error('هذا الفيديو بدون صوت'); return { blob: new Blob(await take(r.size), { type: 'audio/mp4' }), secs: r.secs }; }
