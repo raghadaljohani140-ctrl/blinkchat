@@ -1,0 +1,34 @@
+// «التنطيط»: a touch under the ball sends it up again, and to the side away from the finger. It comes down faster and faster, and every ten touches it is another ball.
+import { BLUE, GOLD, GREEN, INK, LILAC, ORANGE, OUT, RED, TAU, ball, bits, burst, clamp, disc, draw as shape, ease, finger, fly, mix, rnd, said, say, saying, smile, tally, word } from './ink.js';
+
+export const GROUND = 1452, R = 128, KINDS = ['foot', 'basket', 'melon', 'volley', 'face', 'gold']; const COLS = { foot: ['#fff', INK], basket: [ORANGE, INK], melon: [GREEN, RED], volley: [BLUE, '#fff'], face: [LILAC, ORANGE], gold: [GOLD, '#fff'] };
+export function game(seed = 1) {
+  const r = rnd(seed), g = { at: 'idle', t: 0, clock: 0, score: 0, news: [], bits: [], says: [], pop: 0, shake: 0, x: 540, y: 900, vx: 0, vy: 0, a: 0, spin: 0.6, kind: 'foot', flat: 0, hits: [], bounced: 0 };
+  const pull = () => 2300 + Math.min(1900, g.score * 34), size = () => R - Math.min(26, g.score * 0.4);
+  g.tap = (x, y) => {
+    if (g.at === 'lost' || (g.at === 'idle' && g.t < 0.12)) return; const dx = x - g.x, dy = y - g.y; if (Math.hypot(dx, dy) > size() * 1.42) { if (g.at === 'play') g.hits.push({ x, y, t: 0, miss: true }); return; } if (g.at === 'idle') { g.at = 'play'; g.t = 0; }
+    const high = 560 + r() * 130, up = Math.sqrt(2 * pull() * Math.max(300, high + (g.y - 900) * 0.62)); g.vy = -up; g.vx = clamp(g.vx * 0.25 - dx * (4.6 + g.score * 0.04) + (r() - 0.5) * 160, -900, 900); g.spin = clamp(-dx / 16, -9, 9); g.flat = 1; g.score++; g.pop = 1; g.hits.push({ x, y, t: 0 }); g.news.push('bounce' + (g.score % 8));
+    if (g.score % 10 === 0) { g.kind = KINDS[(g.score / 10) % KINDS.length]; burst(g, r, g.x, g.y, 22, [...COLS[g.kind], GOLD], 900); say(g, ['ممتاز!', 'وحش!', 'أسطوري!', 'مو طبيعي!'][Math.min(3, g.score / 10 - 1)], 540, 520, GOLD, 160); g.news.push('exact' + Math.min(7, g.score / 10)); }
+  };
+  g.step = (dt) => {
+    g.clock += dt; g.t += dt; g.pop = Math.max(0, g.pop - dt * 5); g.shake = Math.max(0, g.shake - dt * 3); g.flat = Math.max(0, g.flat - dt * 6); fly(g, dt); saying(g, dt); for (const h of g.hits) h.t += dt; g.hits = g.hits.filter((h) => h.t < 0.3); g.a += g.spin * dt;
+    if (g.at === 'idle') { g.y = 900 + Math.sin(g.clock * 2.2) * 34; return; } const q = size(); g.vy += pull() * dt; g.x += g.vx * dt; g.y += g.vy * dt; if (g.x < q && g.vx < 0) { g.x = q; g.vx *= -0.82; g.spin *= -0.7; if (g.at === 'play') g.news.push('tock'); } if (g.x > 1080 - q && g.vx > 0) { g.x = 1080 - q; g.vx *= -0.82; g.spin *= -0.7; if (g.at === 'play') g.news.push('tock'); }
+    if (g.y > GROUND - q) { g.y = GROUND - q; if (g.at === 'play') { g.at = 'lost'; g.t = 0; g.shake = 0.7; g.news.push('over'); burst(g, r, g.x, GROUND, 12, ['#5fe08f', '#2fa866'], 520); } if (g.bounced++ < 5) { g.vy *= -0.55; g.vx *= 0.7; g.spin *= 0.6; } else { g.vy = 0; g.vx *= 0.9; g.spin = g.vx / q; } }
+  };
+  g.size = size; return g;
+}
+const sphere = (c, kind, r) => { // every ball but the football
+  const edge = () => { c.lineWidth = OUT; c.strokeStyle = INK; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke(); }; c.lineCap = c.lineJoin = 'round'; c.save(); c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fillStyle = { basket: ORANGE, melon: '#3fbf73', volley: '#fff', face: LILAC, gold: GOLD }[kind]; c.fill(); c.clip(); c.strokeStyle = INK; c.lineWidth = 9;
+  if (kind === 'basket') { c.beginPath(); c.moveTo(0, -r); c.lineTo(0, r); c.moveTo(-r, 0); c.lineTo(r, 0); c.stroke(); for (const s of [-1, 1]) { c.beginPath(); c.arc(s * r * 1.16, 0, r * 0.86, 0, TAU); c.stroke(); } }
+  else if (kind === 'melon') { c.strokeStyle = '#1f7f49'; c.lineWidth = r * 0.17; for (const k of [-0.86, -0.42, 0, 0.42, 0.86]) { c.beginPath(); for (let i = 0; i <= 14; i++) { const y = -r + (i / 7) * r, w = Math.sqrt(Math.max(0, r * r - y * y)); c.lineTo(k * w + (i % 2 ? 7 : -7), y); } c.stroke(); } }
+  else if (kind === 'volley') { for (let i = 0; i < 3; i++) { c.save(); c.rotate((i * TAU) / 3); c.fillStyle = [ORANGE, BLUE, GOLD][i]; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + TAU / 6); c.closePath(); c.fill(); c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(r * 0.36, -r * 0.42, r * 0.1, -r); c.moveTo(0, 0); c.quadraticCurveTo(r * 0.62, -r * 0.2, r * 0.8, -r * 0.62); c.stroke(); c.restore(); } }
+  else if (kind === 'gold') { c.fillStyle = '#ffdc7d'; c.beginPath(); c.arc(0, 0, r * 0.74, 0, TAU); c.fill(); c.beginPath(); for (let i = 0; i < 10; i++) { const b = (i * Math.PI) / 5 - Math.PI / 2, q = r * (i % 2 ? 0.26 : 0.56); c.lineTo(Math.cos(b) * q, Math.sin(b) * q); } c.closePath(); c.fillStyle = '#fff'; c.fill(); c.stroke(); }
+  else smile(c, 0, -6, 1.1, 'glad'); c.restore(); edge();
+};
+export function draw(c, g, h, { font = 'TypeFun, Letters', hint = false } = {}) {
+  c.lineJoin = 'round'; c.save(); if (g.shake) c.translate(Math.sin(g.clock * 90) * 14 * g.shake, Math.cos(g.clock * 70) * 10 * g.shake); c.fillStyle = '#55d98a'; c.fillRect(-40, GROUND, 1160, h); c.fillStyle = '#48cc7d'; for (let i = -1; i < 5; i++) { c.beginPath(); c.moveTo(i * 240 + 40, GROUND); c.lineTo(i * 240 + 160, GROUND); c.lineTo(i * 330 - 40, h + 20); c.lineTo(i * 330 - 205, h + 20); c.closePath(); c.fill(); } c.fillStyle = INK; c.fillRect(-40, GROUND - 6, 1160, 11);
+  c.lineCap = 'round'; for (let i = 0; i < 7; i++) { const x = 70 + i * 160 + (i % 2) * 24, k = Math.sin(g.clock * 2 + i) * 6; shape(c, `M${x - 34} ${GROUND + 2}Q${x - 26} ${GROUND - 34} ${x - 40 + k} ${GROUND - 50}Q${x - 14} ${GROUND - 40} ${x - 8} ${GROUND - 16}Q${x - 6} ${GROUND - 54} ${x + 4 + k} ${GROUND - 72}Q${x + 14} ${GROUND - 48} ${x + 10} ${GROUND - 16}Q${x + 20} ${GROUND - 38} ${x + 42 + k} ${GROUND - 46}Q${x + 28} ${GROUND - 24} ${x + 34} ${GROUND + 2}Z`, i % 2 ? '#48cc7d' : '#55d98a', 9); }
+  const q = g.size(), low = clamp((GROUND - g.y) / 900, 0, 1); disc(c, clamp(g.x, 0, 1080), GROUND + 34, q * mix(0.95, 0.4, low), `rgba(20,60,34,${0.4 - 0.25 * low})`, 0, 17); for (const m of g.hits) { c.save(); c.globalAlpha = 1 - m.t / 0.3; c.lineWidth = 12; c.strokeStyle = m.miss ? 'rgba(255,255,255,.7)' : '#fff'; c.beginPath(); c.arc(m.x, m.y, 40 + m.t * 420, 0, TAU); c.stroke(); c.restore(); }
+  c.save(); c.translate(g.x, g.y); c.scale(1 + g.flat * 0.1, 1 - g.flat * 0.14); if (g.kind === 'foot') ball(c, 0, 0, q, g.a); else { c.rotate(g.a); sphere(c, g.kind, q); } c.restore(); c.save(); c.translate(g.x, g.y); c.fillStyle = 'rgba(255,255,255,.55)'; if (g.kind !== 'foot' && g.kind !== 'volley') { c.beginPath(); c.ellipse(-q * 0.42, -q * 0.52, q * 0.2, q * 0.12, -0.7, 0, 7); c.fill(); } c.restore();
+  bits(c, g); c.restore(); said(c, g, font); tally(c, g.score, font, g.pop); if (g.at === 'lost') word(c, 'طاحت!', 540, 620, 180, ORANGE, font, ease(g.t * 4)); if (hint && g.at === 'idle') finger(c, 600, 1130, g.clock);
+}

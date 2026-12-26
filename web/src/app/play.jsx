@@ -19,10 +19,14 @@ import * as memo from './games/memo.js';
 import * as blink from './games/blink.js';
 import * as race from './games/race.js';
 import * as goal from './games/goal.js';
+import * as kick from './games/kick.js';
+import * as hoop from './games/hoop.js';
+import * as slice from './games/slice.js';
 
 // en, p: what stands on the circle (Dot in row.jsx); on: its rules and its drawing; those with face in them are played with the face
 export const PLAYS = [
-  { k: 'pour', en: 'TAP', p: 38, name: 'لا يفيض', on: pour }, { k: 'race', en: 'RACE', p: 32, name: 'السباق', on: race }, { k: 'goal', en: 'GOAL', p: 33, name: 'البلنتي', on: goal }, { k: 'tower', en: 'STACK', p: 25, name: 'البرج', on: tower },
+  { k: 'pour', en: 'TAP', p: 38, name: 'لا يفيض', on: pour }, { k: 'race', en: 'RACE', p: 32, name: 'السباق', on: race }, { k: 'goal', en: 'GOAL', p: 33, name: 'البلنتي', on: goal }, { k: 'kick', en: 'KICK', p: 28, name: 'التنطيط', on: kick },
+  { k: 'hoop', en: 'HOOP', p: 31, name: 'السلة', on: hoop }, { k: 'slice', en: 'SLICE', p: 36, name: 'القطّاعة', on: slice }, { k: 'tower', en: 'STACK', p: 25, name: 'البرج', on: tower },
   { k: 'pop', en: 'POP', p: 7, name: 'البالونات', on: pop }, { k: 'memo', en: 'MEMO', p: 20, name: 'الذاكرة', on: memo }, { k: 'light', en: 'GO', p: 26, name: 'الإشارة', on: light }, { k: 'blink', en: 'BLINK', p: 23, name: 'لا ترمش', on: blink },
 ], playOf = (k) => PLAYS.find((p) => p.k === k) || null;
 export const mayPlay = () => { const s = app.get(); return !!(s.config?.flags.play || s.me?.admin); }; // as long as it is not open to everybody, the team tries it
@@ -32,8 +36,8 @@ export const mayPlay = () => { const s = app.get(); return !!(s.config?.flags.pl
 const NOTES = {
   pop: [[760, 0, 0.08, 0.26, 'sine', 170]], boom: [[150, 0, 0.36, 0.3, 'sawtooth', 38]], drop: [[230, 0, 0.1, 0.2, 'square', 140]], go: [[523, 0, 0.1], [784, 0.1, 0.18]], tick: [[880, 0, 0.07, 0.12]], end: [[784, 0, 0.16], [587, 0.15, 0.16], [392, 0.3, 0.42]], boo: [[96, 0, 0.42, 0.3, 'sawtooth', 58]], buzz: [[188, 0, 1.1, 0.05, 'sawtooth', 236]], good: [[660, 0, 0.14], [880, 0.09, 0.2]],
   exact: [[784, 0, 0.13], [988, 0.08, 0.13], [1318, 0.16, 0.34, 0.18]], over: [[520, 0, 0.5, 0.17, 'sine', 90]], short: [[330, 0, 0.16], [233, 0.13, 0.34]], much: [[330, 0, 0.16], [233, 0.13, 0.34]], crash: [[118, 0, 0.55, 0.34, 'sawtooth', 34], [2100, 0.03, 0.2, 0.05], [2700, 0.08, 0.24, 0.05], [3150, 0.15, 0.2, 0.04]], turbo: [[196, 0, 0.75, 0.13, 'sawtooth', 880], [784, 0.1, 0.12, 0.12], [1047, 0.2, 0.26, 0.12]],
-  kick: [[190, 0, 0.13, 0.5, 'sine', 54]], cheer: [[523, 0.02, 0.12, 0.13], [659, 0.1, 0.12, 0.13], [784, 0.18, 0.12, 0.13], [1047, 0.26, 0.36, 0.14]], held: [[150, 0, 0.12, 0.4, 'sine', 70], [349, 0.14, 0.2, 0.12], [262, 0.3, 0.36, 0.12]], post: [[1180, 0, 0.55, 0.2], [1770, 0, 0.36, 0.1], [262, 0.24, 0.36, 0.11]], whistle: [0, 1, 2, 3, 4, 5, 6].map((i) => [2480 + (i % 2) * 150, i * 0.035, 0.05, 0.05, 'square']),
-}, AIR = { crash: [[0, 0.7, 0.6, 2600, 160, 0.4, 0.01]], turbo: [[0, 0.9, 0.24, 380, 2800, 1.1, 0.4]], kick: [[0, 0.06, 0.4, 1900, 800, 0.8, 0.006]], cheer: [[0, 1.5, 0.42, 620, 1150, 0.7, 0.22], [0.05, 1.2, 0.2, 1500, 2300, 1, 0.3]], held: [[0, 0.13, 0.4, 620, 220, 0.8, 0.006]], swish: [[0, 0.3, 0.26, 800, 3200, 1.3, 0.1]], pass: [[0, 0.24, 0.1, 900, 320, 1, 0.06]] };
+  tock: [[320, 0, 0.06, 0.12, 'square', 190]], slice: [[760, 0, 0.07, 0.12, 'sine', 300]], kick: [[190, 0, 0.13, 0.5, 'sine', 54]], cheer: [[523, 0.02, 0.12, 0.13], [659, 0.1, 0.12, 0.13], [784, 0.18, 0.12, 0.13], [1047, 0.26, 0.36, 0.14]], held: [[150, 0, 0.12, 0.4, 'sine', 70], [349, 0.14, 0.2, 0.12], [262, 0.3, 0.36, 0.12]], post: [[1180, 0, 0.55, 0.2], [1770, 0, 0.36, 0.1], [262, 0.24, 0.36, 0.11]], whistle: [0, 1, 2, 3, 4, 5, 6].map((i) => [2480 + (i % 2) * 150, i * 0.035, 0.05, 0.05, 'square']),
+}, AIR = { slice: [[0, 0.18, 0.4, 3000, 900, 1, 0.012]], crash: [[0, 0.7, 0.6, 2600, 160, 0.4, 0.01]], turbo: [[0, 0.9, 0.24, 380, 2800, 1.1, 0.4]], kick: [[0, 0.06, 0.4, 1900, 800, 0.8, 0.006]], cheer: [[0, 1.5, 0.42, 620, 1150, 0.7, 0.22], [0.05, 1.2, 0.2, 1500, 2300, 1, 0.3]], held: [[0, 0.13, 0.4, 620, 220, 0.8, 0.006]], swish: [[0, 0.3, 0.26, 800, 3200, 1.3, 0.1]], pass: [[0, 0.24, 0.1, 900, 320, 1, 0.06]] };
 function band() {
   let ac = null, run = null, all = null, tape = null, hiss = null, engine = null; const on = () => { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ac = new A(); all = ac.createGain(); all.connect(ac.destination); } if (ac.state !== 'running') ac.resume().catch(() => {}); return ac; };
   const note = (f, at, long, loud = 0.16, kind = 'triangle', to = f) => { const c = on(); if (!c) return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at; o.type = kind; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + long); o.connect(g).connect(all); o.start(t); o.stop(t + long + 0.02); };
@@ -43,7 +47,7 @@ function band() {
   return {
     wake: on,
     tell(what) {
-      const n = +what.slice(-1); if (what === 'on') water(); else if (/^exact\d/.test(what)) { const f = 523 * 2 ** ((n * 2) / 12); note(f, 0, 0.13, 0.17); note(f * 1.5, 0.08, 0.24, 0.17); } else if (/^coin/.test(what)) { const f = 880 * 2 ** (n / 12); note(f, 0, 0.07, 0.14); note(f * 1.335, 0.06, 0.24, 0.15); } else if (/^note/.test(what)) note([392, 494, 587, 784][n], 0, 0.32, 0.24);
+      const n = +what.slice(-1); if (what === 'on') water(); else if (/^exact\d/.test(what)) { const f = 523 * 2 ** ((n * 2) / 12); note(f, 0, 0.13, 0.17); note(f * 1.5, 0.08, 0.24, 0.17); } else if (/^coin/.test(what)) { const f = 880 * 2 ** (n / 12); note(f, 0, 0.07, 0.14); note(f * 1.335, 0.06, 0.24, 0.15); } else if (/^bounce/.test(what)) { const f = 210 * 2 ** (n / 12); note(f, 0, 0.13, 0.42, 'sine', f * 0.42); note(f * 3, 0, 0.05, 0.09); } else if (/^note/.test(what)) note([392, 494, 587, 784][n], 0, 0.32, 0.24);
       for (const x of NOTES[what] || []) note(...x); for (const x of AIR[what] || []) air(...x);
     },
     /** k: 0 is silence, up to 1 */
