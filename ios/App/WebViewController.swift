@@ -37,7 +37,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
       var post = function (m) { window.webkit.messageHandlers.blink.postMessage(m); }, cbs = {}, n = 0;
       var ask = function (t, o) { return new Promise(function (ok) { var id = ++n; cbs[id] = ok; post(Object.assign({ t: t, id: id }, o)); }); };
       window.__blink = function (id, v) { var c = cbs[id]; if (c) { delete cbs[id]; c(v); } };
-      window.BLINK_APP = { v: 5, team: '\(team)', push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
+      window.BLINK_APP = { v: 6, team: '\(team)', push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
         cam: function (a, o) { return ask('cam', Object.assign({ a: a }, o)); }, bar: function (on) { post({ t: 'bar', id: 0, light: !!on }); }, ready: function () { post({ t: 'ready', id: 0 }); },
         vid: function (a, o) { return ask('vid', Object.assign({ a: a }, o)); }, book: function (a, o) { return ask('book', Object.assign({ a: a }, o)); }, tap: function (k) { post({ t: 'tap', id: 0, k: k || '' }); }, badge: function (n) { post({ t: 'badge', id: 0, n: n }); }, awake: function (on) { post({ t: 'awake', id: 0, on: !!on }); } };
       var once = function (s, e) { ask('place').then(function (v) {
@@ -65,6 +65,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         web = Page(frame: .zero, configuration: conf)
         web.navigationDelegate = self
         web.uiDelegate = self
+        video.store = { [weak self] in self?.store($0) }
         web.scrollView.contentInsetAdjustmentBehavior = .never      // the page places itself around the notch
         web.scrollView.bounces = false
         web.isOpaque = false
@@ -167,7 +168,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             if action.targetFrame == nil { webView.load(action.request); decisionHandler(.cancel) } else { decisionHandler(.allow) }
             return
         }
-        if ["https", "http", "tel", "mailto", "whatsapp", "sms", "maps", "comgooglemaps"].contains(url.scheme ?? "") { UIApplication.shared.open(url) }
+        if ["https", "http", "tel", "mailto", "whatsapp", "sms", "maps", "comgooglemaps", "otpauth"].contains(url.scheme ?? "") { UIApplication.shared.open(url) }   // otpauth: the key of the two-step sign-in, for the app that keeps its codes
         decisionHandler(.cancel)
     }
 
@@ -191,7 +192,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         completionHandler(url)
     }
     func downloadDidFinish(_ download: WKDownload) {
-        guard let url = downloads.removeValue(forKey: ObjectIdentifier(download)) else { return }
+        if let url = downloads.removeValue(forKey: ObjectIdentifier(download)) { store(url) }
+    }
+    private func store(_ url: URL) {
         let video = ["mp4", "mov"].contains(url.pathExtension.lowercased())
         guard video || ["jpg", "jpeg", "png"].contains(url.pathExtension.lowercased()) else { share(url); return }
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { s in
@@ -200,7 +203,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 if video { PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url) } else { PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: url) }
             }, completionHandler: { ok, _ in
                 DispatchQueue.main.async {
-                    if ok { self.web.evaluateJavaScript("window.blinkSaved && window.blinkSaved()", completionHandler: nil) } else { self.share(url) }
+                    if ok { try? FileManager.default.removeItem(at: url); self.web.evaluateJavaScript("window.blinkSaved && window.blinkSaved()", completionHandler: nil) } else { self.share(url) }
                 }
             })
         }
@@ -273,7 +276,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
     private static func walk(_ web: WKWebView, _ js: String, _ n: Int) {    // once the page is there
         web.evaluateJavaScript("!!window.BLINK_APP && !!document.querySelector('#root > *')") { v, _ in
-            guard v as? Bool == true || n > 90 else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { walk(web, js, n + 1) }; return }
+            guard v as? Bool == true || n > 240 else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { walk(web, js, n + 1) }; return }
             web.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { r in
                 switch r { case .success(let v): print("TRIAL ok:", v); case .failure(let e): print("TRIAL failed:", e) }
                 fflush(stdout)

@@ -6,6 +6,8 @@ import UIKit
 // over in pieces and takes the new one the same way: window.BLINK_APP.vid, used by web/src/app/cut.jsx.
 final class Video {
     typealias Done = ([String: Any]) -> Void
+    /// Puts a file into the phone's own photos (WebViewController).
+    var store: (URL) -> Void = { _ in }
     private let queue = DispatchQueue(label: "blink.video", qos: .userInitiated)
     private var given: URL?, song: URL?, made: URL?, pen: FileHandle?, work: AVAssetExportSession?
 
@@ -15,8 +17,9 @@ final class Video {
             switch m["a"] as? String ?? "" {
             case "put": self.put(m["data"] as? String ?? "", first: (m["i"] as? Int ?? 0) == 0, ext: m["ext"] as? String ?? "", last: m["last"] as? Bool ?? false, tune: m["tune"] as? Bool ?? false, reply)
             case "look": self.look(min(16, max(1, m["n"] as? Int ?? 8)), reply)
-            case "cut": self.cut(from: m["from"] as? Double ?? 0, to: m["to"] as? Double ?? 0, speed: m["speed"] as? Double ?? 1, mute: m["mute"] as? Bool ?? false, tune: m["tune"] as? Double, reply)
+            case "cut": self.cut(from: m["from"] as? Double ?? 0, to: m["to"] as? Double ?? 0, speed: m["speed"] as? Double ?? 1, mute: m["mute"] as? Bool ?? false, tune: m["tune"] as? Double, rate: m["rate"] as? Double ?? 0, reply)
             case "voice": self.voice(reply)
+            case "keep": self.keep(reply)
             case "part": self.part(m["i"] as? Int ?? 0, reply)
             case "drop": self.drop(); reply([:])
             default: reply(["err": "none"])
@@ -60,7 +63,8 @@ final class Video {
     }
 
     /// tune: where the other sound begins. It goes round until the video ends, a little lower than the video's own voice when that stays.
-    private func cut(from: Double, to: Double, speed: Double, mute: Bool, tune: Double?, _ done: @escaping Done) {
+    /// rate: how many bytes a second the new file may have. The film of a gathering that goes into the phone's own photos may have twice as many as one that is sent.
+    private func cut(from: Double, to: Double, speed: Double, mute: Bool, tune: Double?, rate: Double, _ done: @escaping Done) {
         remove(&made)
         let s = AVMutableComposition()
         guard let a = asset(), let v = a.tracks(withMediaType: .video).first, speed >= 0.25, speed <= 4,
@@ -84,7 +88,7 @@ final class Video {
         e.audioMix = mix
         e.audioTimePitchAlgorithm = .spectral                                     // voices keep their pitch
         e.shouldOptimizeForNetworkUse = true
-        e.fileLengthLimit = Int64(secs * 620_000 + 400_000)                       // about 5 Mbit a second, like the camera's own
+        e.fileLengthLimit = Int64(secs * min(1_600_000, max(620_000, rate)) + 400_000)   // about 5 Mbit a second, like the camera's own
         work = e
         e.exportAsynchronously {
             self.queue.async {
@@ -98,6 +102,24 @@ final class Video {
                 let box = r.tracks(withMediaType: .video).first.map { CGRect(origin: .zero, size: $0.naturalSize).applying($0.preferredTransform) } ?? .zero
                 let size = (try? FileManager.default.attributesOfItem(atPath: out.path))?[.size] as? Int ?? 0
                 done(["size": size, "w": Int(abs(box.width).rounded()), "h": Int(abs(box.height).rounded()), "secs": CMTimeGetSeconds(r.duration), "thumb": still.base64EncodedString()])
+            }
+        }
+    }
+
+    /// The video as it was handed over goes into the phone's own photos: its parts are only put in order, no picture is written anew. So nothing of it is lost, and it takes a moment.
+    private func keep(_ done: @escaping Done) {
+        guard let a = asset(), a.tracks(withMediaType: .video).first != nil, let e = AVAssetExportSession(asset: a, presetName: AVAssetExportPresetPassthrough) else { done(["err": "lost"]); return }
+        let out = Video.temp("mp4")
+        e.outputURL = out
+        e.outputFileType = .mp4
+        e.shouldOptimizeForNetworkUse = true
+        work = e
+        e.exportAsynchronously {
+            self.queue.async {
+                self.work = nil
+                guard e.status == .completed else { print("BLINK keeping:", (e.error as NSError?)?.code ?? 0); try? FileManager.default.removeItem(at: out); done(["err": "busy"]); return }
+                done(["ok": true])
+                DispatchQueue.main.async { self.store(out) }
             }
         }
     }
