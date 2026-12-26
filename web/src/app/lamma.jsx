@@ -12,6 +12,7 @@ import { PeoplePick, split } from './share.jsx';
 import { useFinger } from './story.jsx';
 import { reportSheet } from './report.jsx';
 import { usePeek } from './peek.js';
+import { soundFile } from './tune.js';
 import { box } from './lammabox.js';
 
 const HUES = ['#ffb27a', '#d9c2f7', '#8ccb8a', '#bfe0f7', '#ffd36b', '#f7a9c4']; // whose shot it is, as long as nobody sees it
@@ -98,8 +99,8 @@ function Ask({ l, code, done }) {
   return <div className="screen lam"><Head /><div className="body"><div className="lamh"><Eyes open={!!l.opened} /><h2>{l.name}</h2>{l.opened ? <p>{shotsWord(l.n)}</p> : <><Count to={l.opens} /><p>{`تنفتح ${hourOf(l.opens)}`}</p></>}{l.shut && <Stays />}<Faces list={l.people} n={l.size} s={44} /><p>{`${(l.asker || l.by).name} يناديك`}</p></div></div><div className="foot two"><Btn onClick={yes}>ادخل</Btn><Btn cls="soft" onClick={() => { if (l.asker) no(l); back(); }}>لا، شكرًا</Btn></div></div>;
 }
 // its hour: all the faces open their eyes, one after another, and the film begins
-function Waking({ l, done }) {
-  const [open, set] = useState(false), end = useRef(done); end.current = done; useEffect(() => { const a = setTimeout(() => { set(true); buzz('firm'); playNote('blink'); }, 900), b = setTimeout(() => end.current(), 900 + 1900); return () => { clearTimeout(a); clearTimeout(b); }; }, []); const fit = 5 * Math.max(1, Math.floor((innerHeight * 0.27) / ((Math.min(innerWidth, 520) - 92) / 5 + 12))), some = l.shots.slice(0, fit * 2), half = Math.ceil(some.length / 2), row = (k, l_) => <div className={'wake-z ' + k}>{l_.map((s, i) => <span key={s.id} style={{ '--c': hueOf(s.user), '--d': `${80 + i * 46}ms` }}><Eyes open={open} /></span>)}</div>;
+function Waking({ l, done }) { // meanwhile the phone fetches what the film begins with
+  const [open, set] = useState(false), end = useRef(done); end.current = done; useEffect(() => { for (const s of l.shots.slice(0, 60)) if (s.media?.thumb) new Image().src = `/media/${s.media.id}/thumb`; if (l.sound) fetch(soundFile(l.sound)).catch(() => {}); }, []); useEffect(() => { const a = setTimeout(() => { set(true); buzz('firm'); playNote('blink'); }, 900), b = setTimeout(() => end.current(), 900 + 1900); return () => { clearTimeout(a); clearTimeout(b); }; }, []); const fit = 5 * Math.max(1, Math.floor((innerHeight * 0.27) / ((Math.min(innerWidth, 520) - 92) / 5 + 12))), some = l.shots.slice(0, fit * 2), half = Math.ceil(some.length / 2), row = (k, l_) => <div className={'wake-z ' + k}>{l_.map((s, i) => <span key={s.id} style={{ '--c': hueOf(s.user), '--d': `${80 + i * 46}ms` }}><Eyes open={open} /></span>)}</div>;
   return <div className={cx('screen lam wake', open && 'up')} onClick={() => open && end.current()}>{row('t', some.slice(0, half))}{row('b', some.slice(half))}<div className="wake-c"><Eyes open={open} /><h2>{open ? 'انفتحت اللمّة' : l.name}</h2></div></div>;
 }
 async function options(l, set) {

@@ -26,8 +26,9 @@ export function open(l) {
   if (l.opened || !run('UPDATE lammas SET opened=?, sound=COALESCE(sound,?) WHERE id=? AND opened IS NULL', now(), tune(), l.id).changes) return find(l.id);
   const n = shots(l.id); run("DELETE FROM lamma_people WHERE lamma=? AND state='asked'", l.id); if (n) for (const u of inside(l.id)) note(u, 'lamma', { title: `انفتحت لمّة «${l.name}»`, body: many(n), link: `/lamma/${l.id}` }); told(l.id, 'open'); return find(l.id);
 }
-// something light under the film, out of what the app has itself; never a recitation
-const tune = () => val("SELECT id FROM sounds WHERE key IS NOT NULL AND state='live' AND open=1 AND cat IN ('happy','hype','chill','arabic') AND secs>=8 ORDER BY RANDOM() LIMIT 1") ?? null;
+// under the film: a piece of our own whose beat holds, as the film is cut on it; never a recitation
+const CUT = ['juggernaut', 'movement', 'hitman', 'chance', 'legionnaire', 'glow', 'onfire', 'myfeet', 'boom', 'cantstop', 'chibi', 'sk8', 'hypra', 'ownplace', 'pyramids', 'desertcity', 'nightowl', 'hopehappy'];
+const tune = () => val(`SELECT id FROM sounds WHERE key IN (${CUT.map(() => '?')}) AND state='live' AND open=1 ORDER BY RANDOM() LIMIT 1`, ...CUT) ?? val("SELECT id FROM sounds WHERE key IS NOT NULL AND state='live' AND open=1 AND cat IN ('happy','hype','chill','arabic') AND secs>=8 ORDER BY RANDOM() LIMIT 1") ?? null;
 /** One that is looked at after its hour, before the clock below has come round to it, opens there and then. */
 export const fresh = (l) => (l && !l.opened && l.opens <= now() ? open(l) : l);
 export const openDue = () => { const l = all('SELECT * FROM lammas WHERE opened IS NULL AND opens<=? LIMIT 200', now()); l.forEach(open); return l.length; };
