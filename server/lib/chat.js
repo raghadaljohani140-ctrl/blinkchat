@@ -114,7 +114,7 @@ export function convView(c, me, u = user(me)) {
   } else { out.name = c.name; out.avatar = c.avatar; out.owner = c.owner; out.size = val('SELECT COUNT(*) FROM members WHERE conv=?', c.id); }
   const last = one('SELECT * FROM messages WHERE conv=? AND id>? AND deleted=0 AND (expires_at IS NULL OR expires_at>?) ORDER BY id DESC LIMIT 1', c.id, m.cleared_id, now());
   if (last) {
-    out.last = view(last, me, u); out.last.text = preview(last).slice(0, 90);
+    out.last = view(last, me, u); out.last.text = (last.kind === 'lamma' && last.sender === me ? `لمّة «${last.body}»` : preview(last)).slice(0, 90);
     if (last.sender === me && c.kind === 'dm') { const r = member(c.id, o) || { read_id: 0, got_id: 0 }; out.last.state = last.kind === 'snap' ? (out.last.snap.opened.length ? 'opened' : r.got_id >= last.id ? 'got' : 'sent') : r.read_id >= last.id ? 'opened' : r.got_id >= last.id ? 'got' : 'sent'; }
     if (c.kind === 'group' && last.sender !== me) out.last.who = user(last.sender)?.name;
   }

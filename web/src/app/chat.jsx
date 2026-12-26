@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PiCameraFill, PiSmileyBold, PiImageBold, PiGameControllerBold, PiWaveformBold, PiXBold, PiPlayFill, PiPauseFill, PiArrowBendUpLeftBold, PiCopyBold, PiBookmarkSimpleBold, PiTrashBold, PiFlagBold, PiMapPinBold, PiUsersThreeBold, PiArrowClockwiseBold, PiCaretDownBold, PiPhoneFill, PiVideoCameraFill, PiArrowUpLeftBold, PiArrowDownRightBold, PiSparkleFill, PiUserSoundBold } from 'react-icons/pi';
 import { api, del, media } from '../shared/api.js';
-import { Arrow, Avatar, Back, Eyes, IconBtn, Name, Spin, ask, keyed, oops, pick, sheet, toast, tryIt, useHold, Empty, Btn, useEsc } from '../shared/ui.jsx';
-import { hourOf } from './lamma.jsx';
+import { Arrow, Avatar, Back, IconBtn, Name, Spin, ask, keyed, oops, pick, sheet, toast, tryIt, useHold, Empty, Btn, useEsc } from '../shared/ui.jsx';
+import { LammaCard } from './lamma.jsx';
 import { CAT1, ago, clock, copy, cx, date, mmss, plural, uid, ymd } from '../shared/util.js';
 import { choose, send as sendFile, sendImage } from '../shared/picture.js';
 import { sendFilm } from './cut.jsx';
@@ -69,7 +69,7 @@ function Body({ m, mine, me, group }) {
     case 'profile': return <button className="cardm" onClick={() => go('user', { name: x.user.username })}><Avatar u={x.user} s={52} ring="gold" /><span><b><Name u={x.user} /></b><small>{x.user.username}</small></span></button>;
     case 'ad': return <button className="cardm" onClick={() => go('ad', { id: x.id })}>{x.media && !x.video && <img src={media(x.media)} alt="" />}<span><b>{x.title}</b><small>إعلان</small></span></button>;
     case 'story': return <><button className="cardm" onClick={() => go('story', { id: x.id })}><Avatar u={x.by} s={46} ring="story" /><span><b>{x.reply ? (mine ? `رديت على بلينكس ${x.by.name}` : 'رد على بلينكستك') : `بلينكس من ${x.by.name}`}</b><small>{x.caption || 'اضغط للمشاهدة'}</small></span></button>{m.body && <p className="tx" dir="auto">{m.body}</p>}</>;
-    case 'lamma': return <button className="cardm lamm" onClick={() => go('lamma', { id: x.id, code: x.code })}><Eyes open={x.opens <= Date.now()} /><span><b>{x.name}</b><small>{x.opens <= Date.now() ? 'انفتحت اللمّة' : `تنفتح ${hourOf(x.opens)}`}</small></span></button>;
+    case 'lamma': return <LammaCard x={x} />;
     default: return null; }
 }
 const ours = (t) => { try { const u = new URL(t); return u.host === location.host && /^\/(u|s|p|sound)\//.test(u.pathname) && u.pathname; } catch { return false; } }; // a person, a blink, a place or a sound of ours opens right here

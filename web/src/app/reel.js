@@ -26,10 +26,10 @@ const ease = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 -
 // o: { name, at, shots, people, sound (its address), names: whether it says who took what, onTime, onEnd, onWait }
 export function reel(board, o) {
   board.width = W; board.height = H; const c = board.getContext('2d', { alpha: false }), { scenes, secs } = plan(o.shots), who = new Map(o.people.map((u) => [u.id, u])), got = new Map(), face = new Path2D(BUBBLE), brand = new Image(), night = new Image(); brand.src = '/brand/wordmark.svg'; night.src = '/brand/wordmark-dark.svg';
-  let t = 0, on = false, raf = 0, last = 0, dead = false, muted = false, ac, out, tune, song, rec = null, wait = false; const nook = document.createElement('div'); nook.className = 'reelnook'; document.body.append(nook);
+  let t = 0, on = false, raf = 0, last = 0, dead = false, muted = false, ac, out, tune, song, rec = null, wait = 0; const nook = document.createElement('div'); nook.className = 'reelnook'; document.body.append(nook);
   // ---- what is needed next, fetched a little ahead and let go again
   function want(i) {
-    const x = scenes[i]; if (!x?.s || got.has(i)) return got.get(i)?.ready; const g = { i, ready: null, ok: false }, m = x.s.media; got.set(i, g); const fail = () => { g.bad = true; g.ok = true; };
+    const x = scenes[i]; if (!x?.s || got.has(i)) return got.get(i)?.ready; const g = { i, ready: null, ok: false }, m = x.s.media; got.set(i, g); if (m.thumb) { g.still = new Image(); g.still.src = `/media/${m.id}/thumb`; } /* there at once, and stands for one that does not come */ const fail = () => { g.bad = true; g.ok = true; };
     if (x.kind === 'image') g.ready = (async () => { try { const p = new Image(); p.src = `/media/${m.id}`; await p.decode(); const k = canvas(W, H); cover(k.getContext('2d'), p, W, H); if (x.s.fx) bake(k.getContext('2d'), W, H, FX[x.s.fx]?.[1]); await over(k, x.s); g.pic = k; g.ok = true; } catch { fail(); } })();
     else g.ready = new Promise((done) => { const v = document.createElement('video'); g.v = v; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.muted = true; v.src = `/media/${m.id}`; nook.append(v); let begun = false; const come = () => { if (begun) return; begun = true; v.pause(); try { v.currentTime = 0; } catch { /* it stands there already */ } g.ok = true; done(); }; v.onplaying = come; v.onerror = () => { fail(); done(); }; v.play()?.catch(() => { if (v.readyState >= 2) come(); else v.onloadeddata = come; }); over(null, x.s).then((p) => { g.over = p; }); });
     return g.ready;
@@ -54,7 +54,7 @@ export function reel(board, o) {
     if (brand.complete && brand.naturalWidth) { const w_ = 330, h = (w_ * brand.naturalHeight) / brand.naturalWidth; c.drawImage(brand, (W - w_) / 2, H - 170, w_, h); } c.globalAlpha = 1;
   }
   function shot(i, k) {
-    const x = scenes[i], g = got.get(i), src = g?.pic || (g?.v?.readyState >= 2 ? g.v : null); if (!src) { if (!g?.kept) { c.fillStyle = NIGHT; c.fillRect(0, 0, W, H); } } else {
+    const x = scenes[i], g = got.get(i), src = g?.pic || (g?.v?.readyState >= 2 ? g.v : null) || (g?.still?.complete && g.still.naturalWidth ? g.still : null); if (!src) { if (!g?.kept) { c.fillStyle = NIGHT; c.fillRect(0, 0, W, H); } } else {
       const [w, h] = size(src), z = x.kind === 'image' ? 1 + 0.07 * (i % 2 ? k / x.d : 1 - k / x.d) : 1, f = Math.max(W / w, H / h) * z, wide = w / h > 0.8; if (g.v && x.s.fx && 'filter' in c) c.filter = fxCss(x.s.fx) || 'none'; if (wide && g.v) { c.fillStyle = NIGHT; c.fillRect(0, 0, W, H); const n = Math.min(W / w, H / h); c.drawImage(src, (W - w * n) / 2, (H - h * n) / 2, w * n, h * n); } else c.drawImage(src, (W - w * f) / 2, (H - h * f) / 2, w * f, h * f); if (g.v && x.s.fx && 'filter' in c) c.filter = 'none'; if (g.v && g.over) c.drawImage(g.over, 0, 0, W, H); }
     const s = c.createLinearGradient(0, H - 260, 0, H); s.addColorStop(0, 'rgba(20,6,29,0)'); s.addColorStop(1, 'rgba(20,6,29,.62)'); c.fillStyle = s; c.fillRect(0, H - 260, W, 260);
     if (o.names) words(who.get(x.s.user)?.name || '', W - 44, H - 104, 38, '#fff', { align: 'right', max: 420 }); words(clock(x.s.at), W - 44, H - (o.names ? 56 : 76), 27, 'rgba(255,255,255,.86)', { align: 'right' }); if (night.complete && night.naturalWidth) { const w_ = 176, h = (w_ * night.naturalHeight) / night.naturalWidth; c.globalAlpha = 0.95; c.drawImage(night, 44, H - 70 - h / 2, w_, h); c.globalAlpha = 1; }
@@ -65,7 +65,7 @@ export function reel(board, o) {
   function voice(g) { try { if (!g.node) { g.node = ac.createMediaElementSource(g.v); g.node.connect(out); } g.v.muted = false; g.v.volume = 1; } catch { /* without its voice */ } }
   function tick(now) {
     if (!on) return; raf = requestAnimationFrame(tick); const step = Math.min(0.1, (now - last) / 1000); if (rec && now - last < 30) return; last = now; const i = at(), next = scenes[i + 1], due = next && t + step >= next.t, g = due && got.get(i + 1);
-    if (due && next.s && !(g && g.ok)) { want(i + 1); t = next.t - 0.001; if (!wait) { wait = true; if (rec?.r.state === 'recording') rec.r.pause(); o.onWait?.(true); } draw(); return; } if (wait) { wait = false; if (rec?.r.state === 'paused') rec.r.resume(); o.onWait?.(false); }
+    if (due && next.s && !(g && g.ok)) { want(i + 1); if (!wait) { wait = now; if (rec?.r.state === 'recording') rec.r.pause(); o.onWait?.(true); } if (now - wait < (rec ? 15e3 : 5e3)) { t = next.t - 0.001; draw(); return; } got.get(i + 1).ok = true; } if (wait) { wait = 0; if (rec?.r.state === 'paused') rec.r.resume(); o.onWait?.(false); }
     t = Math.min(secs, t + step); enter(at()); draw(); o.onTime?.(t / secs); if (t >= secs) { pause(); if (rec) rec.end(); else o.onEnd?.(); }
   }
   function play() { if (on || dead) return; hear(); aloud(true); if (ac.state !== 'running') ac.resume().catch(() => {}); if (t >= secs) { t = 0; cur = -1; } on = true; last = performance.now(); sing(); const g = got.get(cur); if (g?.v) g.v.play()?.catch(() => {}); if (cur < 0) for (let k = 1; k <= 3; k++) want(k); raf = requestAnimationFrame(tick); }

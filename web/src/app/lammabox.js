@@ -15,7 +15,7 @@ const put = (x) => { mem.set(x.cid, x); return store('readwrite', (s) => s.put(x
 
 /** A shot as the camera gives it (lens.js), for a gathering. */
 export async function lammaShot(lamma, s) {
-  const film = s.kind === 'video'; let blob = s.blob; if (!film && s.base) { const c = canvas(1080, 1920); cover(c.getContext('2d'), s.base, 1080, 1920); blob = await toBlob(c, 'image/jpeg', 0.84); } const thumb = s.thumb || (s.base ? await small(s.base) : null); s.base?.close?.(); /* a picture lies unpacked in the memory of the phone until somebody says that it is not needed */ const x = { cid: uid(), user: me().id, lamma, kind: s.kind, blob, thumb, w: s.w, h: s.h, secs: s.secs, fx: film ? s.fx || '' : '', over: s.overlay || null, at: Date.now() };
+  const film = s.kind === 'video'; let blob = s.blob; if (!film && s.base) { const c = canvas(1080, 1920); cover(c.getContext('2d'), s.base, 1080, 1920); blob = await toBlob(c, 'image/jpeg', 0.84); } const thumb = s.thumb || (s.base ? await small(s.base) : null); s.base?.close?.(); /* a picture lies unpacked in the memory of the phone until somebody says that it is not needed */ const x = { cid: uid(), user: me().id, lamma, kind: s.kind, blob, thumb, w: s.w, h: s.h, secs: s.secs, fx: film ? s.fx || '' : '', over: s.overlay || null, at: Date.now() - (film ? Math.round((s.secs || 0) * 1000) : 0) }; // when it began: one that was still being filmed at the hour belongs to it
   box.set((b) => ({ list: [...b.list, { cid: x.cid, lamma, p: 0 }] })); await put(x); run(); return x;
 }
 let busy = false, again = 0; async function run() {
