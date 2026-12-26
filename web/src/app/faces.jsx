@@ -2,10 +2,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PiProhibitBold, PiXBold } from 'react-icons/pi';
 import { buzz, cx } from '../shared/util.js';
-import { FACES } from './facelist.js';
+import { LOOKS } from './facelist.js';
 
 // ---- a small drawing for each of them
-const SKIN = '#f2c39b', DARK = '#2b1a14', BG = { hair: '#ffb35c', wear: '#7ad3e6', bend: '#ff9db1', eyes: '#b9a5f3', none: '#4a2a5e' };
+const SKIN = '#f2c39b', DARK = '#2b1a14', BG = { hair: '#ffb35c', wear: '#7ad3e6', bend: '#ff9db1', eyes: '#b9a5f3', none: '#4a2a5e', look: '#d9c2f7' }; const Cheeks = ({ f, o = 0.75 }) => <><ellipse cx="20.6" cy="39.6" rx="4.2" ry="2.9" fill={f} opacity={o} /><ellipse cx="43.4" cy="39.6" rx="4.2" ry="2.900" fill={f} opacity={o} /></>, Star = ({ x, y, r, f = '#fff' }) => <path transform={`translate(${x} ${y}) scale(${r})`} d="M0-1C.16-.3.3-.16 1 0 .3.16.16.3 0 1-.16.3-.3.16-1 0-.3-.16-.16-.3 0-1Z" fill={f} />, Shut = () => <path d="M21.600 31C23.200 33.400 27 33.400 28.600 31M35.400 31C37 33.400 40.800 33.400 42.400 31" stroke={DARK} strokeWidth="2.200" fill="none" strokeLinecap="round" />;
 const Jaw = ({ f = DARK, o = 1 }) => <path d="M14.8 30C15 47 22 56 32 56S49 47 49.2 30C47 37.5 43.5 39.8 40 39.6 36 37.6 28 37.6 24 39.6 20.5 39.8 17 37.5 14.8 30Z" fill={f} opacity={o} />;
 const Lips = () => <path d="M26.5 43.2C29.5 45.8 34.5 45.8 37.5 43.2" stroke="#c4574f" strokeWidth="2.6" fill="none" strokeLinecap="round" />, Tash = ({ f = DARK }) => <path d="M32 38.2C28.5 35.8 24 37.6 22.4 41.6 26 42 29.6 41.4 32 40 34.4 41.4 38 42 41.6 41.6 40 37.6 35.5 35.8 32 38.2Z" fill={f} />;
 const Eyes = ({ r = 1.9, y = 30.5 }) => <><circle cx="25.4" cy={y} r={r} fill={DARK} /><circle cx="38.6" cy={y} r={r} fill={DARK} /></>, Smile = () => <path d="M26 42.5C29 46 35 46 38 42.5" stroke={DARK} strokeWidth="2" fill="none" strokeLinecap="round" />;
@@ -13,6 +13,9 @@ const Head = ({ rx = 17.2, ry = 20.5, cy = 34, hair = DARK, children }) => <><el
 const Glass = ({ f, o = 1, s, w = 2.2, round }) => <g stroke={s} strokeWidth={w} fill={f} fillOpacity={o}>{round ? <><circle cx="24.4" cy="31" r="6.6" /><circle cx="39.6" cy="31" r="6.6" /></> : <><path d="M16.6 26.6H30.2C30.6 33.6 28.4 37.2 23.6 37.2S16.2 33.6 16.6 26.6Z" strokeLinejoin="round" /><path d="M33.8 26.6H47.4C47.8 33.6 45.2 37.2 40.4 37.2S33.4 33.6 33.8 26.6Z" strokeLinejoin="round" /></>}<path d="M30 28.6C31.2 27.6 32.8 27.6 34 28.6" fill="none" /></g>;
 const Eye = ({ c, d }) => <><path d="M5 34C14 19 50 19 59 34 50 48 14 48 5 34Z" fill="#fff" /><circle cx="32" cy="33.4" r="12.2" fill={d} /><circle cx="32" cy="33.4" r="10" fill={c} /><circle cx="32" cy="33.4" r="4.8" fill="#120b0a" /><circle cx="36" cy="29" r="2.7" fill="#fff" /><path d="M4 34C14 17.5 50 17.5 60 34" stroke={DARK} strokeWidth="3.4" fill="none" strokeLinecap="round" /></>;
 const PICS = {
+  plain: <Head><Eyes /><Smile /></Head>, soft: <Head><Shut /><Smile /><Star x={50} y={17} r={7} /><Star x={13} y={47} r={4.5} /></Head>, glow: <><circle cx="32" cy="34" r="29" fill="#ffe08a" /><Head><Eyes /><Smile /><Star x={51} y={16} r={8} /></Head></>,
+  touch: <Head><path d="M20.600 30.600C22.400 27.200 27.600 27.200 29.400 30.400M43.400 30.600C41.600 27.200 36.400 27.200 34.600 30.400" stroke={DARK} strokeWidth="2.400" fill="none" strokeLinecap="round" /><Eyes y={31.4} /><Cheeks f="#e86a78" /><path d="M26 42.400C28.600 40.600 30.600 40.400 32 41.400 33.400 40.400 35.400 40.600 38 42.400 36 47 28 47 26 42.400Z" fill="#c23a4e" /></Head>,
+  peach: <Head><Eyes /><Cheeks f="#ff7f50" o={0.85} /><path d="M26 42.400C28.600 40.600 30.600 40.400 32 41.400 33.400 40.400 35.400 40.600 38 42.400 36 47 28 47 26 42.400Z" fill="#ef7350" /></Head>,
   beard: <Head><Eyes /><Jaw /><Lips /></Head>, short: <Head><Eyes /><Jaw o={0.42} /><Lips /></Head>, goatee: <Head><Eyes /><Tash /><path d="M22.6 41C22 49 26 55.4 32 55.4S42 49 41.4 41L38.6 42C38 47 35 47.4 32 47.4S26 47 25.4 42Z" fill={DARK} /><Lips /></Head>, tash: <Head><Eyes /><Tash /><Smile /></Head>,
   curl: <Head><Eyes /><path d="M32 38.6C27 36 22.4 40.4 18.6 39.4 16.4 38.6 17.4 35.4 19.4 36.4M32 38.6C37 36 41.6 40.4 45.4 39.4 47.6 38.6 46.6 35.4 44.6 36.4" stroke={DARK} strokeWidth="3.4" fill="none" strokeLinecap="round" /><Smile /></Head>, old: <Head hair="#e9e6e1"><Eyes /><Jaw f="#efece7" /><Lips /></Head>, brows: <Head><Eyes y={32.5} /><path d="M19.4 27.4C22 23.6 27 23.8 30 26.6M44.6 27.4C42 23.6 37 23.8 34 26.6" stroke={DARK} strokeWidth="4.6" fill="none" strokeLinecap="round" /><Smile /></Head>,
   boss: <Head><Jaw /><Lips /><Glass f="#17131a" s="#17131a" /></Head>, shades: <Head><Smile /><Glass f="#17131a" s="#17131a" /></Head>, gold: <Head><Smile /><Glass f="#4b3a28" o={0.86} s="#d9a13c" w={1.7} /></Head>, specs: <Head><Eyes y={31} /><Smile /><Glass f="#fff" o={0.25} s="#2a2230" w={1.9} round /></Head>,
@@ -25,12 +28,12 @@ const PICS = {
   bighead: <><path d="M19 64C20 55 44 55 45 64Z" fill="#fff" /><Head rx={24} ry={25} cy={33}><circle cx="23" cy="31" r="2.6" fill={DARK} /><circle cx="41" cy="31" r="2.6" fill={DARK} /><path d="M24 43.5C28 48 36 48 40 43.5" stroke={DARK} strokeWidth="2.4" fill="none" strokeLinecap="round" /></Head></>, blue: <Eye c="#4b93d6" d="#1d4c80" />, green: <Eye c="#5da05b" d="#28562f" />, honey: <Eye c="#c98a34" d="#6d4310" />, grey: <Eye c="#9aa5af" d="#4d5761" />,
   freckles: <Head><Eyes /><Smile />{[[21, 36], [24, 38], [27, 36], [37, 36], [40, 38], [43, 36], [29.6, 34], [34.4, 34], [22.6, 40.4], [41.4, 40.4]].map(([x, y]) => <circle key={x + '-' + y} cx={x} cy={y} r="1" fill="#a9623c" />)}</Head>,
 };
-const kind = (f) => (f.eyes ? 'eyes' : f.bend ? 'bend' : f.wear ? 'wear' : 'hair');
+const kind = (f) => (f.look ? 'look' : f.eyes ? 'eyes' : f.bend ? 'bend' : f.wear ? 'wear' : 'hair');
 export const FacePic = ({ f }) => <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill={BG[kind(f)]} />{PICS[f.k]}</svg>;
 
 // ---- the row. value: which one is on; press: what the shutter does; held: the row stands still while something is recorded
 export const NONE = { k: '', name: 'بدون فلتر' };
-export function FaceRow({ list = FACES, Pic = FacePic, none = true, value, onPick, press, held, off, ring, load, hint, onClose }) {
+export function FaceRow({ list = LOOKS, Pic = FacePic, none = true, value, onPick, press, held, off, ring, load, hint, onClose }) {
   const box = useRef(), wait = useRef(0), at = useRef(value), all = none ? [NONE, ...list] : list, now = all.find((f) => f.k === value) || NONE, [near, setNear] = useState(value), [say, setSay] = useState(true), still = useRef(false), rests = useRef(false); still.current = held; useEffect(() => { setSay(true); const t = setTimeout(() => setSay(false), 2200); return () => clearTimeout(t); }, [near, hint, load < 1]); // its name is shown for a moment, then only the way out stays
   const gap = (el) => { const r = box.current.getBoundingClientRect(), q = el.getBoundingClientRect(); return q.left + q.width / 2 - r.left - r.width / 2; }, els = () => [...box.current.querySelectorAll('button')], to = (k) => { const el = els().find((e) => e.dataset.k === k); if (el) box.current.scrollTo({ left: box.current.scrollLeft + gap(el), behavior: 'smooth' }); };
   // it opens with the last one in the ring. On an iPhone a row that has only just been laid out comes to rest one further, which would put another face on after every shot: it is set right until it stands

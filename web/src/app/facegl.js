@@ -1,5 +1,6 @@
 // Draws the face filters over the camera's picture. Everything is measured in widths of the picture: x goes from 0 to 1, y from 0 (top) to 16/9.
 import { frame, lens } from './specs.js';
+import { beauty } from './beauty.js';
 
 const T = 16 / 9, MOST = 24, V = '#version 300 es\nprecision highp float;\n';
 const BASE_V = V + 'in vec2 a; out vec2 o; void main() { o = a; gl_Position = vec4(a.x * 2. - 1., 1. - a.y * 2., 0., 1.); }';
@@ -53,7 +54,7 @@ export function painter(cv, mesh) {
   const hairs = new Map(), solids = new Map(); // what was fetched or built stays
   const hair = (src) => { let h = hairs.get(src); if (h) return h; h = { t: texture(true), ok: false }; hairs.set(src, h); const i = new Image(); i.onload = () => { gl.bindTexture(gl.TEXTURE_2D, h.t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, i); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); h.ok = true; }; i.onerror = () => hairs.delete(src); i.src = src; return h; };
   const solid = (g) => { const k = JSON.stringify(g); let s = solids.get(k); if (!s) { const put = (m) => ({ o: shape(hard, [['a', buf(m.pos), 3], ['b', buf(m.nor), 3], ['k', buf(m.uv), 2]], buf(m.tri, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER)), n: m.tri.length }); s = { frame: put(frame(g)), glass: put(lens(g)) }; solids.set(k, s); } return s; };
-  const P = new Float32Array(MOST * 4), D = new Float32Array(MOST * 4), R = new Float32Array(MOST * 2); let vw = 0, vh = 0, crop = [0, 0, 1, 1];
+  let better = null; const P = new Float32Array(MOST * 4), D = new Float32Array(MOST * 4), R = new Float32Array(MOST * 2); let vw = 0, vh = 0, crop = [0, 0, 1, 1];
 
   return {
     gl, hair, lost: () => gl.isContextLost(),
@@ -64,7 +65,7 @@ export function painter(cv, mesh) {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cam); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v); if (deep) gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, deep ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
     },
     draw(faces, f, now) { // faces: see face.js
-      gl.viewport(0, 0, cv.width, cv.height); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cam);
+      gl.viewport(0, 0, cv.width, cv.height); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cam); if (f?.look && faces.length) { better ||= beauty(gl, { program, shape, buf }); better(cam, crop, cv.width, cv.height, vw, faces, f.look); return; }
       let n = 0; if (f?.bend) for (const x of faces) for (const [c, rx, ry, dx = 0, dy = 0, sx = 0, sy = sx] of f.bend(x, now)) { if (n >= MOST) break; const [a, b] = x.ax; P.set([c[0], c[1], rx, ry], n * 4); D.set([dx * a - dy * b, dx * b + dy * a, sx, sy], n * 4); R.set([a, b], n * 2); n++; }
       gl.useProgram(base.p); gl.uniform4fv(base.u.crop, crop); gl.uniform1i(base.u.n, n); gl.uniform4fv(base.u.P, P); gl.uniform4fv(base.u.D, D); gl.uniform2fv(base.u.R, R); gl.bindVertexArray(full); gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (!f || !faces.length) { gl.bindVertexArray(null); return; } gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

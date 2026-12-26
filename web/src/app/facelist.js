@@ -8,6 +8,16 @@ const swell = (f, c, rx, ry, sx, sy = sx) => [c, rx * f.w, ry * f.w, 0, 0, sx, s
 const H = '/face/1/';
 const SHADES = { a: 2.78, b: 2.2, n: 3.1, flare: 0.07, lift: 0.22, thick: 0.42, brow: 0.35, depth: 0.24, side: 0.27, bridge: 0.26, z: 5.95, rim: [0.05, 0.045, 0.05, 0.12], tint: [0.035, 0.035, 0.05, 0.9] };
 
+// What people see: the face a little better, nothing laid over it (beauty.js). How much of each, from 0 to 1
+export const LOOKS = [
+  { k: 'plain', name: 'طبيعي', look: { smooth: 0.55, even: 0.25, light: 0.22, eyes: 0.25, under: 0.45 } },
+  { k: 'soft', name: 'ناعم', look: { smooth: 0.78, even: 0.45, light: 0.35, eyes: 0.3, under: 0.6 } },
+  { k: 'glow', name: 'إشراقة', look: { smooth: 0.65, even: 0.4, light: 0.6, eyes: 0.55, under: 0.7, warm: 0.7 } },
+  { k: 'touch', name: 'مكياج خفيف', look: { smooth: 0.65, even: 0.4, light: 0.35, eyes: 0.4, under: 0.65, lips: 0.42, rouge: [0.74, 0.31, 0.34], blush: 0.42, line: 0.6 } },
+  { k: 'peach', name: 'خوخي', look: { smooth: 0.65, even: 0.4, light: 0.45, eyes: 0.4, under: 0.65, lips: 0.45, rouge: [0.86, 0.42, 0.33], blush: 0.5, line: 0.35, warm: 0.4 } },
+];
+
+// The first ones: beards, glasses, bent faces. They are not shown any more
 export const FACES = [
   { k: 'beard', name: 'دقن كثيف', skin: [{ src: H + 'beard.webp', hang: 2.6 }] },
   { k: 'short', name: 'دقن خفيف', skin: [{ src: H + 'short.webp', hang: 2.6 }] },
@@ -37,4 +47,4 @@ export const FACES = [
   { k: 'grey', name: 'عيون رمادية', eyes: [[0.52, 0.56, 0.6], [0.72, 0.74, 0.74]] },
   { k: 'freckles', name: 'نمش', skin: [{ src: H + 'freckles.webp', lit: 0.8 }] },
 ];
-export const faceOf = (k) => FACES.find((f) => f.k === k) || null;
+export const faceOf = (k) => LOOKS.find((f) => f.k === k) || FACES.find((f) => f.k === k) || null;
