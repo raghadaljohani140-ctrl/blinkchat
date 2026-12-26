@@ -152,7 +152,7 @@ export function cinema(cv, o) {
     /** Another piece of music: it is cut anew, on the beats of that one. */
     tune(x) { rec?.quit(); pause(); tape = null; taped = false; kinds = o.tape || null; o.sound = x; t = 0; const before = ready; ready = before.catch(() => {}).then(() => (dead ? null : prepare())); ready.catch(() => { if (!dead) o.onLost?.(); }); },
     /** One picture of it, and nothing moves. */
-    async at(x) { await ready; t = cl(x, 0, F.secs); await need(t, true); for (const c of F.scenes) if (c.kind === 'clip' && t > c.t - 0.5 && t < c.t + c.d + 0.4) { const g = big.get(c.s.s.id), v = g?.v; if (v) { const want = cl(c.from + t - c.t, 0, (v.duration || 9) - 0.05); if (Math.abs(v.currentTime - want) > 0.001) await new Promise((ok) => { v.onseeked = ok; v.currentTime = want; setTimeout(ok, 1500); }); if (v.readyState >= 2) taken(g, c); } } draw(t); },
+    async at(x) { await ready; t = cl(x, 0, F.secs); await need(t, true); for (let i = 0; i < 100 && !dead && !there(t); i++) await new Promise((ok) => setTimeout(ok, 40)); for (const c of F.scenes) if (c.kind === 'clip' && t > c.t - 0.5 && t < c.t + c.d + 0.4) { const g = big.get(c.s.s.id), v = g?.v; if (v) { const want = cl(c.from + t - c.t, 0, (v.duration || 9) - 0.05); if (Math.abs(v.currentTime - want) > 0.001) await new Promise((ok) => { v.onseeked = ok; v.currentTime = want; setTimeout(ok, 1500); }); if (v.readyState >= 2) taken(g, c); } } draw(t); },
     /** The file of it → { blob, thumb, w, h, secs }: the one that was written while it was watched, or else it plays once more from its beginning. */
     async take(mimes) {
       if (!writes()) throw new Error('جهازك ما يدعم حفظ الفيلم من هنا. جرّبه من تطبيق الآيفون.'); kinds = null; left = false; await ready;

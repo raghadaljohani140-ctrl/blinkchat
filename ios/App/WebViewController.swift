@@ -168,7 +168,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             if action.targetFrame == nil { webView.load(action.request); decisionHandler(.cancel) } else { decisionHandler(.allow) }
             return
         }
-        if ["https", "http", "tel", "mailto", "whatsapp", "sms", "maps", "comgooglemaps"].contains(url.scheme ?? "") { UIApplication.shared.open(url) }
+        if ["https", "http", "tel", "mailto", "whatsapp", "sms", "maps", "comgooglemaps", "otpauth"].contains(url.scheme ?? "") { UIApplication.shared.open(url) }   // otpauth: the key of the two-step sign-in, for the app that keeps its codes
         decisionHandler(.cancel)
     }
 
