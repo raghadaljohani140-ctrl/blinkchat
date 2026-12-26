@@ -13,6 +13,7 @@ import { streaksTonight } from './lib/notify.js';
 import * as store from './lib/store.js';
 import { sweepTickets } from './lib/host.js';
 import { earnTime } from './routes/earn.js';
+import { prizeTime } from './routes/prize.js';
 
 const jobs = [
   [MIN, 'expire messages and snaps', () => expire(S().keep)],
@@ -23,6 +24,7 @@ const jobs = [
   [HOUR, 'streaks', () => closeStreaks()],
   [10 * MIN, 'streaks that end tonight', () => streaksTonight()],
   [HOUR, 'stars', () => earnTime()],
+  [10 * 60e3, 'prizes', () => prizeTime()],
   [HOUR, 'sounds nobody uses', () => sweepSounds()],
   [HOUR, 'files nobody uses', () => sweep()],
   [Number(process.env.STORE_EVERY_MS || 5e3), 'files to the store', () => store.work()],

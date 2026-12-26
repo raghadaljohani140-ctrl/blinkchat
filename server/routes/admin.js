@@ -54,7 +54,7 @@ export const revenue = (from, to) => {
 };
 export function waiting() {
   return { places: val("SELECT COUNT(*) FROM places WHERE state='pending' AND source<>'merchant'"), merchants: val("SELECT COUNT(*) FROM merchants WHERE state='pending'"), docs: val("SELECT COUNT(*) FROM merchants WHERE doc_state='pending'"), ads: val("SELECT COUNT(*) FROM ads WHERE state='review'"),
-    reports: val("SELECT COUNT(*) FROM reports WHERE state='open'"), tickets: val("SELECT COUNT(*) FROM tickets WHERE state='open'"), earn: val("SELECT (SELECT COUNT(*) FROM earners WHERE state='ask')+(SELECT COUNT(*) FROM earn_months WHERE state='wait')+(SELECT COUNT(*) FROM payouts WHERE state='pending')"), payments: val("SELECT COUNT(*) FROM payments WHERE state='pending'"), names: val("SELECT COUNT(*) FROM name_requests WHERE state='pending'") };
+    reports: val("SELECT COUNT(*) FROM reports WHERE state='open'"), tickets: val("SELECT COUNT(*) FROM tickets WHERE state='open'"), earn: val("SELECT (SELECT COUNT(*) FROM earners WHERE state='ask')+(SELECT COUNT(*) FROM earn_months WHERE state='wait')+(SELECT COUNT(*) FROM payouts WHERE state='pending')"), prizes: val("SELECT COUNT(*) FROM prize_cards WHERE state IN ('found','claimed')"), payments: val("SELECT COUNT(*) FROM payments WHERE state='pending'"), names: val("SELECT COUNT(*) FROM name_requests WHERE state='pending'") };
 }
 const sysLoad = () => {
   const mem = (() => { try { const m = fs.readFileSync('/sys/fs/cgroup/memory.max', 'utf8').trim(), u = Number(fs.readFileSync('/sys/fs/cgroup/memory.current', 'utf8')); if (m !== 'max') return { used: u, total: Number(m) }; } catch { /* not in a container */ } return { used: os.totalmem() - os.freemem(), total: os.totalmem() }; })();

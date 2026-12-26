@@ -8,6 +8,7 @@ import { Character, PARTS, firstLook, randomLook } from '../shared/character.jsx
 import { app, bus, loadChats, loadReqs, setMe, useMe } from './state.js';
 import { back, go } from './nav.jsx';
 import { StarStrip, openStars } from './earn.jsx';
+import { PrizeStrip, Won } from './prize.jsx';
 import { Screen, Thumb, share, toHost } from './bits.jsx';
 import { Yours } from './home.jsx';
 import { blockUser } from './chatinfo.jsx';
@@ -50,7 +51,7 @@ export function Me({ stars: toStars }) {
     <div className="pad"><Seg value={tab} onChange={set} items={[{ v: 'mine', label: 'حسابي' }, { v: 'public', label: 'الملف التعريفي العام' }]} />
     {tab === 'mine' ? <><button className={cx('statusb set', !me.status && 'none')} aria-label="حالتي" onClick={status}><PiChatTeardropTextBold /><span>{me.status || 'وش عندك اليوم؟'}</span></button>
       <div className="mestats card">{me.birth && <span><PiCalendarBlankBold /><b>{date(new Date(me.birth + 'T12:00:00Z')).replace(/[\s،,]*\d{4}$/, '')}</b></span>}<button onClick={() => go('follows', { kind: 'followers' })}><span><PiUsersThreeFill /><b>{n(c.followers)}</b></span><small>المتابعون</small></button><span className="col"><span><B s={16} /><b>{full(me.score)}</b></span><small>نقاط BLINK</small></span>{z && <span><i className="zod"><Zod n={z} /></i><b>{z}</b></span>}</div>
-      {me.stars !== undefined && <StarStrip />}
+      {me.prize && <PrizeStrip />}{me.stars !== undefined && <StarStrip />}
       <div className="sechead"><h2><span>بلينكساتي</span></h2><button onClick={() => go('memories')}>الذكريات<PiCaretLeftBold /></button></div>
       {!st.d ? <div className="reelwait" /> : all.length ? <div className="hs slims"><Yours slim />{tales.map((s, i) => <button key={s.id} className="scard slim" aria-label={s.caption || 'بلينكس'} onClick={() => go('story', { list: [{ user: me, stories: tales.slice(i) }] })}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} />{s.refused && <em className="nogo"><PiProhibitBold />مرفوض</em>}<span className="sc"><small className="went"><span><PiEyeBold />{n(s.views)}</span><span role="img" aria-label={went(s).map((x) => x[1]).join('، ')}>{went(s).map(([k, , I]) => <I key={k} />)}</span></small></span></button>)}</div>
         : <button className="firstone" onClick={() => go('camera', { to: 'story' })}><i className="ringed"><PiCameraBold /></i><span><b>صوّر أول بلينكس لك</b></span></button>}
@@ -70,7 +71,7 @@ const stories = (l) => l.filter((s) => !s.solo).sort((a, b) => a.at - b.at);
 const each = (l, u) => l.map((x) => ({ user: u || x.user, stories: [x] }));
 function Shown({ u, mine, part, setPart, blinks, tales, passed = [], from }) {
   const list = useMemo(() => [...blinks].sort((a, b) => (b.pin || 0) - (a.pin || 0) || b.at - a.at), [blinks]), last = [...tales].reverse(), cell = useRef(), here = from && list.some((s) => s.id === from), none = (icon, title) => <Empty icon={icon} title={title} />;
-  const Cell = (s, open, more) => <button key={s.id} ref={s.id === from ? cell : undefined} aria-label={s.caption || 'بلينكس'} onClick={open}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} />{more}<span className="eyes"><PiEyeBold />{n(s.views)}</span></button>;
+  const Cell = (s, open, more) => <button key={s.id} ref={s.id === from ? cell : undefined} aria-label={s.caption || 'بلينكس'} onClick={open}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} />{s.prize && <Won p={s.prize} small />}{more}<span className="eyes"><PiEyeBold />{n(s.views)}</span></button>;
   return <div className="ubox"><div className="utabs" role="tablist">{[['tales', 'القصص'], ['blinks', 'بلينك'], ['passed', 'معاد نشرها']].map(([v, l]) => <button key={v} role="tab" aria-selected={part === v} className={cx(part === v && 'on')} onClick={() => setPart(v)}>{l}</button>)}</div>
     {part === 'tales' && (last.length ? <div className="posts ugrid">{last.map((s) => Cell(s, () => go('story', { list: [{ user: u, stories: tales.slice(tales.indexOf(s)) }] })))}</div> : none(<PiPlayCircleBold />, 'ما فيه قصص الحين'))}
     {part === 'blinks' && (list.length ? <><div className="posts ugrid">{list.map((s, i) => Cell(s, () => go('story', { list: each(list.slice(i), u) }), <>{s.pin > 0 && <PiPushPinFill className="upin" />}{s.refused && <em className="nogo"><PiProhibitBold />مرفوض</em>}{s.id === from && <span className="washere"><Face body="var(--orange)" eyes="var(--plum)" />كنت هنا</span>}</>))}</div>{here && <Here cell={cell} />}</> : none(<PiPlayCircleBold />, mine && minor(u) && !u.open ? 'النشر للجميع لعمر 18 وأكبر' : 'ما فيه مقاطع للحين'))}
