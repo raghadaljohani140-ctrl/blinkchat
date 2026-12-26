@@ -19,6 +19,7 @@ import './routes/social.js';
 import './routes/chats.js';
 import './routes/stories.js';
 import './routes/sounds.js';
+import './routes/play.js';
 import { plant } from './lib/sounds.js';
 import { hello, hostUp } from './lib/host.js';
 import './routes/places.js';

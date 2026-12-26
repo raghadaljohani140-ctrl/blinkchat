@@ -75,7 +75,7 @@ POST('/api/share', { flag: 'chat', limit: [40, 600] }, (c) => {
   if (!sent) bad('اختر من ترسل له');
   return { sent };
 });
-function targets(c) {
+export function targets(c) {
   const out = new Set();
   for (const id of (Array.isArray(c.body.users) ? c.body.users : []).map(Number).slice(0, 60)) if (Number.isInteger(id) && id !== c.me && areFriends(c.me, id)) out.add(dm(c.me, id));
   for (const id of (Array.isArray(c.body.chats) ? c.body.chats : []).map(Number).slice(0, 60)) { const m = member(id, c.me), v = m && one('SELECT * FROM convs WHERE id=?', id); if (v && (v.kind === 'group' || (otherOf(v, c.me) !== host() && !blocked(c.me, otherOf(v, c.me))))) out.add(id); }
@@ -189,7 +189,7 @@ POST('/api/snaps/:id/shot', { limit: [8, 60] }, (c) => {
 // ---- X-O inside the chat
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 POST('/api/games/:id/move', { flag: 'games', limit: [60, 60] }, (c) => {
-  const m = openMsg(c); if (m.kind !== 'game') notFound(); const g = json(m.meta, {}), i = int(c.body.i, 0, 8);
+  const m = openMsg(c); if (m.kind !== 'game') notFound(); const g = json(m.meta, {}), i = int(c.body.i, 0, 8); if (g.g !== 'xo') bad('هذي مو إكس أو');
   if (!g.o && g.x !== c.me) g.o = c.me;                       // in a group the first to answer is the other player
   const me = g.x === c.me ? 'x' : g.o === c.me ? 'o' : null;
   if (!me) denied('اللعبة بين لاعبين فقط'); if (g.win) bad('انتهت اللعبة'); if (g.turn !== me) bad('الدور على الطرف الثاني'); if (g.b[i] !== '.') bad('الخانة مشغولة');
