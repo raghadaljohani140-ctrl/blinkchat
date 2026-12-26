@@ -9,7 +9,8 @@ import { bytes } from './lens.js';
 
 export const canCut = !!native?.vid, MOST = 180, heavy = (b) => b.size > 40 * 1048576; // three minutes at the most go out; how heavy the file is does not matter, the phone writes it anew
 const N = 768 * 1024, ask = async (a, o) => { const r = (await native.vid(a, o)) || {}; if (r.err) throw new Error('ما قدرنا نجهز الفيديو. جرّب مرة ثانية.'); return r; };
-const b64 = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = no; r.readAsDataURL(b); });
+// an iPhone in Lockdown Mode has no FileReader, so the letters are made here
+const b64 = async (b) => { const a = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(s); };
 let has = null; // the video that the phone has got, or is getting
 const EXT = [[/quicktime/, 'mov'], [/mpeg|mp3/, 'mp3'], [/wav/, 'wav'], [/^audio\/(mp4|x-m4a|aac)/, 'm4a']], give = async (blob, tune, said) => { const last = Math.max(0, Math.ceil(blob.size / N) - 1), ext = EXT.find(([r]) => r.test(blob.type))?.[1] || 'mp4'; for (let i = 0; i <= last; i++) await ask('put', { i, data: await b64(blob.slice(i * N, (i + 1) * N)), ext, last: i === last, tune }).then(() => said?.((i + 1) / (last + 1))); };
 export function hand(blob, said) { // said: how much of it the phone has got, from 0 to 1

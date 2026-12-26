@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { PiTextTBold, PiPencilSimpleBold, PiSmileyBold, PiArrowUUpLeftBold, PiTrashBold, PiXBold, PiDownloadSimpleBold, PiCornersInBold, PiCornersOutBold, PiGlobeBold, PiMusicNotesBold, PiMusicNotesFill, PiSpeakerHighBold, PiSpeakerSlashBold } from 'react-icons/pi';
 import { Arrow, Avatar, Face, IconBtn, sheet, oops } from '../shared/ui.jsx';
 import { clock, cx, keep, uid } from '../shared/util.js';
-import { bake, canvas, cover, toBlob } from '../shared/picture.js';
+import { bake, canvas, toBlob } from '../shared/picture.js';
 import { wide } from './bits.jsx';
 import { FX, fxCss } from './fx.js';
 import { FILTERS, filterOf, letters } from './filters.js';
@@ -38,7 +38,6 @@ export function Editor({ shot, tune: first, onBack, onNext, onStory, open, onFit
   }, [how.from, how.to]);
   useEffect(() => { const x = cv.current.getContext('2d'); x.clearRect(0, 0, W, H); draw(x, strokes, []); }, [strokes]);
   const lay = async (c) => { await letters(); const x = c.getContext('2d'); x.setTransform(c.width / W, 0, 0, c.width / W, 0, 0); x.clearRect(0, 0, W, H); F.over(x, about); return c; }; useEffect(() => { if (F.over) lay(sheet_.current); }, [fk]); // what a filter lays on the picture
-  const [pic] = useState(() => { if (shot.kind !== 'image') return shot.poster; const c = canvas(108, 108); cover(c.getContext('2d'), shot.base, 108, 108); return c.toDataURL('image/jpeg', 0.8); });
   const at = (e) => { const r = pane.current.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
   const hit = (x, y) => [...items].reverse().find((i) => { const { w, h } = box(i), dy = (y - i.y) * H; if (strip(i)) return Math.abs(dy) < h / 2 + 26; const dx = (x - i.x) * W, c = Math.cos(-i.r), s = Math.sin(-i.r); return Math.abs(dx * c - dy * s) < (w / 2) * i.s + 24 && Math.abs(dx * s + dy * c) < (h / 2) * i.s + 24; });
   const upd = (id, p) => setI((l) => l.map((i) => (i.id === id ? { ...i, ...(typeof p === 'function' ? p(i) : p) } : i)));
@@ -69,6 +68,6 @@ export function Editor({ shot, tune: first, onBack, onNext, onStory, open, onFit
     {edit && <Writer key={edit.id || 'new'} start={edit} k={k} done={wrote} />}{mode === 'draw' && <div className="palette">{COLORS.map((c) => <button key={c} aria-label={c} className={cx(color === c && 'on')} style={{ background: c }} onClick={() => setC(c)} />)}</div>}</div>
     {mode === 'snd' && tune && <SoundBar key={tune.id} s={tune} len={len} h={heard} film={film} hush={how.mute} setHush={(mute) => setHow((h) => ({ ...h, mute }))} onAt={(at) => setTune((t) => ({ ...t, at }))} change={choose} drop={() => { setTune(null); setM(''); }} />}
     {mode === 'cut' && <Strip v={v} blob={shot.blob} secs={shot.secs} how={how} set={setHow} done={() => setM('')} />}
-    {!mode && !edit && !held && <>{film && canCut && <Clip v={v} pic={pic} from={how.from} to={how.to} len={(how.to - how.from) / how.speed} on={how.from > 0.05 || how.to < shot.secs - 0.05} onClick={() => setM('cut')} />}<FilterRow value={fk} onPick={setFk} pic={pic} plus={me.plus} /></>}
+    {!mode && !edit && !held && <>{film && canCut && <Clip v={v} pic={shot.poster} from={how.from} to={how.to} len={(how.to - how.from) / how.speed} on={how.from > 0.05 || how.to < shot.secs - 0.05} onClick={() => setM('cut')} />}<FilterRow value={fk} onPick={setFk} plus={me.plus} /></>}
     {busy && part < 1 && <div className="prep" role="status"><span>نجهّز الفيديو</span><b>{Math.round(part * 100)}%</b></div>}<div className="c-foot"><button className="btn gold sendbtn" disabled={!!busy} onClick={run(onNext, 'send')}>{busy === 'send' ? <span className="spin" /> : <Arrow />}<span>{next}</span></button>{onStory && <button className="btn glassy" disabled={!!busy} onClick={run(onStory, 'story')}>{busy === 'story' ? <span className="spin" /> : quick === 'public' ? <Face body="var(--orange)" eyes="var(--plum)" /> : quick === 'followers' ? <PiGlobeBold /> : <Avatar u={me} s={28} />}<span>{quick === 'public' ? 'بلينك' : quick === 'followers' ? 'عام' : 'قصة'}</span></button>}<button className="btn glassy save" aria-label="حفظ" disabled={!!busy} onClick={save}>{busy === 'save' ? <span className="spin" /> : <PiDownloadSimpleBold />}</button></div></div>;
 }

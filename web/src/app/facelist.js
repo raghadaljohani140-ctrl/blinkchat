@@ -1,50 +1,15 @@
-// The face filters themselves. bend: ovals of the face that swell or move, [middle, half width, half height, right, down, swell across, swell down] in the face's own directions;
-// skin: hair or freckles that lie on it; eyes: their colour; wear: glasses. Sizes are in widths of the face, so a filter fits near and far.
-import { at } from './face.js';
-
-const mix = (p, ...i) => { const s = [0, 0, 0]; for (const k of i) { const q = at(p, k); s[0] += q[0]; s[1] += q[1]; s[2] += q[2]; } return s.map((v) => v / i.length); };
-const off = (f, c, x, y) => [c[0] + (f.ax[0] * x - f.ax[1] * y) * f.w, c[1] + (f.ax[1] * x + f.ax[0] * y) * f.w, c[2]];
-const swell = (f, c, rx, ry, sx, sy = sx) => [c, rx * f.w, ry * f.w, 0, 0, sx, sy], move = (f, c, rx, ry, x, y) => [c, rx * f.w, ry * f.w, x * f.w, y * f.w, 0], both = (f, i, j, rx, ry, x, y) => [move(f, at(f.p, i), rx, ry, -x, y), move(f, at(f.p, j), rx, ry, x, y)];
-const H = '/face/1/';
-const SHADES = { a: 2.78, b: 2.2, n: 3.1, flare: 0.07, lift: 0.22, thick: 0.42, brow: 0.35, depth: 0.24, side: 0.27, bridge: 0.26, z: 5.95, rim: [0.05, 0.045, 0.05, 0.12], tint: [0.035, 0.035, 0.05, 0.9] };
-
-// What people see: the face a little better, nothing laid over it (beauty.js). How much of each, from 0 to 1
+// The looks for a face: how much of what beauty.js does each of them takes.
+// What people see: the face a little better, and make-up (beauty.js); nothing is laid over the face. How much of each, from 0 to 1. slim, big: how far the jaw and the eyes move, in widths of the face
+const SKIN = { smooth: 0.62, even: 0.38, light: 0.3, eyes: 0.35, under: 0.62 }, look = (k, en, p, name, more) => ({ k, en, p, name, look: { ...SKIN, ...more } }); // en, p: what stands on its circle (Dot in row.jsx)
 export const LOOKS = [
-  { k: 'plain', name: 'طبيعي', look: { smooth: 0.55, even: 0.25, light: 0.22, eyes: 0.25, under: 0.45 } },
-  { k: 'soft', name: 'ناعم', look: { smooth: 0.78, even: 0.45, light: 0.35, eyes: 0.3, under: 0.6 } },
-  { k: 'glow', name: 'إشراقة', look: { smooth: 0.65, even: 0.4, light: 0.6, eyes: 0.55, under: 0.7, warm: 0.7 } },
-  { k: 'touch', name: 'مكياج خفيف', look: { smooth: 0.65, even: 0.4, light: 0.35, eyes: 0.4, under: 0.65, lips: 0.42, rouge: [0.74, 0.31, 0.34], blush: 0.42, line: 0.6 } },
-  { k: 'peach', name: 'خوخي', look: { smooth: 0.65, even: 0.4, light: 0.45, eyes: 0.4, under: 0.65, lips: 0.45, rouge: [0.86, 0.42, 0.33], blush: 0.5, line: 0.35, warm: 0.4 } },
+  look('plain', 'NAT', 0, 'طبيعي', { smooth: 0.55, even: 0.25, light: 0.22, eyes: 0.25, under: 0.45 }), look('soft', 'SOFT', 1, 'ناعم', { smooth: 0.78, even: 0.45, light: 0.35 }), look('glow', 'GLOW', 2, 'إشراقة', { smooth: 0.65, light: 0.6, eyes: 0.55, under: 0.7, warm: 0.7 }),
+  look('man', 'MEN', 3, 'هيبة', { smooth: 0.5, light: 0.12, beard: 0.75, brow: 0.55, carve: 0.45 }), look('fresh', 'FRESH', 4, 'نضارة', { smooth: 0.7, even: 0.5, light: 0.52, eyes: 0.5, under: 0.75, shine: 0.55, lips: 0.24, rouge: [0.84, 0.42, 0.44], blush: 0.22 }), look('slim', 'SLIM', 5, 'رشاقة', { slim: 0.021, big: 0.06, carve: 0.3 }), look('carve', 'CARVE', 6, 'نحت', { carve: 0.95, shine: 0.75, slim: 0.01, brow: 0.3 }),
+  look('touch', 'LITE', 7, 'مكياج خفيف', { lips: 0.42, rouge: [0.74, 0.31, 0.34], blush: 0.4, line: 0.6 }), look('peach', 'PEACH', 8, 'خوخي', { light: 0.42, lips: 0.45, rouge: [0.86, 0.42, 0.33], blush: 0.5, flush: [0.98, 0.56, 0.42], shade: 0.4, dye: [0.86, 0.56, 0.42], line: 0.4, warm: 0.4 }), look('rose', 'ROSE', 9, 'وردي', { light: 0.4, lips: 0.5, rouge: [0.86, 0.35, 0.47], gloss: 0.5, blush: 0.44, flush: [0.97, 0.5, 0.58], shade: 0.45, dye: [0.82, 0.48, 0.54], line: 0.5 }),
+  look('beige', 'BEIGE', 10, 'بيج', { lips: 0.5, rouge: [0.72, 0.44, 0.36], shade: 0.5, dye: [0.6, 0.4, 0.3], carve: 0.45, line: 0.6, brow: 0.3 }), look('caramel', 'CRML', 11, 'كراميل', { lips: 0.62, deep: 0.45, rouge: [0.6, 0.3, 0.21], gloss: 0.4, shade: 0.6, dye: [0.54, 0.33, 0.2], blush: 0.35, flush: [0.9, 0.52, 0.4], line: 0.7, warm: 0.4 }), look('berry', 'BERRY', 12, 'توتي', { lips: 0.7, deep: 0.65, rouge: [0.52, 0.12, 0.24], shade: 0.5, dye: [0.48, 0.27, 0.36], blush: 0.3, flush: [0.9, 0.42, 0.5], line: 0.75 }),
+  look('red', 'RED', 13, 'أحمر', { lips: 0.8, deep: 0.62, rouge: [0.74, 0.07, 0.11], gloss: 0.3, shade: 0.25, dye: [0.86, 0.68, 0.54], line: 0.95, thick: 1.25, wing: 1.9, brow: 0.35, shine: 0.4 }), look('bronze', 'BRNZ', 14, 'برونزي', { tan: 0.62, carve: 0.5, shine: 0.75, lips: 0.42, rouge: [0.74, 0.42, 0.31], shade: 0.5, dye: [0.62, 0.42, 0.22], glit: 0.5, line: 0.5, warm: 0.6 }),
+  look('kohl', 'KOHL', 15, 'كحل', { kohl: 1, line: 0.92, brow: 0.35 }), look('gulf', 'GULF', 16, 'خليجي', { kohl: 0.9, line: 0.95, thick: 1.4, wing: 1.8, shade: 0.7, dye: [0.42, 0.26, 0.2], brow: 0.5, lips: 0.62, deep: 0.45, rouge: [0.62, 0.22, 0.24], blush: 0.36, carve: 0.4 }), look('smoky', 'SMKY', 17, 'سموكي', { kohl: 0.9, line: 0.95, thick: 1.5, wing: 1.3, shade: 0.86, dye: [0.2, 0.16, 0.18], brow: 0.45, lips: 0.42, rouge: [0.72, 0.45, 0.4], carve: 0.4 }),
+  look('night', 'NIGHT', 18, 'سهرة', { line: 0.95, thick: 1.4, wing: 1.9, shade: 0.72, dye: [0.74, 0.52, 0.26], glit: 1, lips: 0.72, deep: 0.55, rouge: [0.64, 0.1, 0.17], gloss: 0.6, blush: 0.28, carve: 0.45, shine: 0.65, brow: 0.4 }), look('bride', 'BRIDE', 19, 'عروس', { smooth: 0.75, light: 0.48, eyes: 0.55, under: 0.75, shine: 0.75, line: 0.8, wing: 1.4, shade: 0.5, dye: [0.9, 0.66, 0.58], glit: 0.35, lips: 0.55, rouge: [0.85, 0.42, 0.45], gloss: 0.55, blush: 0.34, flush: [0.97, 0.55, 0.55], carve: 0.25 }),
+  look('honey', 'HONEY', 20, 'عدسات عسلي', { lens: [0.82, 0.52, 0.16], lens2: [0.5, 0.26, 0.05] }), look('grey', 'GREY', 21, 'عدسات رمادي', { lens: [0.7, 0.76, 0.8], lens2: [0.42, 0.44, 0.44] }), look('green', 'GREEN', 22, 'عدسات خضراء', { lens: [0.4, 0.66, 0.36], lens2: [0.5, 0.4, 0.12] }), look('blue', 'BLUE', 23, 'عدسات زرقاء', { lens: [0.36, 0.62, 0.88], lens2: [0.2, 0.36, 0.55] }),
 ];
 
-// The first ones: beards, glasses, bent faces. They are not shown any more
-export const FACES = [
-  { k: 'beard', name: 'دقن كثيف', skin: [{ src: H + 'beard.webp', hang: 2.6 }] },
-  { k: 'short', name: 'دقن خفيف', skin: [{ src: H + 'short.webp', hang: 2.6 }] },
-  { k: 'goatee', name: 'سكسوكة', skin: [{ src: H + 'goatee.webp', hang: 2.6 }] },
-  { k: 'tash', name: 'شنب', skin: [{ src: H + 'tash.webp' }] },
-  { k: 'curl', name: 'شنب مبروم', skin: [{ src: H + 'curl.webp' }] },
-  { k: 'old', name: 'شايب', skin: [{ src: H + 'beard.webp', hang: 2.6, tint: [0.8, 0.79, 0.77, 0.96] }] },
-  { k: 'brows', name: 'حواجب كثيفة', skin: [{ src: H + 'brows.webp' }] },
-  { k: 'boss', name: 'فخم', skin: [{ src: H + 'beard.webp', hang: 2.6 }], wear: SHADES },
-  { k: 'shades', name: 'نظارة شمسية', wear: SHADES },
-  { k: 'gold', name: 'نظارة طيار', wear: { a: 2.75, b: 2.0, n: 2.5, flare: 0.1, drop: 0.22, thick: 0.13, depth: 0.09, side: 0.09, twin: 0.62, bridge: 0.07, arch: 0.12, nose: 0.3, arm: 0.6, rim: [0.72, 0.5, 0.18, 0.55], tint: [0.1, 0.075, 0.05, 0.78] } },
-  { k: 'specs', name: 'نظارة نظر', wear: { a: 2.45, b: 2.35, n: 2, thick: 0.17, depth: 0.12, side: 0.1, bridge: 0.09, arch: 0.36, nose: 0.3, arm: 0.35, rim: [0.1, 0.09, 0.1, 0.35], tint: [0.8, 0.85, 0.9, 0.05] } },
-  { k: 'bigeyes', name: 'عيون كبيرة', bend: (f) => [[33, 133, 159, 145], [263, 362, 386, 374]].map((e) => swell(f, mix(f.p, ...e), 0.23, 0.22, 0.44)) },
-  { k: 'bigmouth', name: 'فم كبير', bend: (f) => [swell(f, mix(f.p, 13, 14), 0.42, 0.33, 0.45)] },
-  { k: 'bignose', name: 'خشم كبير', bend: (f) => [swell(f, mix(f.p, 1, 4), 0.27, 0.28, 0.48)] },
-  { k: 'baby', name: 'بيبي', bend: (f) => [swell(f, mix(f.p, 9, 151), 0.62, 0.42, 0.1, 0.16), ...[[33, 133, 159, 145], [263, 362, 386, 374]].map((e) => swell(f, mix(f.p, ...e), 0.23, 0.22, 0.32)), swell(f, mix(f.p, 1, 2), 0.26, 0.27, -0.3), swell(f, mix(f.p, 13, 14), 0.32, 0.24, -0.2), move(f, mix(f.p, 152), 0.6, 0.34, 0, -0.075), ...[50, 280].map((i) => swell(f, mix(f.p, i, i === 50 ? 192 : 416), 0.26, 0.26, 0.16))] },
-  { k: 'sad', name: 'زعلان', bend: (f) => [...both(f, 61, 291, 0.19, 0.18, 0.012, 0.075), move(f, mix(f.p, 13, 14), 0.24, 0.17, 0, -0.035), ...both(f, 107, 336, 0.15, 0.16, -0.012, -0.05), ...both(f, 46, 276, 0.17, 0.17, 0.004, 0.05), ...both(f, 33, 263, 0.13, 0.12, 0, 0.03)] },
-  { k: 'glad', name: 'ابتسامة عريضة', bend: (f) => [...both(f, 61, 291, 0.25, 0.22, 0.075, -0.05), move(f, mix(f.p, 17), 0.32, 0.17, 0, 0.02), ...both(f, 50, 280, 0.2, 0.18, 0.012, -0.03)] },
-  { k: 'cross', name: 'معصّب', bend: (f) => [...both(f, 107, 336, 0.16, 0.17, -0.02, 0.055), ...both(f, 105, 334, 0.14, 0.13, 0, -0.025), ...both(f, 61, 291, 0.17, 0.15, -0.015, 0.04), swell(f, mix(f.p, 1), 0.2, 0.17, 0.18)] },
-  { k: 'tiny', name: 'ملامح صغيرة', bend: (f) => [swell(f, off(f, mix(f.p, 6, 2), 0, 0.02), 0.52, 0.62, -0.42)] },
-  { k: 'long', name: 'وجه طويل', bend: (f) => [swell(f, mix(f.p, 2), 0.95, 1.1, 0.02, 0.34)] },
-  { k: 'wide', name: 'وجه عريض', bend: (f) => [swell(f, mix(f.p, 2), 1.05, 1.05, 0.3, 0)] },
-  { k: 'bighead', name: 'راس كبير', bend: (f) => [swell(f, off(f, mix(f.p, 6), 0, -0.05), 1.05, 1.15, 0.34)] },
-  { k: 'blue', name: 'عيون زرقا', eyes: [[0.33, 0.57, 0.82], [0.6, 0.76, 0.84]] },
-  { k: 'green', name: 'عيون خضرا', eyes: [[0.34, 0.56, 0.36], [0.68, 0.66, 0.36]] },
-  { k: 'honey', name: 'عيون عسلية', eyes: [[0.7, 0.45, 0.17], [0.88, 0.64, 0.27]] },
-  { k: 'grey', name: 'عيون رمادية', eyes: [[0.52, 0.56, 0.6], [0.72, 0.74, 0.74]] },
-  { k: 'freckles', name: 'نمش', skin: [{ src: H + 'freckles.webp', lit: 0.8 }] },
-];
-export const faceOf = (k) => LOOKS.find((f) => f.k === k) || FACES.find((f) => f.k === k) || null;
+export const faceOf = (k) => LOOKS.find((f) => f.k === k) || null;

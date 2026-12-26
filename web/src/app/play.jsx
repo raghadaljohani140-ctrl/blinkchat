@@ -12,7 +12,7 @@ import { PeoplePick, split } from './share.jsx';
 import * as pour from './pour.js';
 
 const PourPic = () => <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#d9c2f7" /><path d="M66 9H36C27 9 22 14 22 21V24H33V22C33 20 34 19 36 19H66Z" fill="#ff6a13" stroke="#2a0f3a" strokeWidth="2.4" /><path d="M20 23.500H35V28H20Z" fill="#ff8a42" stroke="#2a0f3a" strokeWidth="2.4" strokeLinejoin="round" /><path d="M25 28H30V42H25Z" fill="#35b6f2" stroke="#2a0f3a" strokeWidth="2" /><path d="M14 34H41L38 56.500H17Z" fill="#fff" fillOpacity=".75" stroke="#2a0f3a" strokeWidth="2.6" strokeLinejoin="round" /><path d="M16 42Q21.500 39.500 27.500 42T39 42L37.200 55.200H17.800Z" fill="#35b6f2" /><circle cx="23" cy="47.500" r="2.300" fill="#2a0f3a" /><path d="M29.500 48.500q2.700-3.800 5.400 0" fill="none" stroke="#2a0f3a" strokeWidth="2.200" strokeLinecap="round" /></svg>;
-export const PLAYS = [{ k: 'pour', name: 'لا يفيض', on: pour, Pic: PourPic }], playOf = (k) => PLAYS.find((p) => p.k === k) || null;
+export const PLAYS = [{ k: 'pour', en: 'TAP', p: 38, name: 'لا يفيض', on: pour, Pic: PourPic }], playOf = (k) => PLAYS.find((p) => p.k === k) || null;
 export const PlayPic = ({ f }) => <f.Pic />;
 export const mayPlay = () => { const s = app.get(); return !!(s.config?.flags.play || s.me?.admin); }; // as long as it is not open to everybody, the team tries it
 
