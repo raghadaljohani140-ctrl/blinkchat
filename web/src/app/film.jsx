@@ -1,39 +1,42 @@
-// The film of a gathering over the whole screen (reel.js). It can be saved, sent on in our own page «إرسال إلى», or given to another app; not where nothing is to leave the gathering.
+// The film of a gathering over the whole screen (cinema.js; where a device cannot draw that, the plain one of reel.js). It can be saved, sent on in our own page «إرسال إلى», or given to another app; not where nothing is to leave the gathering.
 import { useEffect, useRef, useState } from 'react';
 import { PiArrowClockwiseBold, PiDownloadSimpleBold, PiMusicNotesBold, PiPaperPlaneTiltBold, PiShareNetworkBold, PiXBold } from 'react-icons/pi';
 import { api, put } from '../shared/api.js';
 import { Btn, Empty, IconBtn, Spin, ask, oops, pick, recall, remember, toast, tryIt } from '../shared/ui.jsx';
 import { cx } from '../shared/util.js';
-import { bus } from './state.js';
+import { audio, bus } from './state.js';
 import { back } from './nav.jsx';
 import { Sound } from './bits.jsx';
 import { usePeek } from './peek.js';
 import { canCut, cut } from './cut.jsx';
 import { lit } from './call.jsx';
-import { MIMES } from './lens.js';
 import { Send } from './camera.jsx';
 import { pickSound } from './sounds.jsx';
 import { soundUrl } from './tune.js';
-import { download } from './lamma.jsx';
-import { reel } from './reel.js';
+import { download, hueOf } from './lamma.jsx';
+import { cinema } from './cinema.js';
+import { aloud, reel } from './reel.js';
 
-let loud = true; const own = (s) => (s ? soundUrl(s).replace(/\/far(?=$|\?)/, '') : null); // read into the page: always through our own server (tune.js)
+// what a film is written as: such as a picture of its size needs
+const KINDS = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.4D4028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+let loud = true; const own = (s) => (s ? soundUrl(s).replace(/\/far(?=$|\?)/, '') : null), tuned = (s) => (s ? { ...s, url: own(s) } : null); // read into the page: always through our own server (tune.js)
 export function Film({ id, active }) {
-  const [l, set] = useState(() => recall('lamma' + id) || null), [err, bad] = useState(null), board = useRef(), f = useRef(null), [t, setT] = useState(0), [on, setOn] = useState(false), [over, setOver] = useState(false), [wait, setWait] = useState(false), [snd, setS] = useState(loud), [song, setSong] = useState(l?.sound), [job, setJob] = useState(null), made = useRef(null), [send, setSend] = useState(null);
+  const [l, set] = useState(() => recall('lamma' + id) || null), [err, bad] = useState(null), board = useRef(), f = useRef(null), [t, setT] = useState(0), [on, setOn] = useState(false), [over, setOver] = useState(false), [wait, setWait] = useState(false), [snd, setS] = useState(loud), [song, setSong] = useState(l?.sound), [job, setJob] = useState(null), made = useRef(null), [send, setSend] = useState(null), [plain, setPlain] = useState(false);
   useEffect(() => { if (!l?.shots) api('/api/lamma/' + id).then((r) => { remember('lamma' + id, r.lamma); setSong(r.lamma.sound); set(r.lamma); }).catch(bad); }, []); const ready = !!l?.shots;
-  useEffect(() => { if (!ready || !board.current) return undefined; const r = (f.current = reel(board.current, { name: l.name, at: l.day || l.opened, shots: l.shots, people: l.people.concat(l.gone || []), names: true, sound: own(l.sound), onTime: setT, onWait: setWait, onEnd: () => { setOn(false); setOver(true); } })); r.mute(!loud); r.play(); setOn(true); return () => { r.end(); f.current = null; }; }, [ready]);
-  useEffect(() => { bus.emit('sky'); }, [!!send]); useEffect(() => { lit(on); return () => { lit(false); }; }, [on]); /* nobody touches the phone while a film plays */ useEffect(() => { const h = () => { if (document.hidden && f.current?.on) { if (job) f.current.quit(); else { f.current.pause(); setOn(false); } } }; document.addEventListener('visibilitychange', h); return () => document.removeEventListener('visibilitychange', h); }, [job]);
-  useEffect(() => { if (!active && f.current?.on && !job) { f.current.pause(); setOn(false); } }, [active]); usePeek(!!active && !!l?.shut, 'l' + id, (film) => api(`/api/lamma/${id}/shot`, { film: !!film }));
-  const flip = () => { if (job) return; const r = f.current; if (r.on) { r.pause(); setOn(false); } else { setOver(false); r.play(); setOn(true); } };
+  useEffect(() => { if (!ready || !board.current) return undefined; const o = { name: l.name, at: l.day || l.opened, shots: l.shots, people: l.people.concat(l.gone || []).map((u) => ({ ...u, hue: hueOf(u.id) })), onTime: setT, onWait: setWait, onEnd: () => { setOn(false); setOver(true); } }; let r = null; if (plain) r = reel(board.current, { ...o, names: true, sound: own(song) }); else { try { r = cinema(board.current, { ...o, sound: tuned(song), audio, loud: aloud, onLost: () => setPlain(true) }); } catch { /* it cannot be drawn here */ } if (!r) { setPlain(true); return undefined; } }
+    f.current = r; r.mute(!loud); r.play(); setOn(true); return () => { r.end(); f.current = null; }; }, [ready, plain]);
+  useEffect(() => { bus.emit('sky'); }, [!!send]); useEffect(() => { lit(on); return () => { lit(false); }; }, [on]); /* nobody touches the phone while a film plays */ useEffect(() => { const h = () => { if (document.hidden && f.current && on) { if (job) f.current.quit(); else { f.current.pause(); setOn(false); } } }; document.addEventListener('visibilitychange', h); return () => document.removeEventListener('visibilitychange', h); }, [job, on]);
+  useEffect(() => { if (!active && f.current && on && !job) { f.current.pause(); setOn(false); } }, [active]); usePeek(!!active && !!l?.shut, 'l' + id, (film) => api(`/api/lamma/${id}/shot`, { film: !!film }));
+  const flip = () => { if (job) return; const r = f.current; if (on) { r.pause(); setOn(false); } else { setOver(false); r.play(); setOn(true); } };
   // it becomes a file while it plays once, and is kept as long as this page is open
-  const make = async () => { if (made.current) return made.current; setOver(false); setJob({ p: 0 }); setOn(true); try { let r = await f.current.take(MIMES); if (canCut) { setJob({ end: true }); const x = await cut(r.blob, { from: 0, to: 180, speed: 1, mute: false }); r = { ...r, blob: x.blob, secs: x.secs, w: x.w, h: x.h }; } return (made.current = r); } catch (e) { if (!e.quit) oops(e); return null; } finally { setJob(null); setOn(false); setOver(true); } };
+  const make = async () => { if (made.current) return made.current; setOver(false); setJob({ p: 0 }); setOn(true); try { let r = await f.current.take(KINDS); if (canCut) { setJob({ end: true }); const x = await cut(r.blob, { from: 0, to: 180, speed: 1, mute: false }); r = { ...r, blob: x.blob, secs: x.secs, w: x.w, h: x.h }; } return (made.current = r); } catch (e) { if (!e.quit) oops(e); return null; } finally { setJob(null); setOn(false); setOver(true); } };
   const ext = (r) => (/mp4/.test(r.blob.type) ? 'mp4' : 'webm'), save = async () => { const r = await make(); if (!r) return; const u = URL.createObjectURL(r.blob); download(u, `blinkchat-lamma-${l.id}.${ext(r)}`); setTimeout(() => URL.revokeObjectURL(u), 20e3); };
   const pass = async () => { const had = !!made.current, r = await make(); if (!r) return; const file = new File([r.blob], `lamma.${ext(r)}`, { type: r.blob.type }); if (!navigator.canShare?.({ files: [file] })) { save(); return; } if (!had) { toast('الفيلم جاهز، اضغط «مشاركة»'); return; } navigator.share({ files: [file] }).catch(() => {}); };
   const post = async () => { if (!(await ask('كلهم موافقين على النشر؟', '', { ok: 'أيوه' }))) return; const r = await make(); if (r) setSend({ ...r, hush: false, fx: '', sound: song ? { ...song, at: 0, in: 1 } : undefined }); };
-  const sing = (s) => { setSong(s); made.current = null; f.current?.tune(own(s)); remember('lamma' + id, { ...l, sound: s || undefined }); if (l.mine) tryIt(() => put('/api/lamma/' + id, { sound: s?.id || null })); };
+  const sing = (s) => { setSong(s); made.current = null; f.current?.tune(plain ? own(s) : tuned(s)); remember('lamma' + id, { ...l, sound: s || undefined }); if (l.mine) tryIt(() => put('/api/lamma/' + id, { sound: s?.id || null })); };
   const tune = async () => { f.current.pause(); setOn(false); const k = await pick([{ label: 'اختر صوت', value: 'new' }, song && { label: 'بدون موسيقى', value: 'none' }], song?.title || 'صوت الفيلم'); if (k === 'none') sing(null); else if (k === 'new') { const s = await pickSound(); if (s) sing(s); } if (!f.current) return; setOver(false); f.current.play(); setOn(true); };
   if (err) return <div className="stage-w"><Empty title={err.message}><Btn cls="small" onClick={back}>رجوع</Btn></Empty></div>; if (!l) return <div className="stage-w"><Spin big /></div>;
-  return <><div className="stage-w filmw" inert={!!send}><div className="stage"><canvas ref={board} className="filmc" onClick={flip} />{wait && <span className="f-wait"><Spin big /></span>}{!on && !job && <button className={cx('filmp', over && 're')} aria-label={over ? 'إعادة' : 'تشغيل'} onClick={flip}>{over ? <PiArrowClockwiseBold /> : <Play />}</button>}{job && <div className="filmj"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" /><circle className="p" cx="50" cy="50" r="44" pathLength="1" style={{ strokeDashoffset: job.end ? 0 : 1 - t }} /></svg><b>{job.end ? 'لحظة' : <bdi dir="ltr">{Math.round(t * 100)}%</bdi>}</b></div>}
+  return <><div className="stage-w filmw" inert={!!send}><div className="stage"><canvas key={plain ? 'plain' : 'film'} ref={board} className="filmc" onClick={flip} />{wait && <span className="f-wait"><Spin big /></span>}{!on && !job && <button className={cx('filmp', over && 're')} aria-label={over ? 'إعادة' : 'تشغيل'} onClick={flip}>{over ? <PiArrowClockwiseBold /> : <Play />}</button>}{job && <div className="filmj"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" /><circle className="p" cx="50" cy="50" r="44" pathLength="1" style={{ strokeDashoffset: job.end ? 0 : 1 - t }} /></svg><b>{job.end ? 'لحظة' : <bdi dir="ltr">{Math.round(t * 100)}%</bdi>}</b></div>}
     <div className="s-top"><div className="bars"><i><u style={{ transform: `scaleX(${t})` }} /></i></div><div className="s-head"><span className="s-who"><span><b>{l.name}</b></span></span><div className="s-act"><Sound on={snd} set={(v) => { loud = v; setS(v); f.current.mute(!v); }} />{!job && <IconBtn label="تغيير الصوت" onClick={tune}><PiMusicNotesBold /></IconBtn>}<IconBtn label="إغلاق" onClick={() => (job ? f.current.quit() : back())}><PiXBold /></IconBtn></div></div></div></div>
     {!l.shut && <div className={cx('s-foot lamsf', job && 'off')}><Btn icon={<PiDownloadSimpleBold />} disabled={!!job} onClick={() => { save(); }}>حفظ</Btn><Btn icon={<PiPaperPlaneTiltBold />} disabled={!!job} onClick={() => { post(); }}>نشر</Btn><Btn icon={<PiShareNetworkBold />} disabled={!!job} onClick={() => { pass(); }}>مشاركة</Btn></div>}</div>{send && <div className="camlayer filmsend"><Send r={send} onBack={() => setSend(null)} done={() => {}} /></div>}</>;
 }

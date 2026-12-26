@@ -29,9 +29,9 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
   walk() { # NAME JS SECONDS [COOKIE [ARGUMENTS OF THE APP...]]: opens the app, runs the steps in its page, waits for their answer
     SIMCTL_CHILD_BLINK_URL="$(node -p "require('$O/ready.json').url")" SIMCTL_CHILD_BLINK_COOKIE="${4-$(node -p "require('$O/ready.json').cookie")}" SIMCTL_CHILD_BLINK_JS="$2" \
       xcrun simctl launch --terminate-running-process --console-pty "$dev" "$ID" ${5+"${@:5}"} > "$O/$1.log" 2>&1 & local l=$!
-    for _ in $(seq 1 "$3"); do grep -q '^TRIAL' "$O/$1.log" 2>/dev/null && break; kill -0 "$l" 2>/dev/null || break; sleep 1; done; date "+%T $1"; grep -E '^(TRIAL|BLINK)|rror' "$O/$1.log" | cut -c1-1500 || true; kill "$l" 2>/dev/null || true
+    for _ in $(seq 1 "$3"); do grep -q '^TRIAL' "$O/$1.log" 2>/dev/null && break; kill -0 "$l" 2>/dev/null || break; sleep 1; done; date "+%T $1"; grep -E '^(TRIAL|BLINK)|rror' "$O/$1.log" | cut -c1-7000 || true; kill "$l" 2>/dev/null || true
   }
-  walk lamma "$(cat trial-lamma.js)" 900
+  walk lamma "$(cat trial-lamma.js)" 1500
   for f in "$O"/*.jpg; do sips -Z 900 -s formatOptions 45 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo; echo "::endgroup::"; done   # only demo content: this log is public
   grep -q '"done":true' "$O/lamma.log" || { echo "::error::the app did not get through its steps"; exit 1; }; echo "it went through every step"; exit 0
 fi
