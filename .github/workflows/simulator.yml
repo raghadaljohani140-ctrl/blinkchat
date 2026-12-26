@@ -9,12 +9,6 @@ permissions:
   contents: read
 concurrency: { group: 'simulator-${{ github.ref }}', cancel-in-progress: true }
 jobs:
-  compile:
-    runs-on: macos-26-intel
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v5
-      - run: bash ios/build.sh compile
   app:
     strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-15] } }
     runs-on: ${{ matrix.os }}

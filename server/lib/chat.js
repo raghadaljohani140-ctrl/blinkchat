@@ -36,8 +36,8 @@ export function dm(a, b) {
   });
 }
 
-const PREVIEW = { snap: 'أرسل لك لقطة', image: 'أرسل صورة', video: 'أرسل فيديو', voice: 'أرسل رسالة صوتية', story: 'شاركك بلينكس', place: 'شاركك مكان', profile: 'شاركك حساب', game: 'بدأ لعبة إكس أو', call: 'مكالمة', ad: 'شاركك إعلان' };
-export const preview = (m) => (m.kind === 'text' || m.kind === 'sticker' || m.kind === 'system' ? m.body : m.body && m.kind === 'story' ? m.body : PREVIEW[m.kind] || '');
+const PREVIEW = { snap: 'أرسل لك لقطة', image: 'أرسل صورة', video: 'أرسل فيديو', voice: 'أرسل رسالة صوتية', story: 'شاركك بلينكس', place: 'شاركك مكان', profile: 'شاركك حساب', game: 'بدأ لعبة إكس أو', call: 'مكالمة', ad: 'شاركك إعلان', lamma: 'يناديك للمّة' };
+export const preview = (m) => (m.kind === 'text' || m.kind === 'sticker' || m.kind === 'system' ? m.body : m.kind === 'lamma' && m.body ? `يناديك للمّة «${m.body}»` : m.body && m.kind === 'story' ? m.body : PREVIEW[m.kind] || '');
 
 export function view(m, me, u) {
   const meta = json(m.meta, {});

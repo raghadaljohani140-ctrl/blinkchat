@@ -44,7 +44,7 @@ export function StoryView({ list, id, comments, active }) {
 }
 // The finger on a story: a tap goes on (the left side, as Arabic runs) or back, holding stops it, sideways or up brings the next one under the
 // finger, and down pulls it off the page it was opened from.
-function useFinger({ deck, hold, step, has, up, turn }) {
+export function useFinger({ deck, hold, step, has, up, turn }) {
   const p = useRef(null), busy = useRef(false), root = document.documentElement, put = (t, ms = 0) => { const e = deck.current; if (!e) return; e.style.transition = ms ? `transform ${ms}ms ${EASE}, border-radius ${ms}ms` : 'none'; e.style.transform = t; }, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const rest = async () => { put('none', 220); await sleep(230); if (p.current) return; put(''); root.classList.remove('peel'); nav.get().peel && nav.set({ peel: false }); };
   const swing = async (d, way) => { busy.current = true; put(way === 'x' ? `translate3d(${d * 100}%,0,0)` : 'translate3d(0,-100%,0)', 240); await sleep(250); flushSync(() => turn(d)); put(''); busy.current = false; };

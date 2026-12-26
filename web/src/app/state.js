@@ -3,7 +3,7 @@ import { api, live, onSignedOut, stopLive } from '../shared/api.js';
 import { closeSheets, forgetAll, toast } from '../shared/ui.jsx';
 import { keep } from '../shared/util.js';
 
-export const app = createStore({ me: undefined, config: null, chats: keep.get('chats', null), unread: 0, online: new Set(), call: null, reqs: 0, pals: undefined, wall: 'ten', tales: 0, talesSeen: keep.get('tales', 0), newBuild: false, tune: null }); // tune: the sound chosen for the next shot
+export const app = createStore({ me: undefined, config: null, chats: keep.get('chats', null), unread: 0, online: new Set(), call: null, reqs: 0, pals: undefined, wall: 'ten', talk: 'chats', lammas: null, tales: 0, talesSeen: keep.get('tales', 0), newBuild: false, tune: null }); // tune: the sound chosen for the next shot
 export const me = () => app.get().me;
 export const useMe = () => app.use((s) => s.me);
 export const useConfig = () => app.use((s) => s.config);
@@ -45,11 +45,15 @@ export async function loadReqs() { try { const r = await api('/api/friends'); ap
 
 async function loadTales() { try { app.set({ tales: (await api('/api/stories/new')).at }); } catch { /* the section itself says what is wrong */ } }
 bus.on('seen', () => { if (me()) loadTales(); });
+// the gatherings I am in, or was called to (lamma.jsx)
+let t3; export async function loadLammas() { try { app.set({ lammas: (await api('/api/lamma')).list }); } catch (e) { if (e.code === 'off') app.set({ lammas: [] }); } }
+export const lammaNews = (l) => (l || []).some((x) => !x.in || (x.opened && !x.seen && x.n > 0));
 
 export function start() {
-  loadChats(); loadReqs(); loadTales(); api('/api/online').then((r) => app.set({ online: new Set(r.list) })).catch(() => {});
+  loadChats(); loadReqs(); loadTales(); loadLammas(); bus.emit('begin'); api('/api/online').then((r) => app.set({ online: new Set(r.list) })).catch(() => {});
   live((e) => {
-    if (e.t === 'open') { loadChats(); loadTales(); bus.emit('open'); return; }
+    if (e.t === 'open') { loadChats(); loadTales(); loadLammas(); bus.emit('open'); return; }
+    if (e.t === 'lamma') { clearTimeout(t3); t3 = setTimeout(loadLammas, 200); bus.emit('lamma', e); return; }
     if (['msg', 'got', 'read', 'myread', 'upd', 'gone', 'conv'].includes(e.t)) { bus.emit('chat', e); loadChat(e.conv ?? e.msg?.conv); if (e.t === 'msg' && e.msg.from !== me()?.id && e.msg.kind !== 'system') chime(e.conv); return; }
     if (e.t === 'here') { const o = new Set(app.get().online); if (e.on) o.add(e.user); else o.delete(e.user); app.set({ online: o }); bus.emit('here', e); return; }
     if (e.t === 'friends') { loadReqs(); soon(loadChats); return; }
@@ -63,7 +67,7 @@ export function start() {
 export async function signOut(local, save) { // save: this phone keeps the account, and one touch brings it back (auth.jsx)
   stopLive(); try { const r = await navigator.serviceWorker?.getRegistration(), s = await r?.pushManager?.getSubscription(); if (s) { if (!local) await api('/api/push', { endpoint: s.endpoint }, 'DELETE').catch(() => {}); await s.unsubscribe(); } } catch { /* no notifications on this device */ }
   if (!local) await api('/api/auth/logout', { save }).then((r) => keep.set('saved', r.saved)).catch(() => {});
-  forgetAll(); closeSheets(); keep.set('chats', null); keep.set('me', null); keep.set('tales', 0); app.set({ me: null, chats: null, unread: 0, reqs: 0, pals: undefined, wall: 'ten', tales: 0, talesSeen: 0, call: null, online: new Set() }); history.replaceState(null, '', '/');
+  forgetAll(); closeSheets(); keep.set('chats', null); keep.set('me', null); keep.set('tales', 0); app.set({ me: null, chats: null, unread: 0, reqs: 0, pals: undefined, wall: 'ten', talk: 'chats', lammas: null, tales: 0, talesSeen: 0, call: null, online: new Set() }); history.replaceState(null, '', '/');
 }
 onSignedOut(() => { if (me()) { signOut(true); toast('انتهت جلستك على هذا الجهاز. سجّل الدخول مرة ثانية.', 'bad'); } });
 

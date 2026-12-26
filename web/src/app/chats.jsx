@@ -10,6 +10,7 @@ import { NearOffer } from './around.jsx';
 import { BookBar, canBook } from './contacts.jsx';
 import { PeoplePick, split } from './share.jsx';
 import { myQr } from './profile.jsx';
+import { Lammas, TalkSeg } from './lamma.jsx';
 
 // the arrow is mine, the winking bubble is theirs; filled = not opened yet, outline = opened; orange = photo, purple = video, green = chat
 export const State = ({ mine, open, kind, s = 22 }) => <svg className={cx('state', kind)} width={s} height={s} viewBox="0 0 24 24" aria-hidden="true">{mine ? <path d="M4.2 3.6L21 12L4.2 20.4L8 12Z" fill={open ? 'none' : 'currentColor'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /> : <><path d="M12.2 2.8C18 2.8 21.6 6.6 21.6 11.2S17.8 19.6 12.2 19.6C10.8 19.6 9.6 19.4 8.5 19L4 20.8L5 16.7C3.6 15.2 2.8 13.3 2.8 11.2C2.8 6.6 6.4 2.8 12.2 2.8Z" fill={open ? 'none' : 'currentColor'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><circle cx="8.7" cy="11" r="1.75" fill={open ? 'currentColor' : 'var(--card)'} /><path d="M13.6 11.7Q15.6 8.9 17.6 11.7" fill="none" stroke={open ? 'currentColor' : 'var(--card)'} strokeWidth="1.9" strokeLinecap="round" /></>}</svg>;
@@ -32,10 +33,11 @@ function Pals({ few }) {
   if (few) return <button className="pals few" onClick={() => pick([canBook && { icon: <PiAddressBookBold />, label: 'من جهات الاتصال', do: () => go('contacts') }, { icon: <PiShareNetworkBold />, label: 'أرسل رابطك', do: send }, { icon: <PiQrCodeBold />, label: 'رمزي', do: code }, { icon: <PiMagnifyingGlassBold />, label: 'ابحث باليوزر', do: () => go('friends', { tab: 'add' }) }], 'أضف أصدقاءك')}>{face}<span><b>باقي أصدقائك وينهم؟</b><small>أرسل لهم رابطك ويضيفونك</small></span><PiCaretLeftBold /></button>;
   return <section className="pals">{face}<div><b>بلينك أحلى مع أصدقائك</b><small>أرسل لهم رابطك، أو خلهم يصورون رمزك ويضيفونك.</small></div>{canBook && <Btn cls="wide" icon={<PiAddressBookBold />} onClick={() => go('contacts')}>من جهات الاتصال</Btn>}<div className="two"><Btn icon={<PiShareNetworkBold />} onClick={send}>أرسل رابطك</Btn><Btn cls="soft" icon={<PiQrCodeBold />} onClick={code}>رمزي</Btn></div></section>;
 }
-// the chats and nothing else: the stories of friends stand in their own section
-export function Chats({ here }) {
+// two pages behind two words: the chats and nothing else, and «لمّة», a camera for a gathering (lamma.jsx)
+export const Chats = ({ here }) => { const at = app.use((s) => (s.config?.flags.lamma ? s.talk : 'chats')); return at === 'lamma' ? <Lammas here={here} /> : <Talks here={here} />; };
+function Talks({ here }) {
   const { chats, reqs, pals } = app.use(), [f, set] = useState('all'), news = (c) => c.unread || c.snaps, list = (chats || []).filter((c) => (f === 'new' ? news(c) : f === 'groups' ? c.kind === 'group' : true));
-  return <><TabHead title="المحادثات" news={() => Promise.all([loadChats(), loadReqs()])} /><div className="body pad chats">{pals > 0 && <BookBar here={here} />}<NearOffer here={here} /><Chips value={f} onChange={set} items={[{ v: 'all', label: 'الكل' }, { v: 'new', label: 'غير مقروء', n: (chats || []).filter(news).length }, { v: 'groups', label: 'المجموعات' }]} />
+  return <><TabHead key="chats" title={app.get().config?.flags.lamma ? <TalkSeg /> : 'المحادثات'} news={() => Promise.all([loadChats(), loadReqs()])} /><div className="body pad chats">{pals > 0 && <BookBar here={here} />}<NearOffer here={here} /><Chips value={f} onChange={set} items={[{ v: 'all', label: 'الكل' }, { v: 'new', label: 'غير مقروء', n: (chats || []).filter(news).length }, { v: 'groups', label: 'المجموعات' }]} />
     {reqs > 0 && <button className="reqs" onClick={() => go('friends', { tab: 'got' })}><PiUserPlusBold /><b>{reqs === 1 ? 'عندك طلب صداقة' : `عندك ${reqs} طلبات صداقة`}</b><span>عرض</span></button>}
     {!chats ? <div className="center"><Spin big /></div> : list.length ? <div className="crows">{list.map((c) => <ChatRow key={c.id} c={c} />)}</div> : <Empty icon={<Talk />} title={f === 'new' ? 'ما عندك شي جديد' : f === 'groups' ? 'ما عندك مجموعات' : 'محادثاتك تظهر هنا'} text={f === 'all' ? 'أضف أصدقاءك وابدأ معهم.' : undefined}><Btn cls="small" icon={f === 'groups' ? <PiUsersThreeBold /> : <PiUserPlusBold />} onClick={() => (f === 'groups' ? newChat(true) : go('friends', { tab: 'add' }))}>{f === 'groups' ? 'مجموعة جديدة' : 'إضافة أصدقاء'}</Btn></Empty>}{f === 'all' && list.length > 0 && pals < 3 && <Pals few={pals > 0} />}</div><button className="fab" aria-label="محادثة جديدة" onClick={() => newChat()}><PiNotePencilBold /></button></>;
 }

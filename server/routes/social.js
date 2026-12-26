@@ -200,10 +200,11 @@ export function evidence(kind, ref, me) {
   if (kind === 'place') { const p = one("SELECT * FROM places WHERE id=? AND state='live'", ref); return pick(p, p?.owner || p?.added_by, [p?.cover], { name: p?.name, about: p?.about }); }
   if (kind === 'review') { const r = one("SELECT r.* FROM reviews r JOIN places p ON p.id=r.place AND p.state='live' WHERE r.id=?", ref); return pick(r, r?.user, json(r?.media, []), { text: r?.body, stars: r?.stars, place: r?.place }); }
   if (kind === 'ad') { const a = one("SELECT * FROM ads WHERE id=? AND state IN ('active','paused','ended')", ref); return pick(a, a?.owner, [a?.media], { title: a?.title, text: a?.body, url: a?.url }); }
+  if (kind === 'shot') { const s = one("SELECT s.* FROM lamma_shots s JOIN lammas l ON l.id=s.lamma AND l.opened IS NOT NULL JOIN lamma_people p ON p.lamma=s.lamma AND p.user=? AND p.state='in' WHERE s.id=?", me, ref); return pick(s, s?.user, [s?.media, s?.overlay], { text: 'لقطة في لمّة' }); }
   return null;
 }
 POST('/api/reports', { limit: [30, 3600] }, (c) => {
-  const kind = oneOf(c.body.kind, ['user', 'story', 'comment', 'message', 'place', 'review', 'ad']), ref = int(c.body.ref, 1, 1e12), e = evidence(kind, ref, c.me);
+  const kind = oneOf(c.body.kind, ['user', 'story', 'comment', 'message', 'place', 'review', 'ad', 'shot']), ref = int(c.body.ref, 1, 1e12), e = evidence(kind, ref, c.me);
   if (!e) notFound('المحتوى غير موجود');
   if (one("SELECT 1 FROM reports WHERE reporter=? AND kind=? AND ref=? AND state='open'", c.me, kind, ref)) return { ok: true, again: true };
   const id = Number(run('INSERT INTO reports(reporter,kind,ref,about,reason,details,copy,created_at) VALUES(?,?,?,?,?,?,?,?)', c.me, kind, ref, e.about || null, oneOf(c.body.reason, REASONS), text(c.body.details, 500, { lines: true }), JSON.stringify({ ...e.copy, files: e.files }), now()).lastInsertRowid);

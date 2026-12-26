@@ -199,7 +199,7 @@ export function bytes(id, most) { const m = one('SELECT mime,size,kind FROM medi
 export const onDisk = (id) => !!id && (fs.existsSync(fileOf(id)) || !!one('SELECT away FROM media WHERE id=?', id)?.away);
 export function removeFile(id) { store.gone(id); for (const t of [false, true]) fs.rmSync(fileOf(id, t), { force: true }); run('DELETE FROM media WHERE id=?', id); }
 // a use disappears with the thing that used the file, however that thing was deleted
-const HOME = { sound: 'sounds', msg: 'messages', story: 'stories', memory: 'memories', place: 'places', review: 'reviews', offer: 'offers', ad: 'ads', ticket: 'tickets', report: 'reports', group: 'convs', avatar: 'users', cover: 'users', wall: 'users' };
+const HOME = { lamma: 'lamma_shots', sound: 'sounds', msg: 'messages', story: 'stories', memory: 'memories', place: 'places', review: 'reviews', offer: 'offers', ad: 'ads', ticket: 'tickets', report: 'reports', group: 'convs', avatar: 'users', cover: 'users', wall: 'users' };
 export function tidy() { for (const [scope, table] of Object.entries(HOME)) run(`DELETE FROM media_refs WHERE scope=? AND ref NOT IN (SELECT id FROM ${table})`, scope); }
 export function sweep() {
   tidy();
@@ -230,7 +230,7 @@ export async function serve(ctx, thumb, far) {
   const open = refs.some((r) => SHARED.has(r.scope));
   if (!open) {
     const guest = !ctx.user && refs.some((r) => guests[r.scope]?.(r.ref)); if (!ctx.user && !guest) fail(401, 'signin', 'سجّل دخولك أول');
-    const ok = guest || keyed || (m.owner === ctx.me && !refs.some((r) => r.scope === 'msg')) || refs.some((r) => rules[r.scope]?.(ctx.user, r.ref, m));
+    const ok = guest || keyed || (m.owner === ctx.me && !refs.some((r) => r.scope === 'msg' || (r.scope === 'lamma' && !rules.lamma(ctx.user, r.ref, m)))) || refs.some((r) => rules[r.scope]?.(ctx.user, r.ref, m));
     if (!ok) denied('ما تقدر تشوف هذا الملف');
   }
   const file = fileOf(m.id, thumb), gone = m.away && !thumb; let size;

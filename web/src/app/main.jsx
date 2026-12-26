@@ -30,8 +30,10 @@ import { CallView } from './call.jsx';
 import { Contacts, backToBook } from './contacts.jsx';
 import { Congrats, Framed, Prize } from './prize.jsx';
 import { Legal, legalTitle } from './legal.jsx';
+import { Lamma, LammaShots } from './lamma.jsx';
+import { Film } from './film.jsx';
 
-const SCREENS = { chat: Chat, chatinfo: ChatInfo, snap: SnapView, photo: Photo, story: StoryView, camera: Camera, me: Me, user: User, friends: Friends, follows: Follows, editme: EditMe, look: LookMaker, stats: Stats, memories: Memories, map: MapView, places: Places, place: Place, addplace: AddPlace, myplaces: MyPlaces, merchant: Merchant, store: Store, offers: Offers, addoffer: AddOffer, shopreviews: ShopReviews, ad: AdView, adsmap: AdsMap, myads: MyAds, newad: NewAd, myad: MyAd, adreport: AdReport, topup: Topup, plus: Plus, settings: Settings, notes: Notes, search: Search, tag: Tag, liked: Liked, sound: SoundPage, contacts: Contacts, prize: Prize, framed: Framed };
+const SCREENS = { chat: Chat, chatinfo: ChatInfo, snap: SnapView, photo: Photo, story: StoryView, camera: Camera, me: Me, user: User, friends: Friends, follows: Follows, editme: EditMe, look: LookMaker, stats: Stats, memories: Memories, map: MapView, places: Places, place: Place, addplace: AddPlace, myplaces: MyPlaces, merchant: Merchant, store: Store, offers: Offers, addoffer: AddOffer, shopreviews: ShopReviews, ad: AdView, adsmap: AdsMap, myads: MyAds, newad: NewAd, myad: MyAd, adreport: AdReport, topup: Topup, plus: Plus, settings: Settings, notes: Notes, search: Search, tag: Tag, liked: Liked, sound: SoundPage, contacts: Contacts, prize: Prize, framed: Framed, lamma: Lamma, lammashot: LammaShots, film: Film };
 const PAGES = { explore: memo(Explore), blinks: memo(Blinks), camera: Camera, chats: memo(Chats), ads: memo(Around) };
 // a feature of PLUS was touched without a subscription
 oops.plus = (msg) => sheet((close) => <div className="plusask"><Crown s={110} /><h3>{msg || 'هذه الميزة ضمن BLINKCHAT PLUS'}</h3><Btn cls="gold wide" onClick={() => { closeSheets(); /* the list it was asked from would lie over the page */ go('plus'); }}>شوف مزايا PLUS</Btn><Btn cls="soft wide" onClick={() => close()}>بعدين</Btn></div>);

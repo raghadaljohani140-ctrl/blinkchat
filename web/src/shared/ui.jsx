@@ -106,6 +106,10 @@ const BODY = 'M50 8C77 8 94 26 94 48S76 87 50 87c-7 0-13-1-18-3L12 92l5-19C10 66
 export const Talk = ({ full }) => <svg viewBox="-8.7 -8.7 117.4 117.4" width="1em" height="1em" aria-hidden="true" fill={full ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="11" strokeLinejoin="round"><path d={BODY} /></svg>, TalkFull = () => <Talk full />;
 export const Face = ({ cls, body = 'var(--plum)', eyes = 'var(--orange)' }) => <svg className={cx('face', cls)} viewBox="0 0 100 100" aria-hidden="true"><path className="fb" fill={body} d={BODY} /><circle className="eye" cx="34" cy="47" r="9.5" fill={eyes} /><circle className="eye2" cx="66" cy="47" r="9.5" fill={eyes} /><path className="wink" d="M56 50q10-14 20 0" fill="none" stroke={eyes} strokeWidth="8" strokeLinecap="round" /></svg>; // the logo
 
+/** The same face with its eyes shut, for as long as nobody may look («لمّة»): they open when it does. */
+export const Eyes = ({ open, cls }) => <svg className={cx('nap', open && 'open', cls)} viewBox="0 0 100 100" aria-hidden="true"><path className="ey-b" d={BODY} /><g className="ey-s"><path d="M23.500 44.500q10.500 13 21 0" /><path d="M55.500 44.500q10.500 13 21 0" /></g><g className="ey-o"><circle cx="34" cy="47" r="9.5" /><path d="M56 50q10-14 20 0" /></g></svg>;
+export const BUBBLE = BODY;
+
 // a button beside a text field that leaves the keyboard open: an iPhone takes the focus away with the mouse events it makes up after a touch. A touch
 // that stayed where it began is a tap; where the button lies is not asked, since with the keyboard up an iPhone counts the two from different corners
 let began = null, answered = -1e4; // when a touch was last answered: a click that a phone still sends after it is not a second touch

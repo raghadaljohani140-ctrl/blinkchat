@@ -3,7 +3,7 @@ import { all, run } from '../db.js';
 import { json, now } from './util.js';
 
 export const DEFAULTS = {
-  flags: { signup: true, explore: true, stories: true, snaps: true, chat: true, calls: true, map: true, places: true, ads: true, comments: true, games: true, faces: false }, // faces: the face filters wait until they are as good as people are used to
+  flags: { signup: true, explore: true, stories: true, snaps: true, chat: true, calls: true, map: true, places: true, ads: true, comments: true, games: true, lamma: true, faces: false }, // faces: the face filters wait until they are as good as people are used to
   maintenance: { on: false, message: 'نشتغل على تحديث سريع ونرجع لك.' },
   names: { min: 4, max: 24 },
   signup: { minAge: 13 },
@@ -16,6 +16,7 @@ export const DEFAULTS = {
   // worth: stars to the riyal; ten: what of the pot is for «توب 10», in percent; cap: how much of a month's pot one person can get, in percent; rate: the most stars for one view; min: riyals; apple, vat: percent; cost: riyals in a month;
   // followers, views, clips: who shows up in the panel by himself; secs: how long a view has to last; fresh: days until a new account's views count
   earn: { on: true, since: '', until: '', share: 30, worth: 1000, ten: 20, cap: 20, rate: 10, min: 100, apple: 15, vat: 0, cost: 0, followers: 100, views: 1000, clips: 5, secs: 3, fresh: 7 },
+  lamma: { people: 50, shots: 50, days: 30 }, // «لمّة» (lib/lamma.js): how many people, how many shots of each, and how far ahead it may open
   map: { tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', credit: '© OpenStreetMap', lat: 24.4709, lng: 39.6111, zoom: 12 },
   support: { email: '', whatsapp: '' },
   app: { ios: 'https://testflight.apple.com/join/Dqp9VwTv', open: true }, // ios: where an iPhone gets the app; open: a public blink opens from its link without an account
