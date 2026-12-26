@@ -17,9 +17,9 @@ final class Video {
             switch m["a"] as? String ?? "" {
             case "put": self.put(m["data"] as? String ?? "", first: (m["i"] as? Int ?? 0) == 0, ext: m["ext"] as? String ?? "", last: m["last"] as? Bool ?? false, tune: m["tune"] as? Bool ?? false, reply)
             case "look": self.look(min(16, max(1, m["n"] as? Int ?? 8)), reply)
-            case "cut": self.cut(from: m["from"] as? Double ?? 0, to: m["to"] as? Double ?? 0, speed: m["speed"] as? Double ?? 1, mute: m["mute"] as? Bool ?? false, tune: m["tune"] as? Double, rate: m["rate"] as? Double ?? 0, reply)
+            case "cut": self.cut(from: m["from"] as? Double ?? 0, to: m["to"] as? Double ?? 0, speed: m["speed"] as? Double ?? 1, mute: m["mute"] as? Bool ?? false, tune: m["tune"] as? Double, rate: m["rate"] as? Double ?? 0, dye: m["dye"] as? [Double], over: (m["over"] as? String).flatMap { Data(base64Encoded: $0) }, reply)
             case "voice": self.voice(reply)
-            case "keep": self.keep(reply)
+            case "keep": self.keep(made: m["made"] as? Bool ?? false, reply)
             case "part": self.part(m["i"] as? Int ?? 0, reply)
             case "drop": self.drop(); reply([:])
             default: reply(["err": "none"])
@@ -64,7 +64,8 @@ final class Video {
 
     /// tune: where the other sound begins. It goes round until the video ends, a little lower than the video's own voice when that stays.
     /// rate: how many bytes a second the new file may have. The film of a gathering that goes into the phone's own photos may have twice as many as one that is sent.
-    private func cut(from: Double, to: Double, speed: Double, mute: Bool, tune: Double?, rate: Double, _ done: @escaping Done) {
+    /// dye: the colours of a filter, three rows of four numbers as the page works them out (web/src/shared/picture.js), over: what was drawn on it, a clear PNG. Both become part of the pictures.
+    private func cut(from: Double, to: Double, speed: Double, mute: Bool, tune: Double?, rate: Double, dye: [Double]?, over: Data?, _ done: @escaping Done) {
         remove(&made)
         let s = AVMutableComposition()
         guard let a = asset(), let v = a.tracks(withMediaType: .video).first, speed >= 0.25, speed <= 4,
@@ -79,7 +80,8 @@ final class Video {
         if speed != 1 { s.scaleTimeRange(CMTimeRange(start: .zero, duration: s.duration), toDuration: CMTimeMultiplyByFloat64(s.duration, multiplier: 1 / speed)) }
         let secs = CMTimeGetSeconds(s.duration), mix = tune.flatMap { under(s, at: $0, secs: secs, loud: voice ? 0.8 : 1) }
         if tune != nil && mix == nil { done(["err": "sound"]); return }
-        let out = Video.temp("mp4"), look = AVMutableVideoComposition(propertiesOf: s)
+        let out = Video.temp("mp4"), rows = dye?.count == 12 ? dye : nil, sheet = over.flatMap { CIImage(data: $0, options: [.colorSpace: NSNull()]) }
+        let look = rows == nil && sheet == nil ? AVMutableVideoComposition(propertiesOf: s) : AVMutableVideoComposition(asset: s) { r in r.finish(with: Video.painted(r.sourceImage, rows, sheet), context: Video.ink) }
         look.frameDuration = CMTime(value: 1, timescale: 30)                      // twice as fast is not twice as many pictures
         guard let e = AVAssetExportSession(asset: s, presetName: AVAssetExportPreset1920x1080) else { done(["err": "busy"]); return }
         e.outputURL = out
@@ -106,9 +108,25 @@ final class Video {
         }
     }
 
-    /// The video as it was handed over goes into the phone's own photos: its parts are only put in order, no picture is written anew. So nothing of it is lost, and it takes a moment.
-    private func keep(_ done: @escaping Done) {
-        guard let a = asset(), a.tracks(withMediaType: .video).first != nil, let e = AVAssetExportSession(asset: a, presetName: AVAssetExportPresetPassthrough) else { done(["err": "lost"]); return }
+    private static let ink = CIContext(options: [.workingColorSpace: NSNull(), .cacheIntermediates: false])      // the numbers as they stand in the picture, as in the page
+    private static func painted(_ i: CIImage, _ d: [Double]?, _ over: CIImage?) -> CIImage {
+        var o = i
+        let e = i.extent
+        if let d = d {
+            func row(_ n: Int) -> CIVector { CIVector(x: CGFloat(d[n * 4]), y: CGFloat(d[n * 4 + 1]), z: CGFloat(d[n * 4 + 2]), w: 0) }
+            o = o.applyingFilter("CIColorMatrix", parameters: ["inputRVector": row(0), "inputGVector": row(1), "inputBVector": row(2), "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+                "inputBiasVector": CIVector(x: CGFloat(d[3] / 255), y: CGFloat(d[7] / 255), z: CGFloat(d[11] / 255), w: 0)]).applyingFilter("CIColorClamp")
+        }
+        if let v = over, v.extent.width > 0, e.width > 0, e.height > 0 {        // the sheet is 9:16 and lies on what the page shows of the video: its middle, or all of its width when it is a wide one
+            let tall = e.width / e.height > 9.0 / 16 && e.width / e.height < 0.8, w = tall ? e.height * 9 / 16 : e.width, k = w / v.extent.width
+            o = v.transformed(by: CGAffineTransform(scaleX: k, y: k)).transformed(by: CGAffineTransform(translationX: e.midX - w / 2, y: e.midY - v.extent.height * k / 2)).composited(over: o)
+        }
+        return o.cropped(to: e)
+    }
+
+    /// The video as it was handed over goes into the phone's own photos: its parts are only put in order, no picture is written anew. So nothing of it is lost, and it takes a moment. made: the one that was cut last.
+    private func keep(made ours: Bool, _ done: @escaping Done) {
+        guard let a = ours ? made.map({ AVURLAsset(url: $0) }) : asset(), a.tracks(withMediaType: .video).first != nil, let e = AVAssetExportSession(asset: a, presetName: AVAssetExportPresetPassthrough) else { done(["err": "lost"]); return }
         let out = Video.temp("mp4")
         e.outputURL = out
         e.outputFileType = .mp4

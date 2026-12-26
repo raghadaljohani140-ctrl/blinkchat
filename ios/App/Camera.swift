@@ -39,6 +39,7 @@ final class Camera: NSObject {
     private var file: URL?
     private var rest: DispatchWorkItem?   // turns the camera off a moment after it was last needed
     private var turn = 0
+    private var stands = false            // closed, but its last picture is still there
     private var keys: UIInteraction?
     private let saved = UserDefaults.standard
 
@@ -77,7 +78,8 @@ final class Camera: NSObject {
         case "open": open(m, done)
         case "warm": wake(); done([:])
         case "place": lay(m); done([:])
-        case "close": close(m["keep"] as? Double ?? 0); done([:])
+        case "close": close(m["keep"] as? Double ?? 0, still: m["still"] as? Bool ?? false); done([:])
+        case "gone": if stands { stands = false; view.isHidden = true }; done([:])
         case "photo": take(flash: m["flash"] as? Bool ?? false, mirror: m["mirror"] as? Bool ?? true, done)
         case "rec": record(flash: m["flash"] as? Bool ?? false, secs: m["secs"] as? Double ?? 30, done)
         case "stop": stop(done)
@@ -127,6 +129,7 @@ final class Camera: NSObject {
         saved.set(to, forKey: "cam.side")
         permit(.video) { ok in
             guard ok else { done(["err": "denied"]); return }
+            self.stands = false
             self.view.isHidden = false
             self.freeze(false)
             self.shutterKeys(true)
@@ -173,11 +176,19 @@ final class Camera: NSObject {
         return true
     }
 
-    private func close(_ keep: Double) {
+    /// still: the browser's camera takes over, for a filter on the face. This one lets go at once, and its last picture stands under the page until the other one is there ("gone").
+    private func close(_ keep: Double, still: Bool = false) {
         turn += 1
         let my = turn
         shutterKeys(false)
         queue.async { if self.filming { self.unwanted = true; self.cut() } }
+        stands = still && !view.isHidden
+        if stands {
+            freeze(true)
+            sleep(after: 0)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { if my == self.turn && self.stands { self.stands = false; self.view.isHidden = true } }     // never for good
+            return
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { if my == self.turn { self.view.isHidden = true } }   // the page has covered it by then
         sleep(after: max(0.5, keep))
     }
@@ -350,7 +361,7 @@ final class Camera: NSObject {
 
     private func lamp(_ on: Bool) { change { d in if d.hasTorch && d.isTorchModeSupported(on ? .on : .off) { d.torchMode = on ? .on : .off } } }
 
-    @objc private func front() { if !view.isHidden { queue.async { self.run(); self.hear() } } }
+    @objc private func front() { if !view.isHidden && !stands { queue.async { self.run(); self.hear() } } }
     @objc private func leaving() {                                          // the app goes to the background, or something lies over it: a film ends here, and the page gets what there is
         if view.isHidden { return }
         let app = UIApplication.shared, id = app.beginBackgroundTask(expirationHandler: nil)
