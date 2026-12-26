@@ -119,7 +119,8 @@ export function convView(c, me, u = user(me)) {
     if (c.kind === 'group' && last.sender !== me) out.last.who = user(last.sender)?.name;
   }
   out.unread = val("SELECT COUNT(*) FROM messages WHERE conv=? AND id>? AND id>? AND sender<>? AND deleted=0 AND kind<>'system' AND (expires_at IS NULL OR expires_at>?)", c.id, m.read_id, m.cleared_id, me, now());
-  out.snaps = val("SELECT COUNT(*) FROM messages x WHERE conv=? AND id>? AND sender<>? AND kind='snap' AND deleted=0 AND media IS NOT NULL AND NOT EXISTS (SELECT 1 FROM snap_views v WHERE v.msg=x.id AND v.user=? AND v.opened_at IS NOT NULL)", c.id, m.cleared_id, me, me);
+  const fresh = all("SELECT id FROM messages x WHERE conv=? AND id>? AND sender<>? AND kind='snap' AND deleted=0 AND media IS NOT NULL AND NOT EXISTS (SELECT 1 FROM snap_views v WHERE v.msg=x.id AND v.user=? AND v.opened_at IS NOT NULL) ORDER BY id", c.id, m.cleared_id, me, me).map((x) => x.id);
+  out.snaps = fresh.length; if (fresh.length) out.fresh = fresh.slice(0, 60); // which ones: a touch on the row opens them, without going into the chat
   return out;
 }
 // one of them as it stands in the list, or null where it does not stand there: cleared, left, or with somebody I have blocked
