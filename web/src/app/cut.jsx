@@ -25,6 +25,8 @@ export async function cut(blob, { from, to, speed, mute, rate }, tune, said) { /
 }
 // straight into the phone's own photos, as it is (the app from v 6 on); the app itself says when it is there
 export const canKeep = canCut && native.v >= 6; export async function keep(blob) { await hand(blob); await ask('keep'); }
+// a film for the phone's own photos with its colours and what was drawn on it: both become part of the pictures (the app from v 7 on)
+export const canDye = canCut && native.v >= 7; export async function keepDyed(blob, secs, { dye, over }, said) { await hand(blob, said); await ask('cut', { from: 0, to: secs + 1, speed: 1, mute: false, rate: 1.6e6, ...(dye && { dye }), ...(over && { over: await b64(over) }) }); await ask('keep', { made: true }); }
 export async function voiceOf(blob) { await hand(blob); const r = await ask('voice'); if (!r.size) throw new Error('هذا الفيديو بدون صوت'); return { blob: new Blob(await take(r.size), { type: 'audio/mp4' }), secs: r.secs }; }
 // A video of the phone's photos. What the page cannot read the phone often can; a browser can only send it as it is
 const whole = { from: 0, to: MOST, speed: 1, mute: false };

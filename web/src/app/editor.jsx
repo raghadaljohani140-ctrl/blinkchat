@@ -3,13 +3,13 @@ import { flushSync } from 'react-dom';
 import { PiTextTBold, PiPencilSimpleBold, PiSmileyBold, PiArrowUUpLeftBold, PiTrashBold, PiXBold, PiDownloadSimpleBold, PiCornersInBold, PiCornersOutBold, PiGlobeBold, PiMusicNotesBold, PiMusicNotesFill, PiSpeakerHighBold, PiSpeakerSlashBold } from 'react-icons/pi';
 import { Arrow, Avatar, Face, IconBtn, sheet, oops } from '../shared/ui.jsx';
 import { clock, cx, keep, uid } from '../shared/util.js';
-import { bake, canvas, toBlob } from '../shared/picture.js';
+import { bake, canvas, matrix, toBlob } from '../shared/picture.js';
 import { wide } from './bits.jsx';
 import { FX, fxCss } from './fx.js';
 import { FILTERS, filterOf, letters } from './filters.js';
 import { Clip, FilterRow } from './fxrow.jsx';
 import { H, W } from './lens.js';
-import { MOST, Strip, canCut, cut, hand, heavy, isCut, letGo } from './cut.jsx';
+import { MOST, Strip, canCut, canDye, cut, hand, heavy, isCut, keepDyed, letGo } from './cut.jsx';
 import { SoundBar, pickSound } from './sounds.jsx';
 import { unfit } from './acts.jsx';
 import { soundFile, useTune } from './tune.js';
@@ -59,7 +59,7 @@ export function Editor({ shot, tune: first, onBack, onNext, onStory, open, onFit
     return { kind: 'video', ...r, fx, overlay, hush: how.mute, sound: tune ? { id: tune.id, at: tune.at, in: inside || (how.mute ? 0 : 2), ...whose } : undefined };
   };
   const run = (fn, k) => async () => { if (busy) return; setB(k); try { await fn(await finish()); } catch (e) { oops(e); } finally { setB(''); } };
-  const save = run(async (r) => { const u = URL.createObjectURL(r.blob), a = document.createElement('a'); a.href = u; a.download = `blinkchat-${Date.now()}.${r.kind === 'image' ? 'jpg' : /mp4/.test(r.blob.type) ? 'mp4' : 'webm'}`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 9000); }, 'save');
+  const save = run(async (r) => { if (r.kind === 'video' && canDye && (r.fx || r.overlay)) { await keepDyed(r.blob, r.secs, { dye: r.fx && matrix(FX[r.fx][1]), over: r.overlay }, setPart); return; } const u = URL.createObjectURL(r.blob), a = document.createElement('a'); a.href = u; a.download = `blinkchat-${Date.now()}.${r.kind === 'image' ? 'jpg' : /mp4/.test(r.blob.type) ? 'mp4' : 'webm'}`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 9000); }, 'save');
   const quick = open === 'public' && unfit({ kind: shot.kind, secs: (how.to - how.from) / how.speed }) ? 'followers' : open; // the quick button: what «بلينك» does not take goes to «عام»
   return <div className="cam ed"><div className="stage" ref={pane}><div className={cx('shot', !wide(shot) && 'cover')}>{shot.kind === 'video' ? <video ref={v} src={shot.src} poster={shot.poster} autoPlay loop playsInline muted={how.mute} onPlay={(e) => { e.currentTarget.playbackRate = how.speed; }} style={{ filter: fxCss(fx) }} /> : <img src={shot.src} alt="" style={{ filter: fxCss(fx) }} draggable="false" />}</div>{F.over && <canvas ref={sheet_} width={W} height={H} className="ink" />}<canvas ref={cv} width={W} height={H} className="ink" /><div className="tapzone" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={tapped} onWheel={wheel}>{items.map((i) => (edit?.id === i.id ? null : <Item key={i.id} i={i} k={k} on={sel === i.id} />))}</div>
     {!edit && <><div className="c-top"><span /><IconBtn label="رجوع" onClick={onBack}><PiXBold /></IconBtn></div><div className="c-side"><IconBtn label="نص" onClick={() => write({ f: keep.get('type', 'big') })}><PiTextTBold /></IconBtn><IconBtn label="رسم" cls={cx(mode === 'draw' && 'on')} onClick={() => setM(mode === 'draw' ? '' : 'draw')}><PiPencilSimpleBold /></IconBtn><IconBtn label="ملصق" onClick={stickers}><PiSmileyBold /></IconBtn><IconBtn label="إضافة صوت" cls={cx(tune && 'on')} onClick={() => (tune ? setM(mode === 'snd' ? '' : 'snd') : choose())}><PiMusicNotesBold /></IconBtn>{film && canCut && <><IconBtn label="السرعة" cls={cx('speed', how.speed !== 1 && 'on')} onClick={() => setHow((h) => ({ ...h, speed: SPEEDS[(SPEEDS.indexOf(h.speed) + 1) % 4] }))}><span dir="ltr">{how.speed}×</span></IconBtn><IconBtn label={how.mute ? 'تشغيل الصوت' : 'كتم الصوت'} cls={cx(how.mute && 'on')} onClick={() => setHow((h) => ({ ...h, mute: !h.mute }))}>{how.mute ? <PiSpeakerSlashBold /> : <PiSpeakerHighBold />}</IconBtn></>}{onFit && <IconBtn label={shot.fill ? 'إظهار الصورة كاملة' : 'ملء الشاشة'} onClick={onFit}>{shot.fill ? <PiCornersInBold /> : <PiCornersOutBold />}</IconBtn>}{strokes.length > 0 && mode === 'draw' && <IconBtn label="تراجع" onClick={() => setS((s) => s.slice(0, -1))}><PiArrowUUpLeftBold /></IconBtn>}</div></>}

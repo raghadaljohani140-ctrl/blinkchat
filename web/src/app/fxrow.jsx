@@ -8,9 +8,8 @@ import { FILTERS } from './filters.js';
 import { Dot, useRow } from './row.jsx';
 
 export function FilterRow({ value, onPick, plus }) {
-  const [say, setSay] = useState(false), pick = (k) => { if (FILTERS.find((f) => f.k === k)?.plus && !plus) { oops({ code: 'plus', message: 'هذا الفلتر ضمن BLINKCHAT PLUS' }); to(value); } else onPick(k); }, { box, near, to, scroll } = useRow(value, pick), f = FILTERS.find((x) => x.k === near);
-  useEffect(() => { if (!near) { setSay(false); return undefined; } setSay(true); const t = setTimeout(() => setSay(false), 1500); return () => clearTimeout(t); }, [near]);
-  return <div className="fxr"><span className={cx('fxr-n', say && 'on')} aria-hidden="true">{f?.k ? f.name : ''}</span><i className="fxr-ring" />
+  const pick = (k) => { if (FILTERS.find((f) => f.k === k)?.plus && !plus) { oops({ code: 'plus', message: 'هذا الفلتر ضمن BLINKCHAT PLUS' }); to(value); } else onPick(k); }, { box, near, to, scroll } = useRow(value, pick);
+  return <div className="fxr"><i className="fxr-ring" />
     <div className="fxr-row" ref={box} onScroll={scroll}>{FILTERS.map((x) => <button key={x.k} data-k={x.k} className={cx(x.k === near && 'on')} aria-label={x.name} aria-pressed={x.k === near} onClick={() => to(x.k)}>{x.k && <i><Dot en={x.en} p={x.p} fx={x.fx} />{x.plus && !plus && <em><PiCrownSimpleFill /></em>}</i>}</button>)}</div></div>;
 }
 // a video as a small square: three of its pictures, taken while it plays for the first time, and how long it is. A touch opens the strip

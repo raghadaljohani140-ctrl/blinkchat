@@ -9,7 +9,7 @@ export function cover(ctx, src, W, H, flip) { const [w, h] = size(src), k = Math
 export function fitTall(src, W = 1080, H = 1920, fill = false) { const c = canvas(W, H), x = c.getContext('2d'), [w, h] = size(src), r = w / h; if (fill || Math.abs(r - W / H) < 0.02) cover(x, src, W, H); else { const s = canvas(27, 48); cover(s.getContext('2d'), src, 27, 48); x.imageSmoothingQuality = 'high'; x.drawImage(s, -60, -100, W + 120, H + 200); x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(0, 0, W, H); const k = Math.min(W / w, H / h); x.drawImage(src, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k); } return c; }
 
 // the same colours as the CSS filters of the preview, written into the picture itself (canvas filters do not exist on iPhones)
-function matrix(list) {
+export function matrix(list) {
   let m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]; const mul = (a, b) => { const o = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) o.push(a[r * 4] * b[c] + a[r * 4 + 1] * b[4 + c] + a[r * 4 + 2] * b[8 + c] + (c === 3 ? a[r * 4 + 3] : 0)); return o; };
   for (const [f, v] of list) { let k;
     if (f === 'brightness') k = [v, 0, 0, 0, 0, v, 0, 0, 0, 0, v, 0]; else if (f === 'contrast') { const t = 127.5 * (1 - v); k = [v, 0, 0, t, 0, v, 0, t, 0, 0, v, t]; } else if (f === 'saturate') k = [0.213 + 0.787 * v, 0.715 - 0.715 * v, 0.072 - 0.072 * v, 0, 0.213 - 0.213 * v, 0.715 + 0.285 * v, 0.072 - 0.072 * v, 0, 0.213 - 0.213 * v, 0.715 - 0.715 * v, 0.072 + 0.928 * v, 0];

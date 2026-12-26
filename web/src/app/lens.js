@@ -10,16 +10,17 @@ const say = (why, m) => Object.assign(new Error(m), { why });
 export const bytes = (s) => { const r = atob(s), a = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; };
 export const seeThrough = (on) => document.documentElement.classList.toggle('lens', on); // the page lets the picture under it show
 const WHY = { denied: 'اسمح للتطبيق باستخدام الكاميرا من إعدادات الجوال، أو اختر صورة من الجهاز.', mic: 'اسمح للتطبيق بالمايك من إعدادات الجوال عشان يتسجل الصوت.', busy: 'الكاميرا مشغولة، جرّب مرة ثانية.' };
-let left = -1e4; // when the app's own camera was last asked to let go: it holds on for half a second
+let left = -1e4, stands = false; // left: when the app's own camera was last asked to let go: it holds on for half a second. stands: it has let go at once, and its last picture is still there under the page (the app from v 7 on)
+export const shed = () => { if (!stands) return; stands = false; seeThrough(false); appCam('gone'); }; // the other camera has a picture now
 export function appLens(place) { // place(): where the picture lies on the page, or nothing when the screen is gone
   let turn = 0, eye = 0; const ask = async (a, o) => { const r = (await appCam(a, o)) || {}; if (r.err) throw say(r.err, WHY[r.err] || 'ما قدرنا نشغل الكاميرا.'); return r; };
   return {
     app: true,
     async open(side) {
-      const my = ++turn, box = place(); clearInterval(eye); if (!box) return null; seeThrough(true); let at = JSON.stringify(box), r; try { r = await ask('open', { side, ...JSON.parse(at) }); } catch (e) { if (my === turn) seeThrough(false); throw e; } if (my !== turn) return null;
+      const my = ++turn, box = place(); clearInterval(eye); if (!box) return null; stands = false; seeThrough(true); let at = JSON.stringify(box), r; try { r = await ask('open', { side, ...JSON.parse(at) }); } catch (e) { if (my === turn) seeThrough(false); throw e; } if (my !== turn) return null;
       eye = setInterval(() => { const b = place(), x = b && JSON.stringify(b); if (x && x !== at) { at = x; appCam('place', b); } }, 150); return r; // the phone tells the page about its notch a moment late, and the picture moves with it
     },
-    close(keep = 0) { turn++; clearInterval(eye); seeThrough(false); left = performance.now(); appCam('close', { keep }); }, // keep: seconds it stays warm for a quick return
+    close(keep = 0, still = false) { turn++; clearInterval(eye); stands = still && native.v >= 7; if (!stands) seeThrough(false); left = performance.now() - (stands ? 400 : 0); appCam('close', { keep, still: stands }); }, // keep: seconds it stays warm for a quick return; still: the browser's camera takes over
     async photo({ flash, mirror }) { const r = await ask('photo', { flash, mirror }), blob = new Blob([bytes(r.data)], { type: 'image/jpeg' }); return { kind: 'image', blob, base: await bitmap(blob) }; },
     rec: ({ flash, secs }) => ask('rec', { flash, secs }),
     async stop() {

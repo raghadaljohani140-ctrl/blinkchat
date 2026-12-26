@@ -40,17 +40,17 @@ const gap = (p, i, j) => Math.hypot(p[i * 3] - p[j * 3], p[i * 3 + 1] - p[j * 3 
 // p: its points; w: how wide it is; ax: from one eye to the other; mid: its middle; look: where its skin is seen best
 const known = (p) => { const e = [p[263 * 3] - p[33 * 3], p[263 * 3 + 1] - p[33 * 3 + 1]], l = Math.hypot(...e) || 1; return { p, w: gap(p, 234, 454), ax: [e[0] / l, e[1] / l], mid: [(p[6 * 3] + p[17 * 3]) / 2, (p[6 * 3 + 1] + p[17 * 3 + 1]) / 2], look: [50, 280, 151, 6].flatMap((i) => [p[i * 3], p[i * 3 + 1]]) }; };
 
-// ---- the picture on the screen: a canvas over the element that plays the camera, with the filter on it. seen: tells whether there is a face to put it on
-export function faceEye({ seen, sorry, lost } = {}) {
-  let cv = null, art = null, tools = null, filter = null, v = null, turn = 0, held = [], faces = [], big = true, cost = 0, count = 0, none = 0, shown = true, failed = 0, W = 1080, H = 1920;
-  const told = (x) => { if (x !== shown) { shown = x; seen?.(x); } }, size = (on) => { W = on || !big ? 720 : 1080; H = (W * 16) / 9; };
+// ---- the picture on the screen: a canvas over the element that plays the camera, with the look on it
+export function faceEye({ sorry, lost } = {}) {
+  let cv = null, art = null, tools = null, filter = null, v = null, turn = 0, held = [], faces = [], big = true, cost = 0, count = 0, failed = 0, W = 1080, H = 1920;
+  const size = (on) => { W = on || !big ? 720 : 1080; H = (W * 16) / 9; };
   const find = (t) => {
     const w = v.videoWidth, h = v.videoHeight, [cx, cy, cw, ch] = art.crop(), t0 = performance.now(); if (cost > 48 && count % 2 && faces.length) { count++; return; } // a slow phone looks at every second picture
     tools.stamp = Math.max((tools.stamp || 0) + 1, Math.round(t)); let r; try { r = tools.find.detectForVideo(v, tools.stamp); failed = 0; } catch (e) { if (++failed > 5) throw e; return; }
     cost += (performance.now() - t0 - cost) * (count++ < 8 ? 0.3 : 0.06); const wide = cw * w, tall = ch * h, free = [...held]; faces = [];
     (r.faceLandmarks || []).forEach((l) => { const p = new Float32Array(POINTS * 3); if (l.length < POINTS) return; for (let j = 0; j < POINTS; j++) { p[j * 3] = (l[j].x - cx) / cw; p[j * 3 + 1] = ((l[j].y - cy) / ch) * (tall / wide); p[j * 3 + 2] = (l[j].z * w) / wide; }
       let s = free.filter((q) => q.near(p) < gap(p, 234, 454) * 0.8).sort((a, b) => a.near(p) - b.near(p))[0]; if (s) free.splice(free.indexOf(s), 1); else held.push((s = steady())); faces.push(known(s.go(p, t))); });
-    held = held.filter((q) => t - q.at() < 700); if (faces.length) { none = 0; told(true); } else { none ||= t; if (t - none > 1200) told(false); }
+    held = held.filter((q) => t - q.at() < 700);
   };
   const paint = (t = performance.now()) => { if (!v?.videoWidth || !art || art.lost()) return false; art.size(W, H); art.take(v, v.videoWidth, v.videoHeight, !!filter?.look); if (filter) find(t); art.draw(filter ? faces : [], filter); return true; };
   const run = (my) => {
@@ -59,8 +59,8 @@ export function faceEye({ seen, sorry, lost } = {}) {
   };
   return {
     on(canvas, video, kit) { if (cv === canvas && art?.lost()) { lost?.(); return; } if (cv !== canvas) { art?.end(); cv = canvas; art = painter(cv); if (!art) throw new Error('جوالك ما يدعم الفلاتر'); } v = video; tools = kit; failed = 0; size(); held = []; faces = []; cv.info = this.info; /* for the tests: how long it takes to look */ run(++turn); },
-    off() { turn++; v = null; held = []; faces = []; none = 0; told(true); },
-    set(f) { filter = f; if (!f) told(true); },
+    off() { turn++; v = null; held = []; faces = []; },
+    set(f) { filter = f; },
     still(w, h, mirror) { if (!art || !v) return null; const a = W, b = H; W = w; H = h; const ok = paint(), c = ok && canvas(w, h); if (c) cover(c.getContext('2d'), cv, w, h, mirror); W = a; H = b; if (ok) { art.size(W, H); art.draw(filter ? faces : [], filter); } return c || null; },
     film(on) { size(on); return !!art && paint(); }, // a film is recorded at 720 × 1280
     stream: () => cv.captureStream(30), info: () => ({ cost: Math.round(cost * 10) / 10, count, faces: faces.length, W, big }), end() { turn++; art?.end(); art = null; cv = null; },
