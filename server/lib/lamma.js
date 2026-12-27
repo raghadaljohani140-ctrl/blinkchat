@@ -1,5 +1,5 @@
-// «لمّة بلينك»: a gathering has one camera, and everybody who is there holds it. What they take is shut away, also from whoever took it, until the hour that was chosen: then it opens for
-// all of them at once. Only they see it. A short code brings people in, by a link or a QR code, as long as it is still shut; afterwards only somebody who was called by name.
+// «لمّة بلينك»: a gathering has one camera, and everybody who is there holds it. What they take is shut away until the hour that was chosen: then it opens for
+// all of them at once. Until then everybody sees only what they took themselves, so that a mistake can be found and taken away. Only they see it. A short code brings people in, by a link or a QR code, as long as it is still shut; afterwards only somebody who was called by name.
 import crypto from 'node:crypto';
 import { all, count, one, run, tx, val } from '../db.js';
 import { DAY, dayOf, now } from './util.js';
@@ -57,8 +57,8 @@ export function leaveAll(me) { for (const r of all('SELECT lamma FROM lamma_peop
 export function drop(s) { media.unlink('lamma', s.id); run('DELETE FROM lamma_shots WHERE id=?', s.id); }
 export function erase(l) { const who = all('SELECT user FROM lamma_people WHERE lamma=?', l.id).map((r) => r.user); for (const s of all('SELECT * FROM lamma_shots WHERE lamma=?', l.id)) drop(s); run('DELETE FROM lammas WHERE id=?', l.id); emit(who, 'lamma', { id: l.id, what: 'gone' }); }
 
-// ---- how it looks to one of them. all_: with everybody and every shot; as long as it is shut, a shot is no more than who took it and when
-const shotView = (s, me, is) => ({ id: s.id, at: s.at, user: s.user, mine: s.user === me || undefined, ...(is ? { media: media.info(s.media), overlay: s.overlay || undefined, fx: s.fx } : {}) });
+// ---- how it looks to one of them. all_: with everybody and every shot; as long as it is shut, a shot of somebody else is no more than who took it and when
+const shotView = (s, me, is) => ({ id: s.id, at: s.at, user: s.user, mine: s.user === me || undefined, ...(is || s.user === me ? { media: media.info(s.media), overlay: s.overlay || undefined, fx: s.fx } : {}) });
 export function view(l, me, all_) {
   const p = seat(l.id, me), who = inside(l.id), n = shots(l.id), is = !!l.opened && p?.state === 'in';
   const out = { id: l.id, name: l.name, by: card(user(l.owner)), mine: l.owner === me || undefined, opens: l.opens, opened: l.opened || undefined, shut: !!l.shut || undefined, in: p?.state === 'in', seen: !!p?.seen || undefined, asker: p?.asker ? card(user(p.asker)) : undefined, code: p?.state === 'in' && !l.opened ? l.code : undefined, n, size: who.length, at: l.created_at, day: l.opened && n ? val('SELECT MIN(at) FROM lamma_shots WHERE lamma=?', l.id) : undefined }; // day: when it was, which is not when it opened: that may be after midnight
@@ -70,4 +70,4 @@ export const list = (me) => all('SELECT l.* FROM lamma_people p JOIN lammas l ON
 export const friendsOf = (me, ids) => (Array.isArray(ids) ? ids : []).map(Number).filter((x) => Number.isInteger(x) && x !== me && areFriends(me, x)).slice(0, 60);
 
 
-media.allow('lamma', (u, ref) => { const s = one('SELECT lamma FROM lamma_shots WHERE id=?', ref), l = s && fresh(find(s.lamma)); return !!l?.opened && seat(l.id, u.id)?.state === 'in'; });
+media.allow('lamma', (u, ref) => { const s = one('SELECT lamma,user FROM lamma_shots WHERE id=?', ref), l = s && fresh(find(s.lamma)); return !!l && (!!l.opened || s.user === u.id) && seat(l.id, u.id)?.state === 'in'; });

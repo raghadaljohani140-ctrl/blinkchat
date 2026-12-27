@@ -42,7 +42,7 @@ POST('/api/lamma/:id/ask', { ...F, limit: [60, 600] }, (c) => { const { l } = mi
 POST('/api/lamma/:id/seen', F, (c) => { const { l } = mineIn(c); if (l.opened) run('UPDATE lamma_people SET seen=COALESCE(seen,?) WHERE lamma=? AND user=?', now(), l.id, c.me); return { ok: true }; });
 // a picture was taken of the screen, or it is being filmed, in one that nothing is to leave (peek.js): everybody in it is told who it was
 POST('/api/lamma/:id/shot', { ...F, limit: [20, 600] }, (c) => { const { l } = mineIn(c); if (l.shut && l.opened) for (const u of inside(l.id)) if (u !== c.me) note(u, 'lamma', { actor: c.me, title: `${c.user.name} ${c.body.film ? 'يسجّل الشاشة' : 'التقط صورة للشاشة'}`, body: `في لمّة «${l.name}»`, link: `/lamma/${l.id}` }); return { ok: true }; });
-// what somebody took. It may come late, from a place without a network: what counts is when it was taken. As long as the gathering is shut the answer says no more than that it is there
+// what somebody took. It may come late, from a place without a network: what counts is when it was taken. The answer says no more than that it is there
 POST('/api/lamma/:id/shots', { ...F, limit: [300, 3600] }, (c) => {
   const { l } = mineIn(c), t = int(c.body.at, l.created_at, now(), now()), cid = text(c.body.cid, 40, { min: 4, name: 'اللقطة' }), had = one('SELECT id FROM lamma_shots WHERE lamma=? AND user=? AND cid=?', l.id, c.me, cid); if (had) return { id: had.id, again: true };
   if (l.opened && (t > l.opened || now() - l.opened > 7 * DAY)) fail(409, 'opened', 'فُتحت اللمّة، ولم تعد تستقبل لقطات'); if (val('SELECT COUNT(*) FROM lamma_shots WHERE lamma=? AND user=?', l.id, c.me) >= S().lamma.shots) fail(409, 'enough', `وصلت إلى حدك: ${S().lamma.shots} لقطة`);
