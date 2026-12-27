@@ -20,7 +20,7 @@ export function HeartBtn({ s, line, bare }) { // line: an empty heart as long as
 }
 export function PassBtn({ s }) {
   const on = !!s.passed, k = useTurns(on);
-  return <button className={cx('b-pass', on && 'on')} aria-label="إعادة نشر" aria-pressed={on} onClick={() => repost(s)}><span className="hb"><PiRepeatBold key={k} className={cx(k > 0 && 'turn')} /></span><small>{n(s.reposts)}</small></button>;
+  return <button className={cx('b-pass', on && 'on')} aria-label="إعادة نشر" aria-pressed={on} onClick={() => repost(s)}><span className="hb"><PiRepeatBold key={k} className={cx(k > 0 && 'halfway')} /></span><small>{n(s.reposts)}</small></button>;
 }
 export const TalkBtn = ({ s, onClick }) => <button className="b-talk" aria-label="التعليقات" onClick={onClick}><span className="hb"><PiChatCircleFill />{s.news && <i className="newdot" />}</span><small>{n(s.comments)}</small></button>;
 export const SendBtn = ({ kind = 'story', x, url, text, onClick }) => { const send = () => openShare({ kind, ref: x.id, url, text }); return <button className="b-send" aria-label="مشاركة" onClick={onClick ? () => onClick(send) : send}><span className="hb"><PiShareFatFill /></span><small>{n(x.shares)}</small></button>; };

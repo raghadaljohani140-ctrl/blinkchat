@@ -1,13 +1,14 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { PiWifiSlashBold, PiWrenchBold, PiDeviceMobileBold, PiBellBold, PiEnvelopeBold, PiXBold, PiExportBold, PiPlusSquareBold, PiArrowClockwiseBold } from 'react-icons/pi';
-import { Btn, Empty, Face, IconBtn, Layers, Logo, closeSheets, oops, sheet, toast } from '../shared/ui.jsx';
+import { Btn, Empty, Face, IconBtn, Layers, Logo, Spin, closeSheets, oops, sheet, toast } from '../shared/ui.jsx';
 import { cx, isIOS, keep, native, standalone } from '../shared/util.js';
 import '../shared/start.js';
 import { app, boot, bus, paint, unreadChats } from './state.js';
 import { api } from '../shared/api.js';
 import { Pager, Stack, go, home, nav, openLink, tab } from './nav.jsx';
 import { appCam, seeThrough } from './lens.js';
+import './album.js';
 import { TabBar } from './bits.jsx';
 import { Auth } from './auth.jsx';
 import { Blinks, Explore, Liked, SoundPage, Tag } from './home.jsx';
@@ -65,6 +66,8 @@ function Tips() { // gentle suggestions after sign-in: the address that brings a
   const get = app.use((s) => isIOS && !native && s.config?.app?.ios), [t, set] = useState(null), prompt = useRef(null); useEffect(() => { const h = (e) => { e.preventDefault(); prompt.current = e; }; addEventListener('beforeinstallprompt', h); const x = setTimeout(async () => { const off = keep.get('tips', {}), { me } = app.get(); if (me && !me.email && Date.now() - (off.mailat || 0) > 3 * 864e5) set('mail'); else if (!standalone() && !off.home && (isIOS || prompt.current) && 'ontouchstart' in window) set('home'); else if (!off.push && (native || ('Notification' in window && Notification.permission === 'default')) && (!isIOS || standalone()) && !(await pushState())) set('push'); }, 9000); return () => { removeEventListener('beforeinstallprompt', h); clearTimeout(x); }; }, []); const { stack, tab: at } = nav.use(); if (!t || stack.length || ['camera', 'explore'].includes(at) || document.querySelector('.page.on .around')) return null; const close = () => { keep.set('tips', { ...keep.get('tips', {}), ...(t === 'mail' ? { mailat: Date.now() } : { [t]: 1 }) }); set(null); };
   return <div className="tipbar">{t === 'mail' ? <><PiEnvelopeBold /><span><b>أضف بريدك الإلكتروني</b><small>به تستعيد حسابك إذا نسيت كلمة المرور</small></span><Btn cls="small gold" onClick={() => { close(); go('settings', { page: 'account' }); }}>إضافة</Btn></> : t === 'home' && get ? <><PiDeviceMobileBold /><span><b>نزّل تطبيق الآيفون</b><small>كاميرته أسرع، وتصلك الإشعارات</small></span><a className="btn small gold" href={get} target="_blank" rel="noopener" onClick={close}><span>تنزيل</span></a></> : t === 'home' ? <><PiDeviceMobileBold /><span><b>أضف BLINKCHAT إلى شاشتك</b><small>{isIOS ? 'يفتح مثل التطبيقات وتصلك الإشعارات' : 'يفتح أسرع ودون متصفح'}</small></span><Btn cls="small gold" onClick={async () => { if (prompt.current) { prompt.current.prompt(); close(); } else sheet(() => <div className="report"><h3>الإضافة إلى الشاشة الرئيسية</h3><ol className="ol"><li>اضغط زر المشاركة <PiExportBold /> أسفل سفاري.</li><li>مرّر للأسفل واختر «إضافة إلى الشاشة الرئيسية» <PiPlusSquareBold />.</li><li>اضغط «إضافة»، وافتح التطبيق من الأيقونة.</li></ol></div>); }}>كيف؟</Btn></> : <><PiBellBold /><span><b>حتى لا تفوتك رسائل أصدقائك</b><small>فعّل الإشعارات على هذا الجهاز</small></span><Btn cls="small gold" onClick={async () => { try { await pushOn(); toast('تم تفعيل الإشعارات'); } catch (e) { oops(e); } close(); }}>تفعيل</Btn></>}<IconBtn label="إخفاء" onClick={close}><PiXBold /></IconBtn></div>;
 }
+// a video out of the album is made ready: its picture is there meanwhile, and how far that is. The cross gives it up (album.js)
+function Preparing() { const s = app.use((x) => x.prep); if (!s) return null; return <div className="prepv" data-pic={s.pic ? (s.wide ? 'wide' : 'tall') : undefined} role="status">{s.pic && <img src={s.pic} alt="" />}{s.film ? <div className="prep"><span>نجهّز الفيديو</span><b>{Math.round(s.p * 100)}%</b></div> : <div className="center abs"><Spin big /></div>}{s.pic && <IconBtn label="إلغاء" onClick={s.stop}><PiXBold /></IconBtn>}</div>; }
 function Sending() { const s = app.use((x) => x.sending); if (!s) return null; return <div className={cx('sendingbar', s.bad && 'bad')}>{s.bad ? <><span>لم تُرسل: {s.bad}</span><button onClick={s.again}>إعادة المحاولة</button><button aria-label="إلغاء" onClick={() => app.set({ sending: null })}><PiXBold /></button></> : <><span>جارٍ الإرسال {Math.round(s.p * 100)}%</span><i><u style={{ width: `${s.p * 100}%` }} /></i></>}</div>; }
 const paper = /^\/(privacy|terms|rewards|prizes)\/?$/.exec(location.pathname)?.[1]; // these two are open to everybody, signed in or not
 function Root() {
@@ -77,7 +80,7 @@ function Root() {
   if (paper) return <main className="home"><div className="screen"><header className="bar"><span /><div className="bar-t"><h1>{legalTitle(paper)}</h1></div><span /></header><div className="body pad"><Legal page={paper} /></div></div></main>;
   if (err) return <div className="boot"><Logo h={34} /><Empty icon={<PiWifiSlashBold />} title={err.message}><Btn onClick={start}>إعادة المحاولة</Btn></Empty></div>; if (me === undefined) return <div className="boot splash" role="img" aria-label="BLINKCHAT"><Face cls="alive" /></div>;
   if (config?.maintenance.on && !me?.admin) return <div className="boot"><Logo h={34} /><Empty icon={<PiWrenchBold />} title="التطبيق تحت الصيانة" text={config.maintenance.message}><Btn cls="soft" onClick={start}>تحديث</Btn></Empty></div>; if (!me) return <><Auth /><Layers /></>;
-  return <><main className={cx('home', stack.length > 0 && 'covered')}><Pager pages={PAGES} /><TabBar /></main><Stack screens={SCREENS} /><Sending />{newBuild && <button className="offline new" onClick={() => location.reload()}><PiArrowClockwiseBold />تحديث جديد، اضغط للتحديث</button>}<Tips /><Congrats /><CallView /><Layers /></>;
+  return <><main className={cx('home', stack.length > 0 && 'covered')}><Pager pages={PAGES} /><TabBar /></main><Stack screens={SCREENS} /><Sending /><Preparing />{newBuild && <button className="offline new" onClick={() => location.reload()}><PiArrowClockwiseBold />تحديث جديد، اضغط للتحديث</button>}<Tips /><Congrats /><CallView /><Layers /></>;
 }
 // a notification or a link tapped on the iPhone. false: not now, and the app asks again
 window.blinkSaved = () => toast('تم الحفظ في صورك'); window.blinkNew = () => app.set({ newBuild: true });
