@@ -74,11 +74,7 @@ final class Video {
         let end = CMTimeGetSeconds(v.timeRange.end), start = max(0, min(from, end - 0.3)), stop = to > start ? min(to, end) : end
         let range = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600), end: CMTime(seconds: stop, preferredTimescale: 600))
         guard (try? nv.insertTimeRange(range, of: v, at: .zero)) != nil else { done(["err": "lost"]); return }
-        // A phone held upright films lying down and says how the pictures are to be turned. A composition turns the pictures, but its frame stays as wide as the first one says: an upright video
-        // came out half black, with its lower half gone (28 December 2026). So the frame is told what it looks like once it is turned, and the pictures begin at its corner
-        let turn = v.preferredTransform, box = CGRect(origin: .zero, size: v.naturalSize).applying(turn)
-        nv.preferredTransform = turn.concatenating(CGAffineTransform(translationX: -box.minX, y: -box.minY))
-        s.naturalSize = CGSize(width: abs(box.width), height: abs(box.height))
+        nv.preferredTransform = v.preferredTransform
         var voice = false
         if !mute, let e = a.tracks(withMediaType: .audio).first, let ne = s.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) { voice = (try? ne.insertTimeRange(range, of: e, at: .zero)) != nil }
         if speed != 1 { s.scaleTimeRange(CMTimeRange(start: .zero, duration: s.duration), toDuration: CMTimeMultiplyByFloat64(s.duration, multiplier: 1 / speed)) }
@@ -86,7 +82,6 @@ final class Video {
         if tune != nil && mix == nil { done(["err": "sound"]); return }
         let out = Video.temp("mp4"), rows = dye?.count == 12 ? dye : nil, sheet = over.flatMap { CIImage(data: $0, options: [.colorSpace: NSNull()]) }
         let look = rows == nil && sheet == nil ? AVMutableVideoComposition(propertiesOf: s) : AVMutableVideoComposition(asset: s) { r in r.finish(with: Video.painted(r.sourceImage, rows, sheet), context: Video.ink) }
-        look.renderSize = s.naturalSize
         look.frameDuration = CMTime(value: 1, timescale: 30)                      // twice as fast is not twice as many pictures
         guard let e = AVAssetExportSession(asset: s, presetName: AVAssetExportPreset1920x1080) else { done(["err": "busy"]); return }
         e.outputURL = out
