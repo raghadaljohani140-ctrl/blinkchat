@@ -148,7 +148,7 @@ POST('/api/messages/:id/save', (c) => {
 POST('/api/snaps', { flag: 'snaps', limit: [40, 60] }, (c) => {
   const b = c.body, f = media.take(c, b.media, ['image', 'video']), o = media.take(c, b.overlay, ['image'], { optional: true });
   const mode = oneOf(b.mode, ['once', 'replay', 'keep'], 'replay'); if (mode === 'keep' && !isPlus(c.user)) fail(402, 'plus', 'حفظ اللقطة في المحادثة ضمن BLINKCHAT PLUS');
-  const meta = { kind: f.kind, mode, secs: oneOf(Number(b.secs) || 0, [0, 3, 5, 10], 0), fx: fxRule(c.user, b.fx), overlay: o?.id || undefined }, snd = useOf(c, b.sound); if (snd) meta.sound = { id: snd.id, at: snd.at, in: f.kind === 'video' ? snd.inside : 0, media: snd.s.media }; meta.spots = spotsIn(b.spots, snd) || undefined;
+  const meta = { kind: f.kind, mode, secs: oneOf(Number(b.secs) || 0, [0, 3, 5, 10], 0), fx: fxRule(c.user, b.fx), overlay: o?.id || undefined }, snd = useOf(c, b.sound); if (snd) meta.sound = { id: snd.id, at: snd.at, in: f.kind === 'video' ? snd.inside : 0, media: snd.s.media }; meta.spots = spotsIn(b.spots, snd, c.me) || undefined;
   const list = [...targets(c)]; if (!list.length) bad('اختر من ترسل له');
   const out = [];
   for (const id of list) { const v = one('SELECT * FROM convs WHERE id=?', id); if (v.kind === 'dm') mayMessage(c.me, otherOf(v, c.me)); out.push(post(id, c.me, { kind: 'snap', mediaId: f.id, meta }).conv); }
