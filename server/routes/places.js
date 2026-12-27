@@ -19,10 +19,11 @@ GET('/api/map/friends', { flag: 'map' }, (c) => {
   for (const id of friendIds(c.me)) {
     const l = one('SELECT * FROM locations WHERE user=? AND at>?', id, now() - DAY); if (!l) continue;
     const u = user(id), p = prefs(u).privacy; if (u.state !== 'active') continue;
-    if (p.location === 'friends' || (p.location === 'best' && isBest(id, c.me)) || (p.location === 'custom' && p.people.includes(c.me))) out.push({ user: card(u), lat: l.lat, lng: l.lng, at: l.at, icon: isPlus(u) ? prefs(u).mapIcon : '', online: online(id) && shown(u) });
+    if (p.location === 'friends' || (p.location === 'best' && isBest(id, c.me)) || (p.location === 'custom' && p.people.includes(c.me))) out.push({ user: card(u), fig: u.figure || undefined, small: (u.figure && one('SELECT thumb FROM media WHERE id=?', u.figure)?.thumb === 2) || undefined, lat: l.lat, lng: l.lng, at: l.at, icon: isPlus(u) ? prefs(u).mapIcon : '', online: online(id) && shown(u) });
   }
   const mine = one('SELECT lat,lng,at FROM locations WHERE user=?', c.me);
-  return { list: out, mode: prefs(c.user).privacy.location, mine: mine || null };
+  const p = prefs(c.user).privacy, seen = p.location === 'ghost' ? 0 : friendIds(c.me).filter((id) => p.location === 'friends' || (p.location === 'best' ? isBest(c.me, id) : p.people.includes(id))).length;
+  return { list: out, mode: p.location, seen, mine: mine || null };
 });
 POST('/api/map/me', { flag: 'map', limit: [60, 600] }, (c) => {
   if (prefs(c.user).privacy.location === 'ghost') { run('DELETE FROM locations WHERE user=?', c.me); return { shared: false }; }

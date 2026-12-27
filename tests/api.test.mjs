@@ -1,3 +1,4 @@
+import { crc32, deflateSync } from 'node:zlib';
 import test, { after, before } from 'node:test'; import assert from 'node:assert/strict'; import http from 'node:http'; import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Client, befriend, join, jpeg, mp4, startServer } from './helper.mjs';
@@ -267,6 +268,14 @@ test('memories stay inside the space of the plan', async () => { const f = await
 test('map: nobody sees me until I choose', async () => {
   eq((await a.ok(a.post('/api/map/me', { lat: 24.47, lng: 39.61 }))).shared, false); eq((await b.get('/api/map/friends')).list.length, 0); await a.ok(a.patch('/api/me/prefs', { privacy: { location: 'friends' } })); await a.ok(a.post('/api/map/me', { lat: 24.47, lng: 39.61, acc: 9 })); eq((await b.get('/api/map/friends')).list[0].user.username, 'saud');
   await a.ok(a.patch('/api/me/prefs', { privacy: { location: 'custom', people: [c.id] } })); eq((await b.get('/api/map/friends')).list.length, 0); eq((await c.get('/api/map/friends')).list.length, 1); await a.ok(a.patch('/api/me/prefs', { privacy: { location: 'ghost' } })); eq(ask('SELECT COUNT(*) n FROM locations').n, 0);
+});
+test('map: the character stands there, small, and whoever may see it changes at once', async () => {
+  const png = (w, h) => { const part = (t, d) => { const b = Buffer.concat([Buffer.from(t), d]), l = Buffer.alloc(4), k = Buffer.alloc(4); l.writeUInt32BE(d.length); k.writeUInt32BE(crc32(b) >>> 0); return Buffer.concat([l, b, k]); }, i = Buffer.alloc(13); i.writeUInt32BE(w, 0); i.writeUInt32BE(h, 4); i.set([8, 6, 0, 0, 0], 8); return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part('IHDR', i), part('IDAT', deflateSync(Buffer.alloc((w * 4 + 1) * h, 7))), part('IEND', Buffer.alloc(0))]); };
+  const [m, n, o] = [a, c, b]; // friends of one another since the beginning
+  const f = await m.upload(png(60, 120)); const t = await fetch(`${S.base}/api/media/${f.id}/thumb`, { method: 'POST', headers: { cookie: m.cookie, 'x-blink': '1', 'content-type': 'image/png', origin: S.base }, body: png(14, 30) }); eq(t.status, 200, await t.clone().text()); await m.ok(m.patch('/api/me', { figure: f.id }));
+  const small = await fetch(`${S.base}/media/${f.id}/thumb`, { headers: { cookie: n.cookie } }); eq(small.status, 200); eq(small.headers.get('content-type'), 'image/png'); const j = await m.upload(jpeg()), no = await fetch(`${S.base}/api/media/${j.id}/thumb`, { method: 'POST', headers: { cookie: m.cookie, 'x-blink': '1', 'content-type': 'image/png', origin: S.base }, body: png(14, 30) }); eq(no.status, 400, 'a photo keeps a JPEG');
+  await m.ok(m.patch('/api/me/prefs', { privacy: { location: 'custom', people: [n.id] } })); await m.ok(m.post('/api/map/me', { lat: 24.47, lng: 39.61, acc: 9 })); const l = (await n.get('/api/map/friends')).list; eq(l.length, 1); eq(l[0].fig, f.id); eq(l[0].small, true); eq((await o.get('/api/map/friends')).list.length, 0); eq((await m.get('/api/map/friends')).seen, 1);
+  if (!o.ac) await o.listen(); o.events.length = 0; await m.ok(m.patch('/api/me/prefs', { privacy: { location: 'friends' } })); await o.wait((e) => e.t === 'moved'); eq((await m.get('/api/map/friends')).seen, 2); eq((await o.get('/api/map/friends')).list.length, 1); await m.ok(m.patch('/api/me/prefs', { privacy: { location: 'ghost' } })); eq((await m.get('/api/map/friends')).seen, 0); eq((await n.get('/api/map/friends')).list.length, 0);
 });
 let place;
 test('places: review before they appear, one review each, visits only on the spot', async () => {
