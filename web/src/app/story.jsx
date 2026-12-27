@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { WAY } from '../shared/lang.js';
 import { flushSync } from 'react-dom';
 import { PiDotsThreeBold, PiHeartFill, PiShareFatFill, PiEyeBold, PiMapPinFill, PiXBold, PiLinkSimpleBold, PiCaretUpBold } from 'react-icons/pi';
 import { api, media } from '../shared/api.js';
@@ -50,12 +51,12 @@ export function StoryView({ list, id, comments, active }) {
 export function useFinger({ deck, hold, step, has, up, turn }) {
   const p = useRef(null), busy = useRef(false), root = document.documentElement, put = (t, ms = 0) => { const e = deck.current; if (!e) return; e.style.transition = ms ? `transform ${ms}ms ${EASE}, border-radius ${ms}ms` : 'none'; e.style.transform = t; }, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const rest = async () => { put('none', 220); await sleep(230); if (p.current) return; put(''); root.classList.remove('peel'); nav.get().peel && nav.set({ peel: false }); };
-  const swing = async (d, way) => { busy.current = true; put(way === 'x' ? `translate3d(${d * 100}%,0,0)` : 'translate3d(0,-100%,0)', 240); await sleep(250); flushSync(() => turn(d)); put(''); busy.current = false; };
+  const swing = async (d, way) => { busy.current = true; put(way === 'x' ? `translate3d(${-WAY * d * 100}%,0,0)` : 'translate3d(0,-100%,0)', 240); await sleep(250); flushSync(() => turn(d)); put(''); busy.current = false; };
   const end = (e) => {
     const q = p.current; if (!q || e.pointerId !== q.id) return; p.current = null; clearTimeout(q.held); hold(false); const dx = e.clientX - q.x, dy = e.clientY - q.y, W = deck.current?.clientWidth || 1, [a, b] = [q.log[0], q.log.at(-1)], dt = b && b[0] - a[0], vx = dt > 0 ? (b[1] - a[1]) / dt : 0, vy = dt > 0 ? (b[2] - a[2]) / dt : 0;
     if (e.type === 'pointercancel') { if (q.way) rest(); return; }
-    if (!q.way) { if (Date.now() - q.t < 280) { touched(); const r = e.currentTarget.getBoundingClientRect(); step(e.clientX - r.left < r.width * 0.62 ? 1 : -1); } return; }
-    if (q.way === 'x') { const d = dx > 0 ? 1 : -1; if (Math.abs(dx) > W * 0.3 || (Math.abs(vx) > 0.35 && vx * dx > 0)) { if (has(d)) { swing(d, 'x'); return; } if (d > 0) { back(); return; } } rest(); return; }
+    if (!q.way) { if (Date.now() - q.t < 280) { touched(); const r = e.currentTarget.getBoundingClientRect(); step((WAY > 0 ? r.right - e.clientX : e.clientX - r.left) < r.width * 0.62 ? 1 : -1); } return; }
+    if (q.way === 'x') { const d = dx * WAY < 0 ? 1 : -1; if (Math.abs(dx) > W * 0.3 || (Math.abs(vx) > 0.35 && vx * dx > 0)) { if (has(d)) { swing(d, 'x'); return; } if (d > 0) { back(); return; } } rest(); return; }
     if (q.way === 'up') { if (dy < -90 || vy < -0.35) { if (has(1)) { swing(1, 'y'); return; } up(); } rest(); return; }
     if (dy > 110 || vy > 0.5) { put('translate3d(0,100%,0) scale(.8)', 220); busy.current = true; sleep(210).then(leave); } else rest();
   };
@@ -64,7 +65,7 @@ export function useFinger({ deck, hold, step, has, up, turn }) {
     onPointerMove: (e) => {
       const q = p.current; if (!q || e.pointerId !== q.id) return; const dx = e.clientX - q.x, dy = e.clientY - q.y; q.log.push([e.timeStamp, e.clientX, e.clientY]); if (q.log.length > 5) q.log.shift();
       if (!q.way) { if (Math.hypot(dx, dy) < 10) return; q.way = Math.abs(dx) > Math.abs(dy) ? 'x' : dy < 0 ? 'up' : 'down'; clearTimeout(q.held); hold(true); deck.current.dataset.way = q.way; if (q.way === 'down') { root.classList.add('peel'); nav.set({ peel: true }); } }
-      if (q.way === 'x') put(`translate3d(${has(dx > 0 ? 1 : -1) ? dx : dx * 0.3}px,0,0)`); else if (q.way === 'up') put(`translate3d(0,${dy < 0 ? (has(1) ? dy : dy * 0.3) : 0}px,0)`); else { const d = Math.max(0, dy); put(`translate3d(${dx * 0.6}px,${d}px,0) scale(${1 - Math.min(0.3, d / 1400)})`); }
+      if (q.way === 'x') put(`translate3d(${has(dx * WAY < 0 ? 1 : -1) ? dx : dx * 0.3}px,0,0)`); else if (q.way === 'up') put(`translate3d(0,${dy < 0 ? (has(1) ? dy : dy * 0.3) : 0}px,0)`); else { const d = Math.max(0, dy); put(`translate3d(${dx * 0.6}px,${d}px,0) scale(${1 - Math.min(0.3, d / 1400)})`); }
     },
     onPointerUp: end,
   }; const [same] = useState(() => { const g = (k) => (e) => f.current[k](e); return { onPointerDown: g('onPointerDown'), onPointerMove: g('onPointerMove'), onPointerUp: g('onPointerUp'), onPointerCancel: g('onPointerUp'), onContextMenu: (e) => e.preventDefault() }; }); return same;
@@ -84,7 +85,7 @@ const Slide = memo(function Slide({ s, group, i, active, live, near, got, held, 
     <div className="s-top"><Bars total={group.stories.length} i={i} t={t} /><div className="s-head"><button className="s-who" onClick={() => go('user', { name: s.user.username, from: s.id })}><Avatar u={s.user} s={38} ring="gold" /><span><b><Name u={s.user} /></b><small>{ago(s.at)}{s.boosted ? ' · معززة' : ''}</small></span></button><div className="s-act">{(video || s.sound) && <Sound on={snd} set={(v) => { soundOn = v; setS(v); }} />}<IconBtn label="خيارات" onClick={menu}><PiDotsThreeBold /></IconBtn><IconBtn label="إغلاق" onClick={back}><PiXBold /></IconBtn></div></div></div>
     <div className="s-side">{(s.public || mine) && <><HeartBtn s={s} />{s.talk && s.public && <TalkBtn s={s} onClick={talk} />}{s.public && <><PassBtn s={s} /><SendBtn x={s} url={`/s/${s.id}`} text={s.caption} onClick={(send) => while_(async () => send())} /></>}</>}</div>
     <div className="s-cap">{mine && s.refused && <Refusal after k={s.refused} secs={s.kind === 'video' && s.media.secs} />}{s.place && <button className="place" onClick={() => go('place', { id: s.place.id })}><PiMapPinFill />{s.place.name}</button>}{s.passed && <Why s={s} />}{s.prize && <WonTag p={s.prize} />}{s.caption && <p><Words text={s.caption} /></p>}<SoundTag s={under(s)} />{mine && went(s).length > 0 && <small className="went">{went(s).map(([k, l, I]) => <span key={k}><I />{l}</span>)}</small>}</div></div>
-    <div className="s-foot">{mine ? <button className="seenby" onClick={viewers}><PiCaretUpBold /><PiEyeBold />{s.views ? `شاهدها ${plural(s.views, 'شخص', 'شخصان', 'أشخاص', 'شخص')}` : 'لم يشاهدها أحد بعد'}</button> : <form className="replybar" onSubmit={reply}><input value={txt} onChange={(e) => setT(e.target.value)} onFocus={() => setF(true)} onBlur={() => setF(false)} placeholder={`ردّ على ${s.user.name}...`} maxLength={500} enterKeyHint="send" />{txt.trim() ? <IconBtn label="إرسال" onPointerDown={(e) => e.preventDefault()} onClick={reply}><Arrow /></IconBtn> : !s.public && <HeartBtn s={s} line bare />}</form>}</div></div>;
+    <div className="s-foot">{mine ? <button className="seenby" onClick={viewers}><PiCaretUpBold /><PiEyeBold />{s.views ? `شاهدها ${plural(s.views, 'شخص واحد', 'شخصان', 'أشخاص', 'شخصًا')}` : 'لم يشاهدها أحد بعد'}</button> : <form className="replybar" onSubmit={reply}><input value={txt} onChange={(e) => setT(e.target.value)} onFocus={() => setF(true)} onBlur={() => setF(false)} placeholder={`ردّ على ${s.user.name}...`} maxLength={500} enterKeyHint="send" />{txt.trim() ? <IconBtn label="إرسال" onPointerDown={(e) => e.preventDefault()} onClick={reply}><Arrow /></IconBtn> : !s.public && <HeartBtn s={s} line bare />}</form>}</div></div>;
 });
 const AdSlide = memo(function AdSlide({ a, active, near, got, held, h, onNext }) {
   const [busy, setB] = useState(true), video = a.media?.kind === 'video', run = active && !held && !busy, [t, setT] = useClock(video ? 0 : 7, run, onNext); useEffect(() => { if (!active) return undefined; const x = setTimeout(() => sawAd(a), 1000); return () => clearTimeout(x); }, [active]);

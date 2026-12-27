@@ -1,7 +1,8 @@
 // «نجوم بلينك» (server/lib/earn.js): there only for whom the owner has opened it, as a strip on their own page with the number of their stars. They come down when a month is over and
 // its income divided; a touch opens a small sheet where they become riyals
 import { useEffect, useState } from 'react';
-import { PiCaretLeftBold } from 'react-icons/pi';
+import {  } from 'react-icons/pi';
+import { Fwd } from '../shared/side.jsx';
 import { api } from '../shared/api.js';
 import { Btn, Field, In, Row, Star, Wait, sheet, toast, tryIt, useLoad } from '../shared/ui.jsx';
 import { cx, date, full, keep, plural, sar } from '../shared/util.js';
@@ -17,7 +18,7 @@ function useRun(to, from) {
 /** The strip: how many there are, and how many came since they last looked. */
 export function StarStrip() {
   const me = useMe(), key = 'stars' + me.id, [was] = useState(() => keep.get(key, me.stars)), v = useRun(me.stars, Math.min(was, me.stars)), more = me.stars - was; useEffect(() => { keep.set(key, me.stars); }, [me.stars]);
-  return <button className="starbar card" aria-label={`نجوم بلينك: ${full(me.stars)}`} onClick={openStars}><Star /><b>نجوم بلينك</b>{more > 0 && <em>+{full(more)}</em>}<strong>{full(v)}</strong><PiCaretLeftBold /></button>;
+  return <button className="starbar card" aria-label={`نجوم بلينك: ${full(me.stars)}`} onClick={openStars}><Star /><b>نجوم بلينك</b>{more > 0 && <em>+{full(more)}</em>}<strong>{full(v)}</strong><Fwd /></button>;
 }
 export const openStars = () => { sheet((close) => <Stars close={close} />); };
 function Stars({ close }) {

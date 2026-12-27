@@ -14,9 +14,10 @@ import { note } from './notify.js';
 import { blocked, owner, prefs, user } from './people.js';
 import { dm, member, post } from './chat.js';
 import { aiOn, answered, decide, thanks } from './robot.js';
+import { langOf, say as said_ } from './lang.js';
 
 const NAME = 'فريق بلينك', PIC = path.join(ROOT, 'server/host/hello.jpg'), GOT = 'وصلت رسالتك إلى فريق بلينك. نقرؤها ونرد عليك هنا.';
-let id = 0, sum = '';
+let id = 0; const sums = {};
 export const host = () => (id ||= one("SELECT id FROM users WHERE account='host' LIMIT 1")?.id || 0);
 export function hostUp() { // made once, and only after the owner has taken the name he wants
   if (host() || !owner()) return host();
@@ -25,20 +26,18 @@ export function hostUp() { // made once, and only after the owner has taken the 
   return id;
 }
 
-// the picture of the first snap: the owner's own, or the one that comes with the app. One file, whoever opens it
-export function helloPic() {
-  const own = S().hello.pic; if (own && media.onDisk(own)) return own;
-  sum ||= crypto.createHash('sha1').update(fs.readFileSync(PIC)).digest('hex').slice(0, 12);
-  const k = S().hostpic; if (k?.v === sum && media.onDisk(k.id)) return k.id;
-  const m = media.importFile(PIC, { w: 1080, h: 1920 }); media.relink(m, 'host', 1); save('hostpic', { id: m, v: sum }); return m;
+// the picture of the first snap: the owner's own, or the one that comes with the app, in the language of whoever gets it. One file, whoever opens it
+export function helloPic(l = 'ar') {
+  const own = S().hello.pic; if (own && media.onDisk(own)) return own; const en = l === 'en', file = en ? PIC.replace(/\.jpg$/, '.en.jpg') : PIC, k = en ? 'hostpic_en' : 'hostpic', v = (sums[k] ||= crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex').slice(0, 12)), kept = S()[k];
+  if (kept?.v === v && media.onDisk(kept.id)) return kept.id; const m = media.importFile(file, { w: 1080, h: 1920 }); media.relink(m, 'host', en ? 2 : 1); save(k, { id: m, v }); return m;
 }
 media.allow('host', (u) => !!u.admin_role);
 
 export function hello(uid, again = false) { // once for everybody; again: whoever writes the greeting looks at it
   const h = hostUp(), s = S(); if (!h || !s.flags.chat || !(s.hello.on || again)) return 0;
   const conv = dm(h, uid); if (!again && one('SELECT 1 FROM convs WHERE id=? AND last_id>0', conv)) return conv;
-  post(conv, h, { body: s.hello.text.replaceAll('{الاسم}', () => user(uid).name.trim().split(/\s+/)[0]), silent: true });
-  if (s.flags.snaps) post(conv, h, { kind: 'snap', mediaId: helloPic(), meta: { kind: 'image', mode: 'replay', secs: 0, fx: '' }, silent: true });
+  post(conv, h, { body: said_(s.hello.text, langOf(user(uid))).replaceAll('{الاسم}', () => user(uid).name.trim().split(/\s+/)[0]), silent: true });
+  if (s.flags.snaps) post(conv, h, { kind: 'snap', mediaId: helloPic(langOf(user(uid))), meta: { kind: 'image', mode: 'replay', secs: 0, fx: '' }, silent: true });
   return conv;
 }
 // words that nobody wrote after reading the chat: they do not make its messages look read
@@ -72,7 +71,7 @@ async function think(u, conv, k, b) {
 function settle(u, conv, k, r, live) { // r: what the robot has to say; nothing when it does not know, or when it is not its turn
   const t = one('SELECT * FROM tickets WHERE id=?', k); if (!t || t.state === 'closed') return; if (r?.reply) { say(conv, r.reply, { meta: { auto: true, hand: r.hand || undefined } }); count('robot', 1, dayOf()); }
   const wait = t.told > 0, need = !r || r.hand; run('UPDATE tickets SET auto=COALESCE(?,auto), note=?, urgent=MAX(urgent,?), told=?, state=?, handled_at=? WHERE id=?', r?.reply || null, r?.note || t.note, r?.urgent ? 1 : 0, wait ? t.told : need ? now() : 0, wait || need ? 'open' : r.done ? 'closed' : 'auto', wait || need ? null : now(), k);
-  if (!r && !wait && !live && !one('SELECT 1 FROM messages WHERE conv=? AND sender=? AND body=? AND created_at>?', conv, host(), GOT, now() - DAY)) say(conv, GOT, { silent: true });
+  const got = said_(GOT, langOf(u)); if (!r && !wait && !live && !one('SELECT 1 FROM messages WHERE conv=? AND sender=? AND body=? AND created_at>?', conv, host(), got, now() - DAY)) say(conv, got, { silent: true });
   const o = owner(); if (!o || (wait && !(r?.urgent && !t.urgent)) || !need) { if (o) emit(o.id, 'admin', { what: 'ticket' }); return; }
   emit(o.id, 'admin', { what: 'ticket' }); if (o.id !== u.id) note(o.id, 'system', { title: r?.urgent ? `عاجل: ${u.name} يحتاج إلى الفريق` : `كتب ${u.name} إلى فريق بلينك`, body: (r?.note || t.body).slice(0, 140), link: '/admin/tickets' });
 }

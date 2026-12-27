@@ -7,6 +7,8 @@ import { DAY, HOUR, dayOf, fold, log, now } from './util.js';
 import { S } from './settings.js';
 import * as media from './media.js';
 import { FACTS, HI, THANKS } from './facts.js';
+import { ENGLISH } from './facts.en.js';
+import { langOf, say } from './lang.js';
 import { note } from './notify.js';
 import { isPlus, owner } from './people.js';
 
@@ -15,13 +17,15 @@ export const HELLO = 'أهلًا بك في بلينك شات 👋 أنا الم�
 
 // ---- what it knows: the answers that come with the app, those that the panel changed or switched off, and the panel's own
 // what «بلينك» takes, in words, as the owner has set it
-const seconds = (n) => (n === 1 ? 'ثانية' : n === 2 ? 'ثانيتان' : `${n} ${n < 11 ? 'ثوانٍ' : 'ثانية'}`), terms = () => { const { secs, photos } = S().blink; return secs || !photos ? `«بلينك» يقبل المقاطع${secs ? ` التي مدتها ${seconds(secs)} فأكثر` : ' فقط'}${photos ? '' : '، ولا تُنشر فيه الصور'}. وما لا ينطبق عليه الشرط تظهر عليه علامة «مرفوض» لدى صاحبه ومعها السبب.` : ''; };
+const seconds = (n, en) => (en ? `${n} second${n === 1 ? '' : 's'}` : n === 1 ? 'ثانية' : n === 2 ? 'ثانيتان' : `${n} ${n < 11 ? 'ثوانٍ' : 'ثانية'}`), terms = (en) => { const { secs, photos } = S().blink; if (en) return secs || !photos ? `“Blink” takes clips${secs ? ` of ${seconds(secs, true)} or more` : ' only'}${photos ? '' : ', and photos can\'t be posted there'}. A clip that doesn\'t fit is marked “Not accepted” for its owner, with the reason.` : ''; return secs || !photos ? `«بلينك» يقبل المقاطع${secs ? ` التي مدتها ${seconds(secs)} فأكثر` : ' فقط'}${photos ? '' : '، ولا تُنشر فيه الصور'}. وما لا ينطبق عليه الشرط تظهر عليه علامة «مرفوض» لدى صاحبه ومعها السبب.` : ''; };
 // lib/prize.js looks after them; here only what everybody may know
-const cards = () => { const r = one("SELECT * FROM prize_rounds WHERE state='on' AND starts<=?1 AND ends>?1 ORDER BY id DESC LIMIT 1", now()); if (!r) return 'لا توجد جوائز حاليًا.'; const l = all('SELECT kind, amount, COUNT(*) AS n FROM prize_cards WHERE round=? GROUP BY kind, amount ORDER BY amount DESC', r.id).map((c) => `${{ gold: 'ذهبية', silver: 'فضية', bronze: 'برونزية' }[c.kind]} ${Number(c.amount / 100).toLocaleString('en-US')} ريال${c.n > 1 ? ` (${c.n} بطاقات)` : ''}`); return `توجد بطاقات مخبأة بين مقاطع «بلينك»: ${l.join('، ')}. انشر فيديو له موضوع على «بلينك» كالمعتاد، وإذا وقعت عليه بطاقة يظهر مقطعك بإطارها ويصلك إشعار. الدخول مجاني، ويُحسب أول مقطع لك في اليوم، ولمن أعمارهم 18 عامًا فأكثر. اضغط على اسم الجائزة تحت المقطع الفائز وستجد القوانين${cfg.siteUrl ? `، أو افتح ${cfg.siteUrl.replace(/^https?:\/\//, '')}/prizes` : ''}.`; };
-const riches = () => { const { worth, min } = S().earn, k = (n) => Number(n).toLocaleString('en-US'); return one("SELECT 1 FROM earners WHERE state='in'") ? `«نجوم بلينك» يفتحها فريق بلينك لحسابات يختارها، ولا تحتاج إلى طلب ولا تسجيل. إذا فُتحت لك يصلك إشعار وتجدها في ملفك: تصلك نجومك أول كل شهر على مشاهدات مقاطعك في «بلينك»، وكل ${k(worth)} نجمة بريال، وتحوّلها إلى حسابك البنكي إذا بلغت ${k(worth * min)} نجمة. يعتمد عدد النجوم على مشاهداتك ودخل التطبيق في الشهر، ولا يوجد مبلغ مضمون.` : 'لا يوجد ربح من المقاطع حاليًا.'; };
-export function facts(every = false) {
+const cards = (en) => { const r = one("SELECT * FROM prize_rounds WHERE state='on' AND starts<=?1 AND ends>?1 ORDER BY id DESC LIMIT 1", now()); if (!r) return say('لا توجد جوائز حاليًا.', en ? 'en' : 'ar'); const l = all('SELECT kind, amount, COUNT(*) AS n FROM prize_cards WHERE round=? GROUP BY kind, amount ORDER BY amount DESC', r.id).map((c) => `${{ gold: 'ذهبية', silver: 'فضية', bronze: 'برونزية' }[c.kind]} ${Number(c.amount / 100).toLocaleString('en-US')} ريال${c.n > 1 ? ` (${c.n} بطاقات)` : ''}`); const at = cfg.siteUrl ? cfg.siteUrl.replace(/^https?:\/\//, '') + '/prizes' : ''; if (en) return `There are cards hidden among the clips in “Blink”: ${all('SELECT kind, amount, COUNT(*) AS n FROM prize_cards WHERE round=? GROUP BY kind, amount ORDER BY amount DESC', r.id).map((c) => `${c.kind} SAR ${Number(c.amount / 100).toLocaleString('en-US')}${c.n > 1 ? ` (${c.n} cards)` : ''}`).join(', ')}. Post a video with a subject to “Blink” as usual. If a card lands on it, your clip wears its frame and you\'re notified. It\'s free, your first clip of the day counts, and it\'s for ages 18 and up. Tap the prize\'s name under the winning clip to see the rules${at && `, or open ${at}`}.`;
+  return `توجد بطاقات مخبأة بين مقاطع «بلينك»: ${l.join('، ')}. انشر فيديو له موضوع على «بلينك» كالمعتاد، وإذا وقعت عليه بطاقة يظهر مقطعك بإطارها ويصلك إشعار. الدخول مجاني، ويُحسب أول مقطع لك في اليوم، ولمن أعمارهم 18 عامًا فأكثر. اضغط على اسم الجائزة تحت المقطع الفائز وستجد القوانين${cfg.siteUrl ? `، أو افتح ${cfg.siteUrl.replace(/^https?:\/\//, '')}/prizes` : ''}.`; };
+const riches = (en) => { const { worth, min } = S().earn, k = (n) => Number(n).toLocaleString('en-US'); if (en) return one("SELECT 1 FROM earners WHERE state='in'") ? `The Blink team opens “Blink Stars” for accounts it chooses. There\'s no request or sign-up. If it opens for you, you\'re notified and you find it in your profile: you get stars at the start of each month for the views of your clips in “Blink”. ${k(worth)} stars are worth SAR 1, and you can transfer them to your bank account once you have ${k(worth * min)} stars. The number depends on your views and the app\'s income that month, and no amount is guaranteed.` : 'Clips don\'t earn anything right now.';
+  return one("SELECT 1 FROM earners WHERE state='in'") ? `«نجوم بلينك» يفتحها فريق بلينك لحسابات يختارها، ولا تحتاج إلى طلب ولا تسجيل. إذا فُتحت لك يصلك إشعار وتجدها في ملفك: تصلك نجومك أول كل شهر على مشاهدات مقاطعك في «بلينك»، وكل ${k(worth)} نجمة بريال، وتحوّلها إلى حسابك البنكي إذا بلغت ${k(worth * min)} نجمة. يعتمد عدد النجوم على مشاهداتك ودخل التطبيق في الشهر، ولا يوجد مبلغ مضمون.` : 'لا يوجد ربح من المقاطع حاليًا.'; };
+export function facts(every = false, en = false) {
   const r = S().robot, bar = S().flags.lamma && S().flags.lambar, own = Array.isArray(r.own) ? r.own : [], off = new Set(Array.isArray(r.off) ? r.off : []), mine = new Map(own.map((x) => [x.k, x]));
-  const l = [...own.filter((x) => !FACTS.some((f) => f.k === x.k)).map((x) => ({ ...x, own: true })), ...FACTS.filter((f) => !f.flag || S().flags[f.flag]).map((f) => (mine.has(f.k) ? { ...f, ...mine.get(f.k), changed: true } : f))].map((x) => ({ ...x, a: x.a.replace('{شرط بلينك}', terms).replace('{نجوم بلينك}', riches).replace('{بلينكات الشهر}', cards).replace('{وين لمّة}', bar ? 'اضغط «لمّة»، آخر أيقونة على اليسار في الشريط السفلي' : 'من قسم المحادثات اختر «لمّة» من الأعلى').replace('{وين الخريطة}', bar ? 'من المحادثات اختر «الخريطة» من الأعلى' : 'آخر أيقونة على اليسار في الشريط السفلي').trim(), off: off.has(x.k) }));
+  const l = [...own.filter((x) => !FACTS.some((f) => f.k === x.k)).map((x) => ({ ...x, own: true })), ...FACTS.filter((f) => !f.flag || S().flags[f.flag]).map((f) => (mine.has(f.k) ? { ...f, ...mine.get(f.k), changed: true } : en ? { ...f, ...ENGLISH[f.k] } : f))].map((x) => ({ ...x, a: x.a.replace('{شرط بلينك}', () => terms(en)).replace('{نجوم بلينك}', () => riches(en)).replace('{بلينكات الشهر}', () => cards(en)).replace('{وين لمّة}', say(bar ? 'اضغط «لمّة»، آخر أيقونة على اليسار في الشريط السفلي' : 'من قسم المحادثات اختر «لمّة» من الأعلى', en ? 'en' : 'ar')).replace('{وين الخريطة}', say(bar ? 'من المحادثات اختر «الخريطة» من الأعلى' : 'آخر أيقونة على اليسار في الشريط السفلي', en ? 'en' : 'ar')).trim(), off: off.has(x.k) }));
   return every ? l : l.filter((x) => !x.off);
 }
 
@@ -31,10 +35,12 @@ const stem = (w) => (w.length > 4 ? w.replace(/^(?:وال|بال|فال|كال|�
 const like = (p, m) => (m[0] === 'و' && m.length > 3 && !p.startsWith('و' + m[1] + m[2] + m[3]) && like(p, m.slice(1))) || p === m || (p.length > 3 && m.startsWith(p) && m.length - p.length < 4) || (m.length > 3 && p.startsWith(m) && p.length - m.length < 2);
 const heft = (l, said) => Math.max(0, ...l.map((p) => (p.every((w) => said.some((m) => like(w, m))) ? p.join('').length + p.length : 0)));
 const only = (words, text) => { let t = ` ${bare(text)} `; for (const w of `${words},والله,الله,يا,جدا,كثير,مره,طيب,اخوي,حبيبي,الغالي,فريق بلينك,بلينك`.split(',').map(bare).sort((a, b) => b.length - a.length)) t = t.replaceAll(` ${w} `, ' '); return t.trim().length < 3; }; // nothing but such words
-export function ready(text) {
-  const said = cut(text); if (!said.length) return null; const l = facts(), best = (x) => x.map((f) => ({ f, n: heft(phrases(f.w), said) })).filter((y) => y.n > 2).sort((a, b) => b.n - a.n)[0]?.f, f = best(l.filter((x) => x.urgent)) || best(l);
+/** l: the language of the app of whoever asks. Who writes in the other one is answered in that */
+export function ready(text, l_ = 'ar') {
+  const en = /[\u0600-\u06ff]/.test(text) ? false : /[a-z]{2}/i.test(text) ? true : l_ === 'en', lng = en ? 'en' : 'ar';
+  const said = cut(text); if (!said.length) return null; const l = facts(false, en), best = (x) => x.map((f) => ({ f, n: heft(phrases(f.w), said) })).filter((y) => y.n > 2).sort((a, b) => b.n - a.n)[0]?.f, f = best(l.filter((x) => x.urgent)) || best(l);
   if (f) return { k: f.k, reply: f.a, hand: !!f.hand, urgent: !!f.urgent, done: false, note: f.t };
-  if (only(THANKS, text)) return { k: 'thanks', reply: WELCOME, done: true }; if (only(HI, text) || only(`${HI},${THANKS}`, text)) return { k: 'hi', reply: HELLO };
+  if (only(THANKS, text)) return { k: 'thanks', reply: say(WELCOME, lng), done: true }; if (only(HI, text) || only(`${HI},${THANKS}`, text)) return { k: 'hi', reply: say(HELLO, lng) };
   return null;
 }
 export const thanks = (text) => only(THANKS, text);
@@ -76,12 +82,12 @@ const RULES = `أنت «المساعد الآلي» في فريق بلينك، �
 - done: true إذا قال إن مشكلته حُلّت أو اكتفى بالشكر. غير ذلك false.
 - note: سطر واحد للفريق بالعربية يلخص ما يريده المستخدم.`;
 const SHAPE = { type: 'object', properties: { reply: { type: 'string' }, hand: { type: 'boolean' }, urgent: { type: 'boolean' }, done: { type: 'boolean' }, note: { type: 'string' } }, required: ['reply', 'hand', 'urgent', 'done', 'note'], additionalProperties: false };
-const known = () => `${RULES}\n\nمعلومات التطبيق (السؤال ثم جوابه):\n${facts().map((f) => `س: ${f.t}\nج: ${f.a}${f.hand ? ' (hand = true)' : ''}`).join('\n\n')}`;
+const known = (en) => `${RULES}\n\nمعلومات التطبيق (السؤال ثم جوابه):\n${facts(false, en).map((f) => `س: ${f.t}\nج: ${f.a}${f.hand ? ' (hand = true)' : ''}`).join('\n\n')}`;
 const extra = () => { const t = String(S().robot.extra || '').trim(); return t ? `معلومات من الإدارة:\n${t}` : ''; };
 // a few things about the account that help with an answer; nothing that says who it is
 function about(u) {
   const d = one('SELECT agent FROM sessions WHERE user=? ORDER BY used_at DESC LIMIT 1', u.id), shop = one('SELECT state FROM merchants WHERE user=?', u.id)?.state, push = val('SELECT COUNT(*) FROM push_subs WHERE user=?', u.id), a = d?.agent || '';
-  return ['عن حسابه:', `- يستخدم ${/BlinkApp/.test(a) ? 'تطبيق الآيفون' : /Android/i.test(a) ? 'بلينك شات من المتصفح على الأندرويد' : /iPhone|iPad/i.test(a) ? 'بلينك شات من المتصفح على الآيفون' : 'بلينك شات من المتصفح'}.`, `- الإشعارات على أجهزته ${push ? 'مفعّلة' : 'غير مفعّلة'}.`, `- ${isPlus(u) ? 'مشترك في PLUS' : 'حساب عادي'}.`, shop && `- حساب تاجر، حالته: ${{ pending: 'بانتظار اعتماد الإدارة', live: 'معتمد', rejected: 'مرفوض', stopped: 'موقوف' }[shop] || shop}.`].filter(Boolean).join('\n');
+  return ['عن حسابه:', langOf(u) === 'en' && '- التطبيق عنده بالإنجليزية: سمِّ له الأزرار والصفحات بأسمائها الإنجليزية كما في المعلومات.', `- يستخدم ${/BlinkApp/.test(a) ? 'تطبيق الآيفون' : /Android/i.test(a) ? 'بلينك شات من المتصفح على الأندرويد' : /iPhone|iPad/i.test(a) ? 'بلينك شات من المتصفح على الآيفون' : 'بلينك شات من المتصفح'}.`, `- الإشعارات على أجهزته ${push ? 'مفعّلة' : 'غير مفعّلة'}.`, `- ${isPlus(u) ? 'مشترك في PLUS' : 'حساب عادي'}.`, shop && `- حساب تاجر، حالته: ${{ pending: 'بانتظار اعتماد الإدارة', live: 'معتمد', rejected: 'مرفوض', stopped: 'موقوف' }[shop] || shop}.`].filter(Boolean).join('\n');
 }
 // what the answer of the other side means for the owner, who reads it in the panel
 function why(st, t) {
@@ -108,7 +114,7 @@ async function claude(u, turns, state, signal) {
     const role = t.me ? 'assistant' : 'user'; if (messages[0]?.role === role) messages[0].content.unshift(...b); else messages.unshift({ role, content: b });
   }
   while (messages[0]?.role === 'assistant') messages.shift(); if (!messages.length || messages.at(-1).role !== 'user') return null;
-  const system = [{ type: 'text', text: known(), ...(now() - last < 5 * 60e3 ? { cache_control: { type: 'ephemeral' } } : {}) }, { type: 'text', text: [extra(), u && about(u), state].filter(Boolean).join('\n\n') || 'لا يوجد.' }], body = { model: MODEL, max_tokens: 2500, system, messages, output_config: { effort: 'low', format: { type: 'json_schema', schema: SHAPE } } };
+  const system = [{ type: 'text', text: known(langOf(u) === 'en'), ...(now() - last < 5 * 60e3 ? { cache_control: { type: 'ephemeral' } } : {}) }, { type: 'text', text: [extra(), u && about(u), state].filter(Boolean).join('\n\n') || 'لا يوجد.' }], body = { model: MODEL, max_tokens: 2500, system, messages, output_config: { effort: 'low', format: { type: 'json_schema', schema: SHAPE } } };
   let j; try { j = await call(body, signal); } catch (e) { if (!e.odd) throw e; log('robot', e.message); delete body.output_config; body.system = [...system, { type: 'text', text: 'أرجع كائن JSON واحدًا فقط، دون أي كلام قبله أو بعده، وفيه reply وhand وurgent وdone وnote.' }]; j = await call(body, signal); }
   const text = (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim(); if (!text || j.stop_reason === 'refusal') return null;
   let o; try { o = JSON.parse(text); } catch { try { o = JSON.parse(/\{[\s\S]*\}/.exec(text)[0]); } catch { o = j.stop_reason === 'max_tokens' ? null : { reply: text }; } } if (!o || typeof o.reply !== 'string') return null;
@@ -122,7 +128,7 @@ function failed(e) { // the ready answers take over; the owner hears of it once 
 // The one question that lib/host.js asks: what do we say, and does a person have to see it? Nothing back: nobody here knows.
 // said: what the person wrote since the last answer. state: something Claude should know about the conversation. often: how often it has answered this person today
 export async function decide({ u, turns, said, state = '', often = 0, signal }) {
-  const r = ready(said); if (r?.k === 'life' && !turns.some((t) => t.me && t.text === r.reply)) return { ...r, by: 'ready' }; // these words were weighed by people
+  const r = ready(said, langOf(u)); if (r?.k === 'life' && !turns.some((t) => t.me && t.text === r.reply)) return { ...r, by: 'ready' }; // these words were weighed by people
   if (aiOn() && often < 60) try { const a = await claude(u, turns, state, signal); if (a) { trouble = null; count('ai', 1, dayOf()); if (r?.urgent) a.hand = a.urgent = true; return { ...a, by: 'ai' }; } } catch (e) { if (signal?.aborted) throw e; failed(e); }
   return r && { ...r, by: 'ready' };
 }

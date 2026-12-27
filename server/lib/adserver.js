@@ -5,6 +5,9 @@ import { ageFrom, dayOf, fail, hmac, json, money, now, same } from './util.js';
 import { S } from './settings.js';
 import { card, isPlus, prefs, user } from './people.js';
 import { note } from './notify.js';
+import { say } from './lang.js';
+
+export const MORE = 'اعرف أكثر', button = (a) => (a.cta === MORE ? say(MORE) : a.cta); // what stands on the button of an ad when nobody wrote anything
 
 export const daysOf = (a) => Math.max(1, a.ends - a.starts + 1);
 export const dayBudget = (a) => (a.budget_kind === 'daily' ? a.budget : money(a.budget / daysOf(a)));
@@ -34,7 +37,7 @@ export function running(types) {
 export const token = (ad, me, d = dayOf()) => hmac(KEY, `ad|${ad}|${me}|${d}`).slice(0, 22);
 export function adView(a, me) {
   const p = a.place && one("SELECT id,name,stars,ratings,lat,lng,city,logo,cover,verified,phone FROM places WHERE id=? AND state='live'", a.place), o = user(a.owner);
-  return { id: a.id, type: a.type, title: a.title, body: a.body, kind: a.kind, media: info(a.media), category: a.category, cta: a.cta, url: a.url, by: card(o), own: a.owner === me || undefined, place: p || undefined, likes: a.likes, shares: a.shares, demo: !!o?.demo || undefined,
+  return { id: a.id, type: a.type, title: a.title, body: a.body, kind: a.kind, media: info(a.media), category: a.category, cta: button(a), url: a.url, by: card(o), own: a.owner === me || undefined, place: p || undefined, likes: a.likes, shares: a.shares, demo: !!o?.demo || undefined,
     liked: !!one('SELECT 1 FROM ad_likes WHERE ad=? AND user=?', a.id, me), saved: !!one('SELECT 1 FROM ad_saves WHERE ad=? AND user=?', a.id, me), alerts: !!one('SELECT 1 FROM ad_alerts WHERE merchant=? AND user=?', a.owner, me), t: token(a.id, me) };
 }
 // Ads lie between the clips, one after so many of them (the panel says how many). Whoever subscribes sees none but their own: who placed one finds it there

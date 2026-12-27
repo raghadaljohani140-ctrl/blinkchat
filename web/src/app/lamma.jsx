@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PiCameraBold, PiClockBold, PiCopyBold, PiDotsThreeBold, PiDownloadSimpleBold, PiEyeBold, PiEyeSlashBold, PiFlagBold, PiHashBold, PiLockOpenBold, PiPencilSimpleBold, PiPlayFill, PiPlusBold, PiShareNetworkBold, PiSignOutBold, PiTrashBold, PiUserBold, PiUserPlusBold, PiUserMinusBold, PiXBold } from 'react-icons/pi';
 import { api, del, put as patch } from '../shared/api.js';
 import { Arrow, Avatar, Back, Btn, Chips, Empty, Eyes, IconBtn, Name, Qr, Row, Seg, Spin, ask, oops, pick, recall, remember, sheet, toast, tryIt } from '../shared/ui.jsx';
-import { DAY, HOUR, MIN, buzz, clock, copy, cx, date, plural } from '../shared/util.js';
+import { EN } from '../shared/lang.js';
+import { DAY, HOUR, MIN, buzz, cap, clock, copy, cx, date, plural } from '../shared/util.js';
 import { app, bus, lamBar, lammaNews, loadLammas, me, playNote } from './state.js';
 import { back, go, leave as slip } from './nav.jsx';
 import { Shot, TabHead, Thumb, Under, share, wide } from './bits.jsx';
@@ -24,7 +25,7 @@ export const shotsWord = (k) => plural(k, 'لقطة واحدة', 'لقطتان',
 const two = (x) => String(x).padStart(2, '0');
 export function Count({ to, zero }) { // how long it still takes, down to the second
   const [now, set] = useState(Date.now()), end = useRef(zero); end.current = zero; useEffect(() => { const t = setInterval(() => set(Date.now()), 1000); return () => clearInterval(t); }, []); const ms = Math.max(0, to - now), over = ms === 0; useEffect(() => { if (over) end.current?.(); }, [over]);
-  const s = Math.ceil(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24; return <span className={cx('lamt', d > 0 && 'far')} role="timer">{d > 0 ? <em>{plural(d, 'يوم', 'يومان', 'أيام', 'يوم')}{h > 0 && ` و ${plural(h, 'ساعة', 'ساعتان', 'ساعات', 'ساعة')}`}</em> : <bdi dir="ltr">{two(h)}:{two(Math.floor(s / 60) % 60)}:{two(s % 60)}</bdi>}</span>;
+  const s = Math.ceil(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24; return <span className={cx('lamt', d > 0 && 'far')} role="timer">{d > 0 ? <em>{EN ? `${d}d${h > 0 ? ` ${h}h` : ''}` : `${plural(d, 'يوم', 'يومان', 'أيام', 'يومًا')}${h > 0 ? ` و${plural(h, 'ساعة', 'ساعتان', 'ساعات', 'ساعة')}` : ''}`}</em> : <bdi dir="ltr">{two(h)}:{two(Math.floor(s / 60) % 60)}:{two(s % 60)}</bdi>}</span>;
 }
 const Faces = ({ list, n, s = 30 }) => <span className="lamf">{list.slice(0, 5).map((u) => <Avatar key={u.id} u={u} s={s} />)}{n > 5 && <b><bdi dir="ltr">+{n - 5}</bdi></b>}</span>;
 
@@ -39,10 +40,10 @@ export function Lammas({ here, alone }) {
 }
 const tap = (fn) => ({ role: 'button', tabIndex: 0, onClick: fn, onKeyDown: (e) => e.key === 'Enter' && fn() });
 function Call({ l }) {
-  return <section className="lamcall"><button className="lamcall-t" onClick={() => go('lamma', { id: l.id })}><Avatar u={l.asker || l.by} s={54} ring="story" /><span><small>{(l.asker || l.by).name} يدعوك</small><b>{l.name}</b><small>{l.opened ? 'فُتحت' : hourOf(l.opens)}</small></span></button><div className="two"><Btn onClick={() => goIn(l)}>دخول</Btn><Btn cls="soft" onClick={() => no(l)}>لا، شكرًا</Btn></div></section>;
+  return <section className="lamcall"><button className="lamcall-t" onClick={() => go('lamma', { id: l.id })}><Avatar u={l.asker || l.by} s={54} ring="story" /><span><small>{(l.asker || l.by).name} يدعوك</small><b>{l.name}</b><small>{l.opened ? 'فُتحت' : cap(hourOf(l.opens))}</small></span></button><div className="two"><Btn onClick={() => goIn(l)}>دخول</Btn><Btn cls="soft" onClick={() => no(l)}>لا، شكرًا</Btn></div></section>;
 }
 const goIn = (l) => tryIt(async () => { const r = await api(`/api/lamma/${l.id}/in`, {}); remember('lamma' + l.id, r.lamma); loadLammas(); go('lamma', { id: l.id }); }), no = (l) => tryIt(async () => { await del(`/api/lamma/${l.id}/people/${me().id}`); loadLammas(); });
-const Shut = ({ l }) => <section className="lamc" {...tap(() => go('lamma', { id: l.id }))}><Eyes cls="lamc-e" /><div className="lamc-t"><b>{l.name}</b><Count to={l.opens} zero={() => setTimeout(loadLammas, 400)} /><small>{hourOf(l.opens)}</small></div><div className="lamc-b"><Faces list={l.people} n={l.size} />{l.n > 0 && <span>{shotsWord(l.n)}</span>}</div><button className="lamc-c" aria-label="التقط" onClick={(e) => { e.stopPropagation(); shoot(l); }}><PiCameraBold /></button></section>;
+const Shut = ({ l }) => <section className="lamc" {...tap(() => go('lamma', { id: l.id }))}><Eyes cls="lamc-e" /><div className="lamc-t"><b>{l.name}</b><Count to={l.opens} zero={() => setTimeout(loadLammas, 400)} /><small>{cap(hourOf(l.opens))}</small></div><div className="lamc-b"><Faces list={l.people} n={l.size} />{l.n > 0 && <span>{shotsWord(l.n)}</span>}</div><button className="lamc-c" aria-label="التقط" onClick={(e) => { e.stopPropagation(); shoot(l); }}><PiCameraBold /></button></section>;
 const Opened = ({ l }) => { const f = l.face || []; return <section className={cx('lamk', 'k' + Math.min(5, f.length))} {...tap(() => go('lamma', { id: l.id }))}><div className="lamk-p">{f.length ? f.map((s) => <Thumb key={s.id} m={s.media} fx={s.fx} overlay={s.overlay} />) : <Eyes open />}</div><div className="lamk-t"><b>{l.name}</b><small>{date(l.day || l.opened)}{l.n > 0 && ` · ${shotsWord(l.n)}`}</small></div>{!l.seen && l.n > 0 && <i className="lamk-n" title="جديدة" />}</section>; };
 /** A call in a chat. It says how the gathering is now, not how it was when somebody called. */
 export function LammaCard({ x }) { const l = app.use((s) => s.lammas?.find((y) => y.id === x.id)), t = l?.opens || x.opens, open = l ? !!l.opened : t <= Date.now(); return <button className="cardm lamm" onClick={() => go('lamma', { id: x.id, code: x.code })}><Eyes open={open} /><span><b>{l?.name || x.name}</b><small>{open ? 'فُتحت اللمّة' : `تُفتح ${hourOf(t)}`}</small></span></button>; }

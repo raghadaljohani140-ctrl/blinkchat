@@ -8,6 +8,7 @@ import { note } from '../lib/notify.js';
 import { mailOn, sendMail } from '../lib/mail.js';
 import { S } from '../lib/settings.js';
 import { info } from '../lib/media.js';
+import { say as put } from '../lib/lang.js';
 import { balance, begin, begins, closeMonths, covered, divide, doubts, ends, hand, iban, lately, monthName, monthOf, per, reach, riyals, short, stand, starsOf, takeAll, views, waiting } from '../lib/earn.js';
 import { audit, page, paged } from './admin.js';
 
@@ -22,7 +23,7 @@ export function earnTime() {
 // ---- in the app
 GET('/api/earn', (c) => {
   const n = starsOf(c.me), E = S().earn; if (n === undefined) notFound(); const on = mine(c.me).state === 'in';
-  return { stars: n, worth: E.worth, least: (on ? E.min : 1) * E.worth, months: all("SELECT month, n, ten FROM stars WHERE user=? AND kind='month' ORDER BY month DESC LIMIT 24", c.me).map((r) => ({ month: r.month, name: monthName(r.month), stars: r.n, ten: r.ten })), payouts: all('SELECT * FROM payouts WHERE user=? ORDER BY id DESC LIMIT 24', c.me).map(outView), last: one("SELECT holder, iban FROM payouts WHERE user=? AND state<>'rejected' ORDER BY id DESC LIMIT 1", c.me) || undefined };
+  return { stars: n, worth: E.worth, least: (on ? E.min : 1) * E.worth, months: all("SELECT month, n, ten FROM stars WHERE user=? AND kind='month' ORDER BY month DESC LIMIT 24", c.me).map((r) => ({ month: r.month, name: put(monthName(r.month)), stars: r.n, ten: r.ten })), payouts: all('SELECT * FROM payouts WHERE user=? ORDER BY id DESC LIMIT 24', c.me).map(outView), last: one("SELECT holder, iban FROM payouts WHERE user=? AND state<>'rejected' ORDER BY id DESC LIMIT 1", c.me) || undefined };
 });
 POST('/api/earn/out', { limit: [20, 3600] }, (c) => { // so many stars into riyals, to a bank account of their own. Nobody takes that back: the money may have left the bank already, and would then be asked for twice
   const E = S().earn, e = mine(c.me); if (starsOf(c.me) === undefined) notFound(); if ((ageFrom(c.user.birth) ?? 0) < 18) denied('التحويل لمن أعمارهم 18 عامًا فأكثر');

@@ -16,6 +16,7 @@ import { spotsIn, spotsOut } from '../lib/spots.js';
 import { watched } from '../lib/ten.js';
 import { phoneOf } from '../lib/auth.js';
 import { samePhone } from '../lib/earn.js';
+import { inLang, langOf, say } from '../lib/lang.js';
 
 export const FX = ['', 'warm', 'cool', 'gold', 'rose', 'mono', 'film', 'vivid', 'dusk', 'crisp', 'matte', 'latte', 'candy', 'snow', 'lawn', 'noir', 'olden', 'desert', 'night', 'royal', 'pearl']; // web/src/app/fx.js says what they look like
 export const PLUS_FX = ['desert', 'night', 'royal', 'pearl'];
@@ -115,14 +116,14 @@ POST('/api/chats/:id/people', (c) => {
   const { c: v } = groupAdmin(c), ids = [...new Set((Array.isArray(c.body.users) ? c.body.users : []).map(Number))].filter((x) => Number.isInteger(x) && areFriends(c.me, x) && !member(v.id, x));
   if (!ids.length) bad('اختر صديقًا واحدًا على الأقل');
   if (memberIds(v.id).length + ids.length > 100) bad('الحد 100 عضو في المجموعة');
-  for (const u of ids) { run('INSERT INTO members(conv,user,joined_at,cleared_id,read_id) VALUES(?,?,?,?,?)', v.id, u, now(), v.last_id, v.last_id); post(v.id, c.me, { kind: 'system', body: `أضاف ${c.user.name} ${user(u).name}` }); }
+  for (const u of ids) { run('INSERT INTO members(conv,user,joined_at,cleared_id,read_id) VALUES(?,?,?,?,?)', v.id, u, now(), v.last_id, v.last_id); post(v.id, c.me, { kind: 'system', body: `أضاف ${c.user.name}\u2063 ${user(u).name}` }); }
   return { ok: true };
 });
 DEL('/api/chats/:id/people/:user', (c) => {
   const id = int(c.params.user, 1, 1e12), leaving = id === c.me, { c: v } = leaving ? openConv(int(c.params.id, 1, 1e12), c.me) : groupAdmin(c);
   if (v.kind !== 'group' || !member(v.id, id)) notFound();
   if (!leaving && v.owner === id) denied('لا يمكنك إزالة منشئ المجموعة');
-  post(v.id, c.me, { kind: 'system', body: leaving ? `غادر ${c.user.name}` : `أزال ${c.user.name} ${user(id).name}`, silent: true });
+  post(v.id, c.me, { kind: 'system', body: leaving ? `غادر ${c.user.name}` : `أزال ${c.user.name}\u2063 ${user(id).name}`, silent: true });
   run('DELETE FROM members WHERE conv=? AND user=?', v.id, id); emit(id, 'conv', { conv: v.id, left: true });
   const left = all('SELECT user,role FROM members WHERE conv=? ORDER BY joined_at', v.id);
   if (!left.length) { for (const m of all('SELECT * FROM messages WHERE conv=?', v.id)) dropMedia(m); run('DELETE FROM convs WHERE id=?', v.id); } else if (!left.some((x) => x.role === 'admin')) run("UPDATE members SET role='admin' WHERE conv=? AND user=?", v.id, left[0].user);
@@ -132,7 +133,7 @@ POST('/api/chats/:id/people/:user/role', (c) => { const { c: v } = groupAdmin(c)
 
 // ---- single messages
 function openMsg(c) { const m = one('SELECT * FROM messages WHERE id=? AND deleted=0', int(c.params.id, 1, 1e15)), x = m && member(m.conv, c.me); if (!x || m.id <= x.cleared_id) notFound('الرسالة غير موجودة'); return m; }
-const again = (m) => { for (const u of memberIds(m.conv)) emit(u, 'upd', { conv: m.conv, msg: view(one('SELECT * FROM messages WHERE id=?', m.id), u) }); };
+const again = (m) => { for (const u of memberIds(m.conv)) inLang(langOf(user(u)), () => emit(u, 'upd', { conv: m.conv, msg: view(one('SELECT * FROM messages WHERE id=?', m.id), u) })); };
 DEL('/api/messages/:id', (c) => {
   const m = openMsg(c); if (m.sender !== c.me) denied('يمكنك حذف رسائلك فقط'); if (m.kind === 'system') denied();
   dropMedia(m); run("UPDATE messages SET deleted=1, body='', media=NULL, meta='{}' WHERE id=?", m.id); run('DELETE FROM saved_msgs WHERE msg=?', m.id); again(m); return { ok: true };
@@ -207,12 +208,12 @@ const endCall = (k, why, by) => {
   emit([x.from, x.to], 'call', { call: k, what: 'end', why });
   const secs = x.live ? Math.round((now() - x.live) / 1000) : 0;
   post(x.conv, x.from, { kind: 'call', meta: { video: x.video, secs, missed: !x.live, why }, silent: true });
-  if (!x.live && by !== x.to) push(x.to, { title: user(x.from).name, body: 'مكالمة فائتة', link: `/c/${x.conv}`, tag: 'call' + x.from, sound: null });
+  if (!x.live && by !== x.to) push(x.to, { title: user(x.from).name, body: say('مكالمة فائتة', langOf(user(x.to))), link: `/c/${x.conv}`, tag: 'call' + x.from, sound: null });
 };
 // The other phone rings even while the app is closed: the notification comes again as soon as its ringtone ends, until somebody answers or gives up
 function bell(k, again) {
   const x = calls.get(k); if (!x || x.live) return;
-  push(x.to, { title: user(x.from).name, body: x.video ? 'مكالمة فيديو واردة' : 'مكالمة صوتية واردة', link: `/call/${k}`, tag: 'call' + x.from, urgent: true, ttl: again ? 6 : 30, ring: true, sound: `ring-${prefs(user(x.to)).sound.ring}.wav` }, { again });
+  push(x.to, { title: user(x.from).name, body: say(x.video ? 'مكالمة فيديو واردة' : 'مكالمة صوتية واردة', langOf(user(x.to))), link: `/call/${k}`, tag: 'call' + x.from, urgent: true, ttl: again ? 6 : 30, ring: true, sound: `ring-${prefs(user(x.to)).sound.ring}.wav` }, { again });
   x.bell = setTimeout(() => bell(k, true), cfg.ringMs);
 }
 // A call that nobody ended: the phone closed the app, or both lost the network. It must not leave anybody «busy» until the server starts again.

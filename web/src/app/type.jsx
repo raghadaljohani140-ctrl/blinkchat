@@ -1,5 +1,6 @@
 // Writing on a picture, the way Snapchat does it: a touch anywhere on it opens the keyboard, the words lie on a strip across the picture, and a row
 // above the keyboard changes how they look. What is seen while writing is drawn the same way, at full size, into the picture (paint).
+import { EN, WAY } from '../shared/lang.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PiTextAlignCenterBold, PiTextAlignLeftBold, PiTextAlignRightBold } from 'react-icons/pi';
 import { IconBtn, keyed } from '../shared/ui.jsx';
@@ -39,7 +40,7 @@ export function layout(i) {
   const t = of(i), bar = strip(i); if (bar) { const px = t.px * i.s, L = wrap(i.v, font(t, px), W * STRAP); return { t, bar, L, px, lh: px * t.lh, w: W, h: L.length * px * t.lh + 14 }; }
   let px, L; for (const k of [1, 0.86, 0.74, 0.62]) { px = t.px * k; L = wrap(i.v, font(t, px), W * ROOM); if (L.length * px * t.lh < H * 0.37) break; } return { t, L, px, lh: px * t.lh, w: Math.max(...L.map((l) => wide_(l, font(t, px)))) + 64, h: L.length * px * t.lh + 2 * PAD };
 }
-const side = (a) => (a === 'start' ? 1 : a === 'end' ? -1 : 0); // Arabic begins on the right
+const side = (a) => (a === 'start' ? -WAY : a === 'end' ? WAY : 0), LINES = EN ? { start: 'left', end: 'right' } : { start: 'right', end: 'left' }; // Arabic begins on the right
 export function paint(ctx, i) { // in the middle of its own place, already turned and scaled
   const { t, bar, L, px, lh, w, h } = layout(i), glow = i.f === 'neon' && !back(i); ctx.font = font(t, px); ctx.fontKerning = 'normal'; ctx.direction = dirOf(i.v); ctx.textBaseline = 'alphabetic'; const d = side(i.a), x = (d * (bar ? W * STRAP : w - 64)) / 2; ctx.textAlign = d > 0 ? 'right' : d < 0 ? 'left' : 'center';
   if (bar) { ctx.fillStyle = back(i); ctx.fillRect(-W / 2, -h / 2, W, h); } else if (back(i)) { ctx.fillStyle = back(i); ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 26); ctx.fill(); }
@@ -47,7 +48,7 @@ export function paint(ctx, i) { // in the middle of its own place, already turne
   if (glow) { ctx.shadowColor = i.c; for (const b of [70, 34, 14]) { ctx.shadowBlur = b; line(); } ctx.shadowBlur = 6; ctx.shadowColor = '#fff'; ctx.fillStyle = mixed(i.c); } line();
 }
 const mixed = (c) => { const n = parseInt(c.slice(1), 16); return `rgb(${[n >> 16, (n >> 8) & 255, n & 255].map((x) => Math.round(255 - (255 - x) * 0.16)).join()})`; };
-const look = (i, px) => { const t = of(i), bg = back(i), neon = i.f === 'neon' && !bg; return { caretColor: ink(i), fontFamily: face(t), fontWeight: t.w, fontSize: px, lineHeight: t.lh, color: neon ? mixed(i.c) : ink(i), background: bg || undefined, textShadow: neon ? `0 0 ${px * 0.06}px #fff, 0 0 ${px * 0.18}px ${i.c}, 0 0 ${px * 0.42}px ${i.c}, 0 0 ${px * 0.8}px ${i.c}` : 'none', textAlign: { start: 'right', end: 'left' }[i.a] || 'center' }; };
+const look = (i, px) => { const t = of(i), bg = back(i), neon = i.f === 'neon' && !bg; return { caretColor: ink(i), fontFamily: face(t), fontWeight: t.w, fontSize: px, lineHeight: t.lh, color: neon ? mixed(i.c) : ink(i), background: bg || undefined, textShadow: neon ? `0 0 ${px * 0.06}px #fff, 0 0 ${px * 0.18}px ${i.c}, 0 0 ${px * 0.42}px ${i.c}, 0 0 ${px * 0.8}px ${i.c}` : 'none', textAlign: LINES[i.a] || 'center' }; };
 const NAMES = new RegExp(`(${AT})`); // where a name lies on the picture is asked of the page (editor.jsx)
 export const Written = ({ i }) => { const { L, px, bar } = layout(i); return <span className={cx('txt', bar ? 'strap' : back(i) && 'box')} dir={dirOf(i.v)} style={look(i, px)}>{L.map((l, q) => <span key={q} style={{ position: 'relative', top: lean(i).down * px }}>{l ? l.split(NAMES).map((w, k) => (k % 2 ? <i key={k} data-at={w.slice(1)} style={{ font: 'inherit' }}>{w}</i> : w)) : '\u00a0'}</span>)}</span>; };
 
@@ -59,7 +60,7 @@ export function Writer({ start, k, done }) {
   const middle = (behavior) => { const b = row.current, e = b?.querySelector('.on'); if (!e) return; const p = b.getBoundingClientRect(), q = e.getBoundingClientRect(); b.scrollBy({ left: q.left + q.width / 2 - p.left - p.width / 2, behavior }); };
   useEffect(() => { const e = r.current; e.focus({ preventScroll: true }); e.setSelectionRange(i.v.length, i.v.length); ready(Object.keys(TYPE).map((f) => ({ f }))).then(() => { set((x) => ({ ...x })); requestAnimationFrame(() => middle('instant')); }); }, []); useEffect(() => { middle('instant'); }, [dye, aim]); useEffect(() => { middle('smooth'); }, [i.f]);
   useLayoutEffect(() => { const e = r.current; e.style.height = '0'; e.style.height = `${e.scrollHeight - 2 * parseFloat(getComputedStyle(e).paddingTop)}px`; });
-  const end = () => done(i), style = (f) => { buzz('notch'); if (f === i.f) { set((x) => ({ ...x, on: !on(x) })); return; } up({ f }); if (f !== 'bar') keep.set('type', f); }, A = { start: PiTextAlignRightBold, end: PiTextAlignLeftBold }[i.a] || PiTextAlignCenterBold;
+  const end = () => done(i), style = (f) => { buzz('notch'); if (f === i.f) { set((x) => ({ ...x, on: !on(x) })); return; } up({ f }); if (f !== 'bar') keep.set('type', f); }, A = { left: PiTextAlignLeftBold, right: PiTextAlignRightBold }[LINES[i.a]] || PiTextAlignCenterBold;
   const words = (c) => set((x) => { const b = shade(x); return { ...x, c, inked: true, ...(b && { sh: clash(c, b) ? against(c) : x.f === 'bar' ? x.sh : b }) }; }), behind = (c) => up({ sh: c, on: true }), sh = aim === 'sh', now = sh ? bg : ink(i);
   return <div className={cx('textedit', bar && 'strip-on')} onPointerDown={(e) => { if (e.target === e.currentTarget || e.target.className === 'te-mid') { e.preventDefault(); end(); } }}>
     <div className="te-top"><IconBtn label="محاذاة النص" {...keyed(() => up({ a: i.a === 'start' ? 'end' : i.a === 'end' ? '' : 'start' }))}><A /></IconBtn><button className="te-ok" onClick={end}>تم</button></div>

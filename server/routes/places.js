@@ -10,6 +10,7 @@ import { S } from '../lib/settings.js';
 import { KIND, KINDS, WHOLE, daysText, onDay, onNow, pinOf, timed, today, weekday, whenText } from '../lib/when.js';
 import { canSee, storyView } from './stories.js';
 import { recount } from './auth.js';
+import { say } from '../lib/lang.js';
 
 export const CATS = ['cafe', 'restaurant', 'fastfood', 'sweets', 'shop', 'mall', 'hotel', 'fuel', 'gym', 'health', 'beauty', 'park', 'landmark', 'mosque', 'service', 'rest', 'other'];
 
@@ -63,7 +64,7 @@ GET('/api/places/box', { flag: 'map' }, (c) => {
   const n = num(c.query.n, -90, 90), s = num(c.query.s, -90, 90), e = num(c.query.e, -180, 180), w = num(c.query.w, -180, 180), cat = CATS.includes(c.query.cat) ? c.query.cat : '';
   const rows = all(`SELECT * FROM places WHERE state='live' AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? ${cat ? 'AND category=?' : ''} ORDER BY (featured_until>?) DESC, ratings DESC, id LIMIT 250`, s, n, w, e, ...(cat ? [cat] : []), now()), B = busy(), have = new Set(rows.map((p) => p.id));
   if (rows.length === 250) for (const id of B) if (!have.has(id)) { const p = one("SELECT * FROM places WHERE id=? AND state='live'", id); if (p && p.lat >= s && p.lat <= n && p.lng >= w && p.lng <= e && (!cat || p.category === cat)) rows.push(p); }
-  const d = dayOf(), best = new Map(); for (const o of all("SELECT o.* FROM offers o JOIN places p ON p.id=o.place WHERE o.state='live' AND p.state='live' AND o.starts<=? AND o.ends>=? AND p.lat BETWEEN ? AND ? AND p.lng BETWEEN ? AND ? ORDER BY o.percent, o.id LIMIT 3000", d, d - 1, s, n, w, e)) if (onNow(when(o))) best.set(o.place, pinOf(o));
+  const d = dayOf(), best = new Map(); for (const o of all("SELECT o.* FROM offers o JOIN places p ON p.id=o.place WHERE o.state='live' AND p.state='live' AND o.starts<=? AND o.ends>=? AND p.lat BETWEEN ? AND ? AND p.lng BETWEEN ? AND ? ORDER BY o.percent, o.id LIMIT 3000", d, d - 1, s, n, w, e)) if (onNow(when(o))) best.set(o.place, o.pin || say(pinOf(o)));
   return { list: rows.map((p) => ({ id: p.id, name: p.name, category: p.category, lat: p.lat, lng: p.lng, pin: best.get(p.id), featured: p.featured_until > now() || undefined, hot: B.has(p.id) || undefined, stars: Math.round(p.stars * 10) / 10 })), full: rows.length >= 250 };
 });
 GET('/api/places/mine', (c) => {
@@ -99,7 +100,7 @@ POST('/api/places', { flag: 'places', limit: [20, 86400] }, (c) => {
 });
 export function findPlace(c, id = c.params.id) { const p = one('SELECT * FROM places WHERE id=?', int(id, 1, 1e12)); if (!p || (p.state !== 'live' && p.added_by !== c.me && p.owner !== c.me && !can(c.user, 'places'))) notFound('المكان غير موجود'); return p; }
 const reviewView = (r, me, p) => ({ id: r.id, user: card(user(r.user)), stars: r.stars, body: r.body, media: json(r.media, []).map(media.info).filter(Boolean), reply: r.reply || undefined, replyAt: r.reply_at || undefined, at: r.created_at, mine: r.user === me || undefined, canReply: p?.owner === me || undefined });
-export const offerView = (o) => ({ id: o.id, title: o.title, details: o.details, percent: o.percent, code: o.code, media: o.media, ...when(o), pin: pinOf(o), kind: o.kind || undefined, on: o.state === 'live' && onNow(when(o)), fresh: o.created_at > now() - 7 * DAY || undefined, state: o.state === 'live' ? (o.ends < dayOf() ? 'ended' : o.starts > dayOf() ? 'soon' : 'live') : o.state });
+export const offerView = (o) => ({ id: o.id, title: o.title, details: o.details, percent: o.percent, code: o.code, media: o.media, ...when(o), pin: o.pin || say(pinOf(o)), kind: o.kind || undefined, on: o.state === 'live' && onNow(when(o)), fresh: o.created_at > now() - 7 * DAY || undefined, state: o.state === 'live' ? (o.ends < dayOf() ? 'ended' : o.starts > dayOf() ? 'soon' : 'live') : o.state });
 GET('/api/places/:id', { flag: 'places' }, (c) => {
   const p = findPlace(c), d = dayOf(), fr = new Set(friendIds(c.me));
   const visits = all('SELECT user, MAX(created_at) at FROM checkins WHERE place=? AND shared=1 GROUP BY user ORDER BY at DESC LIMIT 300', p.id).filter((v) => fr.has(v.user)).slice(0, 12).map((v) => ({ user: card(user(v.user)), at: v.at }));

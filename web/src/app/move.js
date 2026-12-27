@@ -1,5 +1,6 @@
 // Pages that move with the finger: the row of the five sections, a page that is drawn away to go back, and a page pulled down for news.
 // The phone moves whatever it can by itself (scrolling that stops at each page), which stays smooth even while something is loading.
+import { WAY } from '../shared/lang.js';
 import { buzz, isIOS } from '../shared/util.js';
 
 const root = document.documentElement, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -17,8 +18,8 @@ function taken(from, till, dx) {
 }
 
 // el follows the finger towards the side it came from; far or fast enough and gone() is called, otherwise it comes back.
-// side: -1 to the left (pages of a right-to-left phone), 0 downwards
-export function draw(el, { side = -1, begin, gone, stay }) {
+// side: -1 to the left (Arabic), 1 to the right (English), 0 downwards
+export function draw(el, { side = WAY, begin, gone, stay }) {
   let p = null; const len = () => (side ? el.clientWidth : el.clientHeight), put = (d) => { el.style.transform = side ? `translate3d(${d}px,0,0)` : `translate3d(0,${d}px,0)`; };
   const start = (e) => { if (p?.on) return; const t = e.touches[0]; p = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, from: e.target, last: [] } : null; };
   const move = (e) => {
@@ -28,7 +29,7 @@ export function draw(el, { side = -1, begin, gone, stay }) {
   };
   const end = async () => {
     const q = p; p = null; if (!q?.on) return; const [t0, d0] = q.last[0], [t1, d1] = q.last.at(-1), want = side || 1, v = t1 > t0 ? ((d1 - d0) / (t1 - t0)) * want : 0;
-    if (v > 0.35 || (q.d > len() * 0.4 && v > -0.2)) { await glide(el, side ? 'translate3d(-100%,0,0)' : 'translate3d(0,100%,0)', Math.min(240, Math.max(120, (len() - q.d) / Math.max(v, 1.6)))); gone(); } else { await glide(el, 'none'); el.style.transition = ''; el.style.transform = ''; el.classList.remove('drawn'); root.classList.remove('peel'); stay?.(); }
+    if (v > 0.35 || (q.d > len() * 0.4 && v > -0.2)) { await glide(el, side ? `translate3d(${side * 100}%,0,0)` : 'translate3d(0,100%,0)', Math.min(240, Math.max(120, (len() - q.d) / Math.max(v, 1.6)))); gone(); } else { await glide(el, 'none'); el.style.transition = ''; el.style.transform = ''; el.classList.remove('drawn'); root.classList.remove('peel'); stay?.(); }
   };
   const o = { passive: false }; el.addEventListener('touchstart', start, { passive: true }); el.addEventListener('touchmove', move, o); el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
   return () => { root.classList.remove('peel'); el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move, o); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end); };

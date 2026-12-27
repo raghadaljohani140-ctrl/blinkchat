@@ -5,6 +5,7 @@ import { emit, online } from './live.js';
 import { push } from './push.js';
 import * as media from './media.js';
 import { named } from './talk.js';
+import { inLang, langOf, say } from './lang.js';
 import { areFriends, blocked, card, isPlus, lastHours, pair, points, prefs, snapSent, streak, friendRow, user, lostRun, shown } from './people.js';
 
 export const member = (conv, me) => one('SELECT * FROM members WHERE conv=? AND user=?', conv, me);
@@ -38,20 +39,20 @@ export function dm(a, b) {
 }
 
 const PREVIEW = { sticker: 'أرسل ملصقًا', snap: 'أرسل إليك لقطة', image: 'أرسل صورة', video: 'أرسل فيديو', voice: 'أرسل رسالة صوتية', story: 'شاركك بلينكس', place: 'شاركك مكانًا', profile: 'شاركك حسابًا', game: 'بدأ لعبة إكس أو', call: 'مكالمة', ad: 'شاركك إعلانًا', lamma: 'يدعوك إلى لمّة' };
-export const preview = (m) => (m.kind === 'text' || (m.kind === 'sticker' && m.body) || m.kind === 'system' ? m.body : m.kind === 'lamma' && m.body ? `يدعوك إلى لمّة «${m.body}»` : m.body && m.kind === 'story' ? m.body : m.kind === 'game' && json(m.meta, {}).g === 'dare' ? `يتحداك في «${json(m.meta, {}).name}»` : PREVIEW[m.kind] || '');
+export const preview = (m) => (m.kind === 'text' || (m.kind === 'sticker' && m.body) ? m.body : m.kind === 'system' ? say(m.body) : m.kind === 'lamma' && m.body ? say(`يدعوك إلى لمّة «${m.body}»`) : m.body && m.kind === 'story' ? m.body : m.kind === 'game' && json(m.meta, {}).g === 'dare' ? say(`يتحداك في «${json(m.meta, {}).name}»`) : say(PREVIEW[m.kind] || ''));
 
 export function view(m, me, u) {
   const meta = json(m.meta, {});
   const out = { id: m.id, conv: m.conv, from: m.sender, kind: m.kind, at: m.created_at, cid: m.sender === me ? m.cid || undefined : undefined, exp: m.expires_at || undefined };
   if (m.deleted) { out.kind = 'gone'; return out; }
-  out.body = m.body || undefined;
+  out.body = (m.kind === 'system' ? say(m.body) : m.body) || undefined;
   if (m.kind === 'snap') {
     out.snap = snapState(m, meta, me, u);
   } else {
     if (m.media) out.media = media.info(m.media);
     out.meta = meta;
   }
-  if (m.reply_to) { const r = one('SELECT id,sender,kind,body,deleted FROM messages WHERE id=? AND conv=?', m.reply_to, m.conv); if (r) out.reply = { id: r.id, from: r.sender, text: r.deleted ? 'رسالة محذوفة' : preview(r).slice(0, 80) }; }
+  if (m.reply_to) { const r = one('SELECT id,sender,kind,body,deleted FROM messages WHERE id=? AND conv=?', m.reply_to, m.conv); if (r) out.reply = { id: r.id, from: r.sender, text: r.deleted ? say('رسالة محذوفة') : preview(r).slice(0, 80) }; }
   const saved = all('SELECT user FROM saved_msgs WHERE msg=?', m.id).map((r) => r.user);
   if (saved.length) out.saved = saved;
   return out;
@@ -91,14 +92,14 @@ export function post(conv, sender, { kind = 'text', body = '', mediaId = null, m
     const u = user(id); if (!u) continue;
     const mem = member(conv, id);
     if (id !== sender && online(id)) run('UPDATE members SET got_id=? WHERE conv=? AND user=?', m.id, conv, id);
-    emit(id, 'msg', { conv, msg: view(m, id, u), who: card(s) });
+    inLang(langOf(u), () => { emit(id, 'msg', { conv, msg: view(m, id, u), who: card(s) });
     if (id !== sender && !silent && (mem.muted_until < now() || called.has(id)) && !u.demo) {
       const p = prefs(u).notify;
       if (kind === 'snap' ? p.snaps : p.messages) {
-        const line = kind === 'snap' ? 'لقطة جديدة' : kind === 'text' && !p.preview ? (called.has(id) ? 'ذكرك في رسالة' : 'رسالة جديدة') : (called.has(id) ? 'ذكرك: ' : '') + preview(m).slice(0, 140);
-        push(id, { title: c.kind === 'group' ? c.name : s.name, body: c.kind === 'group' ? `${s.name}: ${line}` : line, link: `/c/${conv}`, tag: `c${conv}`, urgent: true });
+        const line = kind === 'snap' ? say('لقطة جديدة') : kind === 'text' && !p.preview ? say(called.has(id) ? 'ذكرك في رسالة' : 'رسالة جديدة') : (called.has(id) ? say('ذكرك: ') : '') + preview(m).slice(0, 140);
+        push(id, { title: c.kind === 'group' ? c.name : card(s).name, body: c.kind === 'group' ? `${s.name}: ${line}` : line, link: `/c/${conv}`, tag: `c${conv}`, urgent: true });
       }
-    }
+    } });
   }
   if (people.some((id) => id !== sender && online(id))) emit(sender, 'got', { conv, id: m.id });
   return m;
@@ -115,7 +116,7 @@ export function convView(c, me, u = user(me)) {
   } else { out.name = c.name; out.avatar = c.avatar; out.owner = c.owner; out.size = val('SELECT COUNT(*) FROM members WHERE conv=?', c.id); }
   const last = one('SELECT * FROM messages WHERE conv=? AND id>? AND deleted=0 AND (expires_at IS NULL OR expires_at>?) ORDER BY id DESC LIMIT 1', c.id, m.cleared_id, now());
   if (last) {
-    out.last = view(last, me, u); out.last.text = (last.kind === 'lamma' && last.sender === me ? `لمّة «${last.body}»` : preview(last)).slice(0, 90);
+    out.last = view(last, me, u); out.last.text = (last.kind === 'lamma' && last.sender === me ? say(`لمّة «${last.body}»`) : preview(last)).slice(0, 90);
     if (last.sender === me && c.kind === 'dm') { const r = member(c.id, o) || { read_id: 0, got_id: 0 }; out.last.state = last.kind === 'snap' ? (out.last.snap.opened.length ? 'opened' : r.got_id >= last.id ? 'got' : 'sent') : r.read_id >= last.id ? 'opened' : r.got_id >= last.id ? 'got' : 'sent'; }
     if (c.kind === 'group' && last.sender !== me) out.last.who = user(last.sender)?.name;
   }

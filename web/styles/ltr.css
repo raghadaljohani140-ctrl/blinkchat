@@ -1,0 +1,18 @@
+/* English: what has a side of its own. Everything else turns by itself, because it is written with start and end instead of left and right.
+   The five sections with their bar and their head, and the camera, lie on the screen as they do in Arabic: that is where they are in both languages */
+[dir=ltr] :is(.tabbar, .tabhead, .cam) { direction: rtl; } [dir=ltr] :is(.tabbar button, .tabhead .seg, .cam .chips, .tabhead h1, .tabhead .pip, .cam :is(.modes, .empty, .count, .rectip, .tunechip, .sheet, .toast, p, h1, h2, h3, small, em)) { direction: ltr; }
+/* signs that point along the line */
+[dir=ltr] :is(.cbar .ib.fill, .recbar .ib.fill, .replybar .ib, .talkbar .ib, .b-send .hb, .cm-s) svg { transform: none; }
+[dir=ltr] .slot.next { transform: translate3d(100%, 0, 0); } [dir=ltr] .slot.prev { transform: translate3d(-100%, 0, 0); }
+[dir=ltr] .framed :is(.f-side, .s-side) { transform: translate(-9px, -14px); } [dir=ltr] .framed :is(.f-cap, .s-cap) { transform: translate(11px, -28px); }
+[dir=ltr] .tenn { right: auto; left: 8px; } [dir=ltr] .first .tenn { right: auto; left: 14px; } [dir=ltr] :is(.tenw b, .setme small) { text-align: left; }
+[dir=ltr] .starin .in { padding-left: 17px; padding-right: 76px; } [dir=ltr] .starin button { left: auto; right: 7px; }
+[dir=ltr] .newdot { left: auto; right: 0; } [dir=ltr] .in-wrap .in.ltr { padding: 11px 44px 11px 17px; } :where([dir=ltr]) .bar { padding: var(--sat) 14px 0 8px; } [dir=ltr] .mapcard .ib { margin: -4px -4px 0 0; } [dir=ltr] .promo { padding: 0 18px 0 100px; }
+/* a line that fills up begins where one begins to read */
+[dir=ltr] :is(.bars u, .f-bar u) { transform-origin: left; }
+/* the arrow of the banner of PLUS stands at its end */
+[dir=ltr] .plusban > svg:last-child { order: 2; transform: none; }
+/* what people write in Arabic keeps its own order in an English page, and begins on the left with everything else there */
+[dir=ltr] :is(:is(.f-cap, .s-cap, .ubio, .statusb, .ctext, .cm-t, .offr, .ocard, .adrow-t, .note-t) :is(p, b, small, h1, h2, h3), .prow small, .advb) { unicode-bidi: plaintext; text-align: left; }
+/* English words are longer: the smallest phones */
+@media (max-width: 374px) { [dir=ltr] .accents { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; } [dir=ltr] .accents i { width: 42px; height: 42px; } [dir=ltr] .accents small { font-size: 10px; letter-spacing: -.2px; } [dir=ltr] .cbar textarea::placeholder { white-space: nowrap; font-size: 14.5px; } }

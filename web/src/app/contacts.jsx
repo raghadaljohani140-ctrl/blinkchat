@@ -1,7 +1,8 @@
 // Friends out of the phone's address book, in the iPhone app (ios/App/Book.swift): who of them is here already, and whom to invite. The names stay on the
 // phone; the numbers and addresses are looked up by our server, which writes none of them down (server/routes/social.js).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PiAddressBookBold, PiCaretLeftBold, PiChatTextBold, PiCheckBold, PiMagnifyingGlassBold, PiPhoneBold, PiWhatsappLogoBold, PiXBold } from 'react-icons/pi';
+import { PiAddressBookBold, PiChatTextBold, PiCheckBold, PiMagnifyingGlassBold, PiPhoneBold, PiWhatsappLogoBold, PiXBold } from 'react-icons/pi';
+import { Fwd } from '../shared/side.jsx';
 import { email, phone } from '../../../server/lib/tel.js';
 import { api } from '../shared/api.js';
 import { createStore } from '../shared/store.js';
@@ -67,4 +68,4 @@ export function BookBar({ here }) {
   const may = leave.use((s) => s.may), [off, hide] = useState(() => Date.now() - keep.get('nobook', 0) < 30 * 864e5); useEffect(() => { if (here && canBook) call('may'); }, [here]); if (!canBook || off || !may || may === 'all') return null;
   return <article className="noffer bookbar"><button className="hit" aria-label="أصدقاؤك من جهات الاتصال" onClick={() => go('contacts')} /><i className="ringed"><PiAddressBookBold /></i><span><b>أصدقاؤك من جهات الاتصال</b></span><IconBtn label="إخفاء" onClick={() => { keep.set('nobook', Date.now()); hide(true); }}><PiXBold /></IconBtn></article>;
 }
-export const BookRow = () => canBook && <button className="mapban" onClick={() => go('contacts')}><span className="mappin"><PiAddressBookBold /></span><span><b>من جهات الاتصال</b></span><PiCaretLeftBold /></button>;
+export const BookRow = () => canBook && <button className="mapban" onClick={() => go('contacts')}><span className="mappin"><PiAddressBookBold /></span><span><b>من جهات الاتصال</b></span><Fwd /></button>;

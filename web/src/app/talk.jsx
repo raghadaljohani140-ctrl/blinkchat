@@ -1,7 +1,9 @@
 // Comments, the way Snapchat shows them: a sheet over the lower two thirds while the video goes on above it. An answer hangs under the comment it
 // answers, each of them can have a heart, and the line to write on stays at the foot.
+import { EN } from '../shared/lang.js';
 import { useMemo, useRef, useState } from 'react';
-import { PiArrowBendUpRightBold, PiAtBold, PiCaretLeftBold, PiChatCircleDotsFill, PiCopyBold, PiFlagBold, PiHeartBold, PiHeartFill, PiSmileyBold, PiTrashBold, PiUserBold, PiXBold } from 'react-icons/pi';
+import { PiArrowBendUpRightBold, PiAtBold, PiChatCircleDotsFill, PiCopyBold, PiFlagBold, PiHeartBold, PiHeartFill, PiSmileyBold, PiTrashBold, PiUserBold, PiXBold } from 'react-icons/pi';
+import { Fwd } from '../shared/side.jsx';
 import { api, del } from '../shared/api.js';
 import { Arrow, Avatar, Empty, IconBtn, Name, Spin, closeSheets, keyed, oops, pick, sheet, toast, tryIt, useHold, useInfinite, useLoad } from '../shared/ui.jsx';
 import { ago, buzz, copy, cx, n, plural, uid } from '../shared/util.js';
@@ -11,13 +13,13 @@ import { Words } from './bits.jsx';
 import { useTurns } from './touch.jsx';
 import { reportSheet } from './report.jsx';
 
-const EMOJI = '😂 ❤️ 😍 🔥 👏 🙏 😭 👍 🥰 😅 🤲 😮 💔 🌹 🫶 🇸🇦'.split(' '), since = (t) => ago(t).replace('منذ ', ''), many = (x) => `عرض ${plural(x, 'رد واحد', 'ردّان', 'ردود', 'رد')}`;
+const EMOJI = '😂 ❤️ 😍 🔥 👏 🙏 😭 👍 🥰 😅 🤲 😮 💔 🌹 🫶 🇸🇦'.split(' '), since = (t) => ago(t).replace(EN ? ' ago' : 'منذ ', ''), many = (x) => `عرض ${plural(x, 'رد واحد', 'ردّان', 'ردود', 'ردًا')}`;
 export function openTalk(s, change) { change({ news: undefined }); return sheet(() => <Talk s={s} change={change} />, { cls: 'talksheet' }); }
 
 function Line({ x, act, small, open }) {
   const on = !!x.liked, k = useTurns(on), hold = useHold(() => act.menu(x), () => act.answer(x)), who = () => act.who(x.user);
   return <div className={cx('cm', small && 'cm-sub', x.wait && 'cm-wait')}><Avatar u={x.user} s={small ? 30 : 40} onClick={who} />
-    <div className="cm-b"><span className="cm-n"><button onClick={who}><b><Name u={x.user} tag={false} /></b><PiCaretLeftBold /></button><small>{since(x.at)}</small>{x.host && <em>صاحبها</em>}</span><p {...hold}><Words text={x.body} /></p>
+    <div className="cm-b"><span className="cm-n"><button onClick={who}><b><Name u={x.user} tag={false} /></b><Fwd /></button><small>{since(x.at)}</small>{x.host && <em>صاحبها</em>}</span><p {...hold}><Words text={x.body} /></p>
       {!x.wait && <span className="cm-a"><button onClick={() => act.answer(x)}><PiArrowBendUpRightBold />رد</button>{!small && x.replies > 0 && <button className="cm-m" aria-expanded={!!open} onClick={() => act.more(x)}>{open ? 'إخفاء الردود' : many(x.replies)}</button>}</span>}</div>
     <button className="cm-h" aria-label="إعجاب بالتعليق" aria-pressed={on} disabled={x.wait} onClick={() => act.heart(x)}><span className="hb">{on ? <PiHeartFill key={k} className={cx('red', k > 0 && 'jump')} /> : <PiHeartBold />}</span><small>{x.likes > 0 && n(x.likes)}</small></button></div>;
 }

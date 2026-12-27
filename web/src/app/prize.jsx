@@ -1,7 +1,9 @@
 // «بلينكات الشهر» (server/lib/prize.js): the frame that a clip wears once a card has fallen on it, how its maker is congratulated and says where the money goes, and what everybody may
 // know of a round. The frame itself is drawn in metal.js
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { PiCaretLeftBold, PiXBold } from 'react-icons/pi';
+import { PiXBold } from 'react-icons/pi';
+import { Fwd } from '../shared/side.jsx';
+import { EN } from '../shared/lang.js';
 import { api } from '../shared/api.js';
 import { Btn, Chips, Field, IconBtn, In, Wait, sheet, tryIt, useLoad } from '../shared/ui.jsx';
 import { cx, date, full, keep, sar } from '../shared/util.js';
@@ -21,14 +23,14 @@ function About({ close }) {
     <p className="note">{r.on ? `من ${date(r.from)} إلى ${date(r.to - 1)}` : 'انتهت الجولة'} · ترخيص رقم <bdi>{r.licence}</bdi></p><button className="link mid2" onClick={() => { close(); go('settings', { page: 'prizes' }); }}>القوانين</button></>}</Wait></div>;
 }
 /** On my own page, until the money is with me. */
-export const PrizeStrip = () => { const { prize: p } = useMe(); return <button className="starbar card" onClick={() => go('prize')}><Medal kind={p.kind} /><b>جائزتك</b>{p.state === 'won' ? <em>استلمها</em> : <em className="tag gold">قيد التحويل</em>}<strong>{full(p.sum)}</strong><PiCaretLeftBold /></button>; };
+export const PrizeStrip = () => { const { prize: p } = useMe(); return <button className="starbar card" onClick={() => go('prize')}><Medal kind={p.kind} /><b>جائزتك</b>{p.state === 'won' ? <em>استلمها</em> : <em className="tag gold">قيد التحويل</em>}<strong>{full(p.sum)}</strong><Fwd /></button>; };
 // it falls beside the words and leaves them alone
 const PAPER = Array.from({ length: 34 }, (_, i) => ({ left: `${i % 2 ? (i * 17) % 21 : 79 + ((i * 13) % 20)}%`, animationDelay: `${((i * 53) % 100) / 28}s`, animationDuration: `${3.2 + ((i * 29) % 10) / 5}s`, background: ['#ffc233', '#ff6a13', '#d9c2f7', '#fff'][i % 4], borderRadius: i % 3 ? 2 : 9 }));
 const Party = () => <span className="paper" aria-hidden="true">{PAPER.map((s, i) => <i key={i} style={s} />)}</span>;
 // congratulations: once by itself, and from the notice and the strip after that. try_: the owner looks at how it is, before there is any round
 export function Prize({ try_ }) {
   const q = useLoad('prize' + (try_ || ''), async () => (try_ ? { card: { kind: try_, sum: { gold: 1000, silver: 500, bronze: 100 }[try_], state: 'won' }, s: await sample() } : (await api('/api/prize').then(async (d) => ({ ...d, s: (await api('/api/stories/' + d.card.story).catch(() => ({}))).story }))))), [form, set] = useState(false); useEffect(() => { const p = mine()?.prize; if (!try_ && p) keep.set('won' + p.id, 1); }, []);
-  return <div className="screen winner"><Party /><IconBtn cls="wx" label="إغلاق" onClick={back}><PiXBold /></IconBtn><div className="body"><Wait q={q}>{({ card: c, s }) => <div className="wcol"><h1>مبارك!</h1><p>حصلت على البلينكة {WIN[c.kind]}</p>{s && <button className="wclip" aria-label="شاهد مقطعك" onClick={() => (try_ ? go('framed', { kind: c.kind }) : go('story', { id: s.id }))}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} /><Won p={{ kind: c.kind }} /></button>}<strong>{sar(c.sum)}</strong>
+  return <div className="screen winner"><Party /><IconBtn cls="wx" label="إغلاق" onClick={back}><PiXBold /></IconBtn><div className="body"><Wait q={q}>{({ card: c, s }) => <div className="wcol"><h1>مبارك!</h1><p>{EN ? `You won the ${WIN[c.kind]} Blink` : `حصلت على البلينكة ${WIN[c.kind]}`}</p>{s && <button className="wclip" aria-label="شاهد مقطعك" onClick={() => (try_ ? go('framed', { kind: c.kind }) : go('story', { id: s.id }))}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} /><Won p={{ kind: c.kind }} /></button>}<strong>{sar(c.sum)}</strong>
     {c.state === 'claimed' ? <em className="tag gold">قيد التحويل</em> : <Btn cls="wide" onClick={() => (try_ ? go('framed', { kind: c.kind }) : set(true))}>{try_ ? 'شاهدها في «بلينك»' : 'استلم جائزتك'}</Btn>}{form && c.state === 'won' && <Claim c={c} last={q.d.last} close={() => set(false)} done={() => q.reload()} />}</div>}</Wait></div></div>;
 }
 /** Whoever has won and opens the app hears it before anything else, but not in the middle of a call or a clip of his. */

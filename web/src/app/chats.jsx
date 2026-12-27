@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { PiAddressBookBold, PiMagnifyingGlassBold, PiQrCodeBold, PiShareNetworkBold, PiNotePencilBold, PiUsersThreeBold, PiUserPlusBold, PiBellSlashBold, PiPushPinFill, PiBellBold, PiPushPinBold, PiTrashBold, PiCameraBold, PiCaretLeftBold } from 'react-icons/pi';
+import { PiAddressBookBold, PiMagnifyingGlassBold, PiQrCodeBold, PiShareNetworkBold, PiNotePencilBold, PiUsersThreeBold, PiUserPlusBold, PiBellSlashBold, PiPushPinFill, PiBellBold, PiPushPinBold, PiTrashBold, PiCameraBold } from 'react-icons/pi';
+import { Fwd } from '../shared/side.jsx';
 import { api, del, put } from '../shared/api.js';
 import { Avatar, Btn, Chips, Empty, IconBtn, Name, Spin, Talk, ask, pick, sheet, toast, tryIt, useHold } from '../shared/ui.jsx';
-import { ago, cx } from '../shared/util.js';
+import { ago, cx, plural } from '../shared/util.js';
 import { app, lamBar, loadChats, loadReqs, useMe } from './state.js';
 import { go } from './nav.jsx';
 import { TabHead, share } from './bits.jsx';
@@ -21,9 +22,9 @@ const canAgain = (l, mine) => l.kind === 'snap' && !mine && !!l.snap && !l.snap.
 const again = (c) => { const l = c.last; if (c.snaps || !l || !canAgain(l, l.from === app.get().me.id)) return null; const had = seen.get(c.id), list = had?.includes(l.id) ? had : [l.id]; list.forEach((id) => twice.add(id)); return list; };
 export function line(c) { // the words under a name
   const l = c.last; if (!l) return { text: c.friend === false ? 'ابدأ المحادثة' : 'ألقِ السلام', tone: 'green', none: true }; const mine = l.from === app.get().me.id;
-  if (c.snaps) return { text: c.snaps > 1 ? `${c.snaps} لقطات جديدة` : 'لقطة جديدة', tone: toneOf(l.kind === 'snap' ? l : { kind: 'snap', snap: {} }), fresh: true };
+  if (c.snaps) return { text: c.snaps > 1 ? plural(c.snaps, '', 'لقطتان جديدتان', 'لقطات جديدة', 'لقطة جديدة') : 'لقطة جديدة', tone: toneOf(l.kind === 'snap' ? l : { kind: 'snap', snap: {} }), fresh: true };
   if (l.kind === 'system') return { text: l.text, tone: 'green', none: true }; if (l.kind === 'call') return { text: l.meta.missed ? (mine ? 'لم يُرَدّ على مكالمتك' : 'مكالمة فائتة') : 'مكالمة', tone: l.meta.missed && !mine ? 'wine' : 'green', mine, open: true };
-  if (c.unread) return { text: c.unread > 1 ? `${c.unread} رسائل جديدة` : l.kind === 'text' ? l.text : 'رسالة جديدة', tone: 'green', fresh: true };
+  if (c.unread) return { text: c.unread > 1 ? plural(c.unread, '', 'رسالتان جديدتان', 'رسائل جديدة', 'رسالة جديدة') : l.kind === 'text' ? l.text : 'رسالة جديدة', tone: 'green', fresh: true };
   if (canAgain(l, mine)) return { text: 'اضغط مطوّلًا للإعادة', tone: toneOf(l), open: true };
   if (l.kind === 'snap') return mine ? { text: { sent: 'تم الإرسال', got: 'تم التسليم', opened: 'تم الفتح' }[l.state] || 'تم الإرسال', tone: toneOf(l), mine, open: l.state === 'opened' } : { text: 'تم الاستلام', tone: toneOf(l), open: true };
   return { text: (l.who ? l.who + ': ' : '') + (l.text || ''), tone: 'green', mine, open: mine ? l.state === 'opened' : true };
@@ -35,7 +36,7 @@ function ChatRow({ c }) {
 // how friends get here: a card while there is nobody, one line in the list while there are only one or two
 function Pals({ few }) {
   const me = useMe(), send = () => share(`/u/${me.username}`, `أضفني على بلينك شات، اسم المستخدم: ${me.username}`), code = () => myQr(me), face = <i className="ringed"><PiUsersThreeBold /></i>;
-  if (few) return <button className="pals few" onClick={() => pick([canBook && { icon: <PiAddressBookBold />, label: 'من جهات الاتصال', do: () => go('contacts') }, { icon: <PiShareNetworkBold />, label: 'أرسل رابطك', do: send }, { icon: <PiQrCodeBold />, label: 'رمزي', do: code }, { icon: <PiMagnifyingGlassBold />, label: 'ابحث باسم المستخدم', do: () => go('friends', { tab: 'add' }) }], 'أضف أصدقاءك')}>{face}<span><b>أين بقية أصدقائك؟</b><small>أرسل إليهم رابطك ليضيفوك</small></span><PiCaretLeftBold /></button>;
+  if (few) return <button className="pals few" onClick={() => pick([canBook && { icon: <PiAddressBookBold />, label: 'من جهات الاتصال', do: () => go('contacts') }, { icon: <PiShareNetworkBold />, label: 'أرسل رابطك', do: send }, { icon: <PiQrCodeBold />, label: 'رمزي', do: code }, { icon: <PiMagnifyingGlassBold />, label: 'ابحث باسم المستخدم', do: () => go('friends', { tab: 'add' }) }], 'أضف أصدقاءك')}>{face}<span><b>أين بقية أصدقائك؟</b><small>أرسل إليهم رابطك ليضيفوك</small></span><Fwd /></button>;
   return <section className="pals">{face}<div><b>بلينك أجمل مع أصدقائك</b><small>أرسل إليهم رابطك، أو دعهم يمسحون رمزك ليضيفوك.</small></div>{canBook && <Btn cls="wide" icon={<PiAddressBookBold />} onClick={() => go('contacts')}>من جهات الاتصال</Btn>}<div className="two"><Btn icon={<PiShareNetworkBold />} onClick={send}>أرسل رابطك</Btn><Btn cls="soft" icon={<PiQrCodeBold />} onClick={code}>رمزي</Btn></div></section>;
 }
 // two pages behind two words: the chats and nothing else, and the map of what is around. The gatherings (lamma.jsx) have the last place in the bar. The owner can have those two
@@ -45,7 +46,7 @@ export const Last = ({ here, live }) => (app.use(lamBar) ? <Lammas here={here} a
 function Talks({ here }) {
   const { chats, reqs, pals } = app.use(), [f, set] = useState('all'), news = (c) => c.unread || c.snaps, list = (chats || []).filter((c) => (f === 'new' ? news(c) : f === 'groups' ? c.kind === 'group' : true));
   return <><TabHead key="chats" title={app.get().config?.flags.lamma ? <TalkSeg /> : 'المحادثات'} news={() => Promise.all([loadChats(), loadReqs()])} /><div className="body pad chats">{pals > 0 && <BookBar here={here} />}<NearOffer here={here} /><Chips value={f} onChange={set} items={[{ v: 'all', label: 'الكل' }, { v: 'new', label: 'غير مقروءة', n: (chats || []).filter(news).length }, { v: 'groups', label: 'المجموعات' }]} />
-    {reqs > 0 && <button className="reqs" onClick={() => go('friends', { tab: 'got' })}><PiUserPlusBold /><b>{reqs === 1 ? 'لديك طلب صداقة' : `لديك ${reqs} طلبات صداقة`}</b><span>عرض</span></button>}
+    {reqs > 0 && <button className="reqs" onClick={() => go('friends', { tab: 'got' })}><PiUserPlusBold /><b>{reqs === 1 ? 'لديك طلب صداقة' : `لديك ${plural(reqs, '', 'طلبا صداقة', 'طلبات صداقة', 'طلب صداقة')}`}</b><span>عرض</span></button>}
     {!chats ? <div className="center"><Spin big /></div> : list.length ? <div className="crows">{list.map((c) => <ChatRow key={c.id} c={c} />)}</div> : <Empty icon={<Talk />} title={f === 'new' ? 'لا جديد لديك' : f === 'groups' ? 'لا توجد لديك مجموعات' : 'محادثاتك تظهر هنا'} text={f === 'all' ? 'أضف أصدقاءك وابدأ المحادثة معهم.' : undefined}><Btn cls="small" icon={f === 'groups' ? <PiUsersThreeBold /> : <PiUserPlusBold />} onClick={() => (f === 'groups' ? newChat(true) : go('friends', { tab: 'add' }))}>{f === 'groups' ? 'مجموعة جديدة' : 'إضافة أصدقاء'}</Btn></Empty>}{f === 'all' && list.length > 0 && pals < 3 && <Pals few={pals > 0} />}</div><button className="fab" aria-label="محادثة جديدة" onClick={() => newChat()}><PiNotePencilBold /></button></>;
 }
 export const newChat = (group) => sheet((close) => <NewChat close={close} group={group} />, { tall: true });

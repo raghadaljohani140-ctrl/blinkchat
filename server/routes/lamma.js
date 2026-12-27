@@ -10,6 +10,7 @@ import * as media from '../lib/media.js';
 import { dm, member, memberIds, post } from '../lib/chat.js';
 import { find as findSound, soundView } from '../lib/sounds.js';
 import { fxRule } from './chats.js';
+import { say } from '../lib/lang.js';
 import { CODE, begin, call, codeOf, drop, enter, erase, find, fresh, friendsOf, full, inside, leave, light, list, open, openDue, seat, shots, told, view } from '../lib/lamma.js';
 
 export const lammaTime = () => openDue(); // every minute (jobs.js)
@@ -53,7 +54,7 @@ DEL('/api/lamma/:id/people/:user', F, (c) => { const { l, p } = at(c), who = int
 DEL('/api/lamma/:id', F, (c) => { erase(owned(c).l); return { ok: true }; });
 
 /** Whose link it is, for somebody who has no account yet (door.js). */
-export function lammaDoor(code) { const k = codeOf(code), l = S().flags.lamma && CODE.test(k) ? fresh(one('SELECT * FROM lammas WHERE code=?', k)) : null, u = l && !l.opened && user(l.owner); return u?.state === 'active' ? { kind: 'lamma', user: card(u), lamma: { name: l.name, opens: l.opens, size: inside(l.id).length }, text: `${u.name} يدعوك. صوّروا معًا، وتُفتح لكم جميعًا مرة واحدة` } : null; }
+export function lammaDoor(code) { const k = codeOf(code), l = S().flags.lamma && CODE.test(k) ? fresh(one('SELECT * FROM lammas WHERE code=?', k)) : null, u = l && !l.opened && user(l.owner); return u?.state === 'active' ? { kind: 'lamma', user: card(u), lamma: { name: l.name, opens: l.opens, size: inside(l.id).length }, text: say(`${u.name} يدعوك. صوّروا معًا، وتُفتح لكم جميعًا مرة واحدة`) } : null; }
 
 // ---- the panel: how much it is used, and how many people it has brought. Never what is in one
 const since = (name, days) => val('SELECT COALESCE(SUM(n),0) FROM counters WHERE name=? AND day>?', name, dayOf() - days);

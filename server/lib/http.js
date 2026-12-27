@@ -3,8 +3,9 @@ import http from 'node:http';
 import net from 'node:net';
 import zlib from 'node:zlib';
 import { cfg } from '../config.js';
-import { Fail, fail, log, now } from './util.js';
+import { Fail, fail, log, now, numbered } from './util.js';
 import { S } from './settings.js';
+import { inLang, phoneLang, say } from './lang.js';
 
 const routes = [];
 export function route(method, path, opts, handler) {
@@ -28,7 +29,7 @@ export function hit(key, max, secs) {
 }
 export function limit(key, max, secs, message) {
   const wait = hit(key, max, secs);
-  if (wait) fail(429, 'slow_down', message || `محاولات كثيرة. حاول بعد ${wait > 90 ? Math.ceil(wait / 60) + ' دقيقة' : wait + ' ثانية'}.`, { wait });
+  if (wait) fail(429, 'slow_down', message || `محاولات كثيرة. حاول بعد ${wait > 90 ? numbered(Math.ceil(wait / 60), 'دقيقة واحدة', 'دقيقتين', 'دقائق', 'دقيقة') : numbered(wait, 'ثانية واحدة', 'ثانيتين', 'ثوانٍ', 'ثانية')}.`, { wait });
 }
 export const forget = (key) => windows.delete(key);
 setInterval(() => { const t = now(); for (const [k, w] of windows) if (w.until <= t) windows.delete(k); }, 60e3).unref();
@@ -101,11 +102,11 @@ async function handle(req, res) {
   if (!path.startsWith('/api/') && !path.startsWith('/media/')) return hooks.fallback(req, res, url);
   stats.requests++;
   const method = req.method === 'HEAD' ? 'GET' : req.method;
-  let r = null, m = null;
+  let r = null, m = null, l = phoneLang(req);
   for (const x of routes) if (x.method === method && (m = x.re.exec(path))) { r = x; break; }
   try {
     if (!r) fail(404, 'not_found', 'غير موجود');
-    const o = r.opts;
+    const o = r.opts; if (o.admin) l = 'ar'; // the owner's panel is in Arabic
     if (method !== 'GET' && !ownPage(req)) fail(403, 'bad_origin', 'الطلب مرفوض');
     const ctx = { req, res, url, query: Object.fromEntries(url.searchParams), ip: clientIp(req), params: {} };
     r.names.forEach((n, i) => { try { ctx.params[n] = decodeURIComponent(m[i + 1]); } catch { fail(400, 'bad_input', 'رابط غير صحيح'); } });
@@ -125,16 +126,16 @@ async function handle(req, res) {
       if (buf.length) { try { ctx.body = JSON.parse(buf.toString('utf8')); } catch { fail(400, 'bad_input', 'الطلب غير مفهوم'); } }
       if (!ctx.body || typeof ctx.body !== 'object' || Array.isArray(ctx.body)) ctx.body = {};
     }
-    const out = await r.handler(ctx);
+    const out = await inLang(l, () => r.handler(ctx));
     if (out !== undefined && !res.headersSent) send(res, 200, out);
   } catch (e) {
     if (e instanceof Fail) {
-      if (!res.headersSent) send(res, e.status, { error: e.code, message: e.message, ...(e.extra || {}) }, e.status === 429 && e.extra?.wait ? { 'Retry-After': String(e.extra.wait) } : {});
+      if (!res.headersSent) send(res, e.status, { error: e.code, message: say(e.message, l), ...(e.extra || {}) }, e.status === 429 && e.extra?.wait ? { 'Retry-After': String(e.extra.wait) } : {});
       else res.destroy();
     } else {
       stats.errors++; stats.lastErrors.unshift({ at: now(), path: `${req.method} ${r ? r.path : path}`, message: String(e?.message || e).slice(0, 200) }); stats.lastErrors.length = Math.min(20, stats.lastErrors.length);
       log('ERROR', req.method, r ? r.path : path, e?.stack || e);
-      if (!res.headersSent) send(res, 500, { error: 'server', message: 'حدث خطأ لدينا. حاول مرة أخرى.' }); else res.destroy();
+      if (!res.headersSent) send(res, 500, { error: 'server', message: say('حدث خطأ لدينا. حاول مرة أخرى.', l) }); else res.destroy();
     }
   } finally {
     if (!r?.opts.stream) { stats.times.push(performance.now() - t0); if (stats.times.length > 300) stats.times.shift(); }

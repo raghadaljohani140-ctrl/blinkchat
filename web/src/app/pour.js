@@ -1,6 +1,7 @@
 // «لا يفيض»: a tap, a glass and a line on it. A finger on the screen lets the water run, and it has to stop at the line. What still is in the
 // air falls in as well, so the finger has to leave a little before. Rules first (nothing of the screen in them, tests/pour.test.mjs plays them), then the drawing.
 // Everything is measured on a board 1080 wide; the camera's picture shows wherever nothing is drawn.
+import { EN } from '../shared/lang.js';
 export const FALL = 0.24; // seconds from the tap to the glass
 const INK = '#2a0f3a', WATER = '#35b6f2', FOAM = '#a9e6ff', FULL = 1;
 const rnd = (seed) => { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -39,7 +40,7 @@ export function game(seed = 1) {
 // ---- the drawing
 const path = (_, d) => new Path2D(d), OUT = 11;
 const fill = (c, p, col, line = OUT) => { c.fillStyle = col; c.fill(p); if (line) { c.lineWidth = line; c.strokeStyle = INK; c.stroke(p); } };
-const word = (c, s, x, y, size, col, font, k = 1) => { c.save(); c.translate(x, y); c.scale(k, k); c.font = `700 ${size}px ${font}`; c.direction = 'rtl'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = size * 0.2; c.strokeStyle = INK; c.strokeText(s, 0, 0); c.fillStyle = col; c.fillText(s, 0, 0); c.restore(); };
+const word = (c, s, x, y, size, col, font, k = 1) => { c.save(); c.translate(x, y); c.scale(k, k); c.font = `700 ${size}px ${font}`; c.direction = EN ? 'ltr' : 'rtl'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = size * 0.2; c.strokeStyle = INK; c.strokeText(s, 0, 0); c.fillStyle = col; c.fillText(s, 0, 0); c.restore(); };
 const PIPE = 'M1110 398H640C528 398 470 456 470 556V604H604V566C604 540 616 528 642 528H1110Z', LIP = 'M452 596H622Q634 596 634 608V634Q634 646 622 646H452Q440 646 440 634V608Q440 596 452 596Z';
 const X = 537, SPOUT = 646, BOARD = 1300; // the middle of the spout, where it ends, and the edge that the glass stands on
 

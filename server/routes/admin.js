@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { all, dbFile, one, run, tx, val } from '../db.js';
-import { DAY, HOUR, bad, csvCell, dayOf, dayStart, dayStr, denied, fail, fold, int, json, latinDigits, like, money, notFound, now, num, oneOf, point, rid, text } from '../lib/util.js';
+import { DAY, HOUR, bad, csvCell, dayOf, dayStart, dayStr, denied, fail, fold, int, json, latinDigits, like, money, notFound, now, num, numbered, oneOf, point, rid, text } from '../lib/util.js';
 import { DEL, GET, PATCH, POST, avgTime, limit, stats } from '../lib/http.js';
 import { DEFAULTS, S, save } from '../lib/settings.js';
 import { PERMS, can, checkPass, checkTotp, endOthers, endSession, makeCode, forgetSaved } from '../lib/auth.js';
@@ -126,7 +126,7 @@ POST('/api/admin/users/:id/:what', { admin: 'users' }, async (c) => {
   if (what === 'stop') stop(c, u, int(b.days, 0, 3650, 0), text(b.why, 200, { min: 3, name: 'السبب' }));
   if (what === 'resume') { run("UPDATE users SET state='active', state_until=NULL, state_note=NULL WHERE id=?", u.id); audit(c, 'user.resume', u.id); }
   if (what === 'verify') { run('UPDATE users SET verified=? WHERE id=?', b.on ? 1 : 0, u.id); audit(c, b.on ? 'user.verify' : 'user.unverify', u.id); if (b.on) note(u.id, 'system', { title: 'تم توثيق حسابك', link: '/me' }); emit(u.id, 'me', {}); }
-  if (what === 'plus') { if (!can(c.user, 'finance')) denied(); const d = int(b.days, 0, 3650); run('UPDATE users SET plus_until=? WHERE id=?', d ? Math.max(now(), u.plus_until) + d * DAY : 0, u.id); audit(c, d ? 'user.plus' : 'user.plus_off', u.id, d ? `${d} يومًا` : ''); if (d) note(u.id, 'system', { title: `فُعّل BLINKCHAT PLUS لمدة ${d} يومًا`, link: '/plus' }); emit(u.id, 'me', {}); }
+  if (what === 'plus') { if (!can(c.user, 'finance')) denied(); const d = int(b.days, 0, 3650); run('UPDATE users SET plus_until=? WHERE id=?', d ? Math.max(now(), u.plus_until) + d * DAY : 0, u.id); audit(c, d ? 'user.plus' : 'user.plus_off', u.id, d ? `${d} يومًا` : ''); if (d) note(u.id, 'system', { title: `فُعّل BLINKCHAT PLUS لمدة ${numbered(d, 'يوم واحد', 'يومين', 'أيام', 'يومًا')}`, link: '/plus' }); emit(u.id, 'me', {}); }
   if (what === 'reset') { const code = makeCode(u.id, 'reset', null, 24 * 60); audit(c, 'user.reset', u.id); return { code }; }
   if (what === 'signout') { endOthers(u.id); forgetSaved(u.id); dropUser(u.id); audit(c, 'user.signout', u.id); }
   if (what === 'erase') { if (c.user.admin_role !== 'owner') denied('الحذف النهائي للمالك فقط'); if (!(await checkPass(b.pass, c.user.pass))) fail(403, 'wrong', 'كلمة المرور غير صحيحة'); audit(c, 'user.erase', u.id, u.username); eraseUser(u.id); return { ok: true, gone: true }; }

@@ -10,6 +10,7 @@ import { delivered, dm, post } from '../lib/chat.js';
 import * as media from '../lib/media.js';
 import { canSee } from './stories.js';
 import { form, host } from '../lib/host.js';
+import { say } from '../lib/lang.js';
 
 // ---- live channel
 GET('/api/events', { always: true, stream: true }, (c) => {
@@ -49,7 +50,7 @@ GET('/api/people/suggest', (c) => {
 export function profile(u, me) {
   const r = rel(me, u.id), n = counts(u.id), mine = u.id === me, seeAll = mine || r.friend === 'friends', open = !!u.open || seeAll, fans = mine || prefs(u).privacy.count ? n.followers : undefined; // whoever wants to keeps the number of followers to themselves
   const shop = u.account === 'merchant' ? one("SELECT id,name FROM places WHERE owner=? AND state='live' ORDER BY id LIMIT 1", u.id) : null;
-  return { ...card(u), bio: open ? u.bio : '', status: seeAll ? u.status : '', cover: open ? u.cover : null, figure: (open && u.figure) || undefined, spot: (open && u.figure && json(u.looks, {}).place) || undefined, open, score: u.score, city: open ? u.city : '', ...seenFor(u, me), rel: r, place: shop || undefined,
+  return { ...card(u), bio: open ? (u.account === 'host' ? say(u.bio) : u.bio) : '', status: seeAll ? u.status : '', cover: open ? u.cover : null, figure: (open && u.figure) || undefined, spot: (open && u.figure && json(u.looks, {}).place) || undefined, open, score: u.score, city: open ? u.city : '', ...seenFor(u, me), rel: r, place: shop || undefined,
     counts: open ? { friends: seeAll ? n.friends : undefined, followers: fans, stories: n.stories, views: n.views } : { followers: fans } };
 }
 GET('/api/people/:id', (c) => {
@@ -182,7 +183,7 @@ POST('/api/push', (c) => {
 });
 DEL('/api/push', (c) => { run('DELETE FROM push_subs WHERE user=? AND (endpoint=? OR session=?)', c.me, String(c.body.endpoint || ''), c.session.id); return { ok: true }; });
 POST('/api/push/test', { limit: [6, 600] }, async (c) => {
-  const n = await push(c.me, { title: 'BLINKCHAT', body: 'الإشعارات تعمل على جهازك', link: '/', tag: 'test' }, { every: true });
+  const n = await push(c.me, { title: 'BLINKCHAT', body: say('الإشعارات تعمل على جهازك'), link: '/', tag: 'test' }, { every: true });
   if (!n && lastApns && one("SELECT 1 FROM push_subs WHERE user=? AND endpoint LIKE 'apns:%'", c.me)) fail(400, 'push', lastApns === 'NoKey' ? 'إشعارات الآيفون تحتاج إلى مفتاح أبل من لوحة الإدارة ← إعدادات التطبيق.' : `رفضت أبل الإشعار: ${lastApns}`);
   if (!n) fail(400, 'push', 'لم يصل الإشعار. فعّل الإشعارات من جديد.');
   return { ok: true };

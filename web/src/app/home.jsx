@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { PiProhibitBold, PiUsersThreeBold, PiCompassBold, PiCaretLeftBold, PiCaretDownBold, PiPlayFill, PiPlusBold, PiCameraBold, PiUserPlusBold, PiHashBold, PiHeartBold, PiPencilSimpleBold, PiTrashBold, PiDotsThreeBold, PiCameraFill, PiBookmarkSimpleBold, PiBookmarkSimpleFill, PiFlagBold } from 'react-icons/pi';
+import { PiProhibitBold, PiUsersThreeBold, PiCompassBold, PiCaretDownBold, PiPlayFill, PiPlusBold, PiCameraBold, PiUserPlusBold, PiHashBold, PiHeartBold, PiPencilSimpleBold, PiTrashBold, PiDotsThreeBold, PiCameraFill, PiBookmarkSimpleBold, PiBookmarkSimpleFill, PiFlagBold } from 'react-icons/pi';
+import { Fwd } from '../shared/side.jsx';
 import { api, del, put } from '../shared/api.js';
 import { Avatar, Btn, Empty, IconBtn, Name, Seg, Spin, Wait, ask, pick, tryIt, useInfinite, useLoad } from '../shared/ui.jsx';
-import { cx, full, keep, mmss, n, plural } from '../shared/util.js';
+import { cx, full, keep, mmss, n, plural, views } from '../shared/util.js';
 import { app, bus, me, useMe } from './state.js';
 import { back, go, tab } from './nav.jsx';
 import { Bars, Cover } from './sounds.jsx';
@@ -15,12 +16,12 @@ import { Wall } from './wall.jsx';
 import { Ten } from './ten.jsx';
 import { toWide } from './profile.jsx';
 
-const Head = ({ title, more, onMore, down }) => <div className="sechead"><h2>{title}</h2>{more && <button onClick={onMore}>{more}{down ? <PiCaretDownBold /> : <PiCaretLeftBold />}</button>}</div>;
+const Head = ({ title, more, onMore, down }) => <div className="sechead"><h2>{title}</h2>{more && <button onClick={onMore}>{more}{down ? <PiCaretDownBold /> : <Fwd />}</button>}</div>;
 // whatever changes about a blink somewhere is true in this list too, and so is whom I follow
 const useNews = (set) => useEffect(() => { const a = bus.on('blink', (r) => set((l) => l.map((x) => (x.id === r.id ? { ...x, ...r } : x)))), near = (yes) => (id) => set((l) => l.map((x) => (x.user.id === id ? { ...x, near: yes } : x))), b = bus.on('near', near(true)), c = bus.on('far', near(undefined)); return () => { a(); b(); c(); }; }, [set]);
 
 // a blink on a page: standing, as it was taken, with its words inside at the foot
-export const Card = ({ s, seen, onClick }) => <button className="scard" onClick={onClick}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} /><span className="sc"><b>{s.caption || s.user.name}</b><small>{[s.caption && s.user.name, seen && s.views > 0 && `${n(s.views)} مشاهدة`].filter(Boolean).join(' · ')}</small></span></button>;
+export const Card = ({ s, seen, onClick }) => <button className="scard" onClick={onClick}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} /><span className="sc"><b>{s.caption || s.user.name}</b><small>{[s.caption && s.user.name, seen && s.views > 0 && views(s.views)].filter(Boolean).join(' · ')}</small></span></button>;
 const one = (s) => ({ user: s.user, stories: [s] });
 const Bubble = ({ u, of, seen, size, onClick }) => <button className="bubble" onClick={onClick}><Tale s={of} size={size} seen={seen} /><b>{u.name}</b></button>;
 export const People = ({ list, size = 62 }) => list.map((g, i) => <Bubble key={g.user.id} u={g.user} of={face(g.stories)} seen={g.seen} size={size} onClick={() => go('story', { list: list.slice(i) })} />);
@@ -80,6 +81,6 @@ export function Blinks({ here, live }) {
     <div className="hs bubbles big"><Own my={my} mine={d.mine} size={86} /><People list={d.friends} size={86} /></div>
     {d.subs.length > 0 && <><Head title="أتابعهم" more={d.subs.length > 3 ? 'عرض الكل' : null} onMore={() => go('story', { list: d.subs })} /><div className="hs slims">{d.subs.map((g, i) => <Tile key={g.user.id} g={g} slim onClick={() => go('story', { list: d.subs.slice(i) })} />)}</div></>}
     {empty ? <Empty icon={<PiPlayFill />} title="بلينكسات أصدقائك تظهر هنا" text="أضف أصدقاءك، وكل ما ينشرونه تشاهده لمدة 24 ساعة."><Btn cls="small" icon={<PiUserPlusBold />} onClick={() => go('friends', { tab: 'add' })}>إضافة أصدقاء</Btn></Empty>
-      : quiet && pals === 0 && <button className="invite" onClick={() => go('friends', { tab: 'add' })}><PiUserPlusBold /><span><b>أضف أصدقاءك</b><small>وكل ما ينشرونه تشاهده هنا</small></span><PiCaretLeftBold /></button>}
+      : quiet && pals === 0 && <button className="invite" onClick={() => go('friends', { tab: 'add' })}><PiUserPlusBold /><span><b>أضف أصدقاءك</b><small>وكل ما ينشرونه تشاهده هنا</small></span><Fwd /></button>}
     {!empty && <><Head title="الترند" more={KINDS[f]} down onMore={kind} />{none ? (f === 'all' ? <div className="wall"><Yours shoot={toWide} /></div> : <p className="hint">لا توجد بلينكسات من هذا النوع.</p>) : !items.length ? <div className="center"><Spin big /></div> : <Wall key={f} items={items} live={live} tail={items.length % 2 > 0 && !t.more && <Yours key="yours" shoot={toWide} />} />}</>}{!mine && t.end}</>}</Wait></div></>;
 }

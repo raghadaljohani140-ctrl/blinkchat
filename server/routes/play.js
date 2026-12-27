@@ -3,10 +3,12 @@ import { one, run, val } from '../db.js';
 import { bad, int, json, notFound, now } from '../lib/util.js';
 import { GET, POST } from '../lib/http.js';
 import { emit } from '../lib/live.js';
+import { user } from '../lib/people.js';
 import { push } from '../lib/push.js';
 import { member, memberIds, post, view } from '../lib/chat.js';
 import { targets } from './chats.js';
 import { used } from '../lib/looks.js';
+import { langOf, say } from '../lib/lang.js';
 
 const PLAYS = { pour: 'لا يفيض', race: 'السباق', dune: 'سباق الكثبان', goal: 'ضربات الجزاء', kick: 'تنطيط الكرة', hoop: 'السلة', slice: 'القطّاعة', tower: 'البرج', pop: 'البالونات', memo: 'الذاكرة', light: 'الإشارة', blink: 'لا ترمش' }, F = { flag: 'play', limit: [120, 600] }, MOST = 9999;
 const game = (c) => (Object.hasOwn(PLAYS, c.params.k) ? c.params.k : notFound('اللعبة غير موجودة')), number = (c) => int(c.body.n, 0, MOST);
@@ -23,7 +25,7 @@ POST('/api/games/:id/score', F, (c) => {
   const m = one('SELECT * FROM messages WHERE id=? AND deleted=0', int(c.params.id, 1, 1e15)), x = m && member(m.conv, c.me); if (!x || m.id <= x.cleared_id || m.kind !== 'game') notFound('الرسالة غير موجودة');
   const g = json(m.meta, {}), n = number(c); if (g.g !== 'dare') notFound(); if (!Object.hasOwn(PLAYS, g.k)) bad('هذه اللعبة لم تعد موجودة'); const kept = keep(c.me, g.k, n); if (g.by === c.me || g.res[c.me] !== undefined) return { ...kept, g };
   g.res[c.me] = n; run('UPDATE messages SET meta=? WHERE id=?', JSON.stringify(g), m.id); const now_ = one('SELECT * FROM messages WHERE id=?', m.id); for (const u of memberIds(m.conv)) emit(u, 'upd', { conv: m.conv, msg: view(now_, u) });
-  push(g.by, { title: c.user.name, body: n > g.n ? `غلبك في «${PLAYS[g.k]}»: ${n} مقابل ${g.n}` : `لعب تحديك في «${PLAYS[g.k]}» وحقق ${n}`, link: `/c/${m.conv}`, tag: 'dare' + m.id });
+  push(g.by, { title: c.user.name, body: say(n > g.n ? `غلبك في «${PLAYS[g.k]}»: ${n} مقابل ${g.n}` : `لعب تحديك في «${PLAYS[g.k]}» وحقق ${n}`, langOf(user(g.by))), link: `/c/${m.conv}`, tag: 'dare' + m.id });
   return { ...kept, g };
 });
 // a picture or a film with a face filter on it was sent

@@ -1,0 +1,26 @@
+// One server, two languages: whoever uses the app in English gets in English what the server says itself, and nobody else notices. What people write is never touched.
+import test, { after, before } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import { DatabaseSync } from 'node:sqlite';
+import { Client, befriend, join, startServer } from './helper.mjs';
+const eq = assert.equal, AR = /[\u0600-\u06ff]/, env = { POOL_MS: '0', SIGNUPS_PER_HOUR: '1000' }; let S, a, e; const sql = (q, ...p) => { const d = new DatabaseSync(path.join(S.dir, 'blinkchat.db')); d.exec('PRAGMA busy_timeout=5000'); try { return d.prepare(q).all(...p); } finally { d.close(); } };
+before(async () => { S = await startServer(env); const o = new Client(S.base), code = /(\d{6})/.exec(await S.run(['setup-code']))[1]; await o.ok(o.post('/api/setup', { name: 'أحمد', username: 'x', contact: '0500000001', pass: 'owner-pass-12', code })); a = await join(S.base, 'arabi1', { name: 'سعد' }); e = await join(S.base, 'englis', { name: 'Emma' }); e.lang = 'en'; await e.ok(e.get('/api/me')); }); after(async () => { await S.stop(); S.wipe(); });
+
+test('an answer comes in the language of the phone that asked', async () => {
+  const g = new Client(S.base); eq((await g.get('/api/names/check?name=arabi1')).message, 'اسم المستخدم مأخوذ'); g.lang = 'en'; eq((await g.get('/api/names/check?name=arabi1')).message, 'This username is taken'); eq((await g.get('/api/chats')).message, 'Log in first'); eq((await g.get('/api/nothing')).message, 'Not found');
+  const r = await e.patch('/api/me', { name: 'E' }); eq(r.status, 400); eq(r.message, 'Name: at least 2 characters'); g.lang = 'fr'; eq((await g.get('/api/chats')).message, 'سجّل دخولك أولًا', 'anything else is Arabic');
+});
+test('what comes by itself comes in the language of whoever it is for', async () => {
+  await e.listen(); await a.listen(); await befriend(e, a); const n = (await e.wait((x) => x.t === 'note' && x.note.kind === 'friend')).note; eq(n.title, 'accepted your friend request'); eq((await e.get('/api/notes')).list[0].title, 'accepted your friend request'); eq((await a.get('/api/notes')).list[0].title, 'أضافك');
+  const conv = async (c) => (await c.get('/api/chats')).list.find((x) => x.user && !x.user.host), line = async (c) => (await c.get('/api/chats/' + (await conv(c)).id)).list.find((m) => m.kind === 'system').body; eq(await line(e), "You're now friends on BLINKCHAT"); eq(await line(a), 'أصبحتما صديقين على بلينك شات'); eq((await conv(e)).last.text, "You're now friends on BLINKCHAT");
+  await a.ok(a.post(`/api/chats/${(await conv(a)).id}/messages`, { kind: 'text', body: 'أصبحتما صديقين على بلينك شات' })); eq((await conv(e)).last.text, 'أصبحتما صديقين على بلينك شات', 'the same words written by a person stay');
+  eq(sql("SELECT lang FROM users WHERE username='englis'")[0].lang, 'en'); eq(sql("SELECT lang FROM users WHERE username='arabi1'")[0].lang, 'ar'); eq(sql("SELECT title FROM notes WHERE user=(SELECT id FROM users WHERE username='englis') ORDER BY id DESC LIMIT 1")[0].title, 'قبل طلب صداقتك', 'it is kept in Arabic');
+});
+test('the team greets in English, and the robot answers in the language it is asked in', async () => {
+  const c = new Client(S.base); c.lang = 'en'; await c.ok(c.post('/api/auth/register', { name: 'Noah Lee', username: 'noah77', email: 'noah77@example.com', pass: 'a-good-pass-1', birth: '1995-01-01', gender: 'm', terms: true }));
+  const chat = async () => { const l = (await c.get('/api/chats')).list.find((x) => x.user?.host); return { ...l, list: (await c.get('/api/chats/' + l.id)).list }; }; let x = await chat(); eq(x.user.name, 'Blink team'); assert.match(x.list[0].body, /^Hi Noah 👋\nThis is the Blink team/);
+  const asks = async (t) => { const n = (await chat()).list.length; await c.ok(c.post(`/api/chats/${x.id}/messages`, { kind: 'text', body: t })); for (let i = 0; i < 80; i++) { const l = (await chat()).list; if (l.length >= n + 2) return l.at(-1).body; await new Promise((ok) => setTimeout(ok, 50)); } throw new Error('no answer to ' + t); };
+  assert.match(await asks('How do I delete my account?'), /^Settings → My account → Delete account/); assert.match(await asks("I can't log in, I forgot my password"), /Forgot your password\?/); assert.match(await asks('كيف أغير كلمة المرور'), /^لتغييرها: الإعدادات/); assert.match(await asks('where is the map'), /Settings → Privacy & Security/);
+});
+test('every English text has what the Arabic one puts in, and is English', async () => {
+  for (const f of ['server/en.json', 'web/en.json']) for (const [ar, en] of Object.entries(JSON.parse(fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8')))) { if (en === null) continue; const holes = (s) => [...new Set(s.match(/\{\d\}/g) || [])].sort().join(); eq(holes(en), holes(ar), `${f}: ${ar}`); assert.ok(!AR.test(en.replace(/\{الاسم\}/, '').replace('أب', '')), `${f}: ${en}`); }
+  const { FACTS } = await import('../server/lib/facts.js'), { ENGLISH } = await import('../server/lib/facts.en.js'); for (const x of FACTS) { assert.ok(ENGLISH[x.k]?.t && ENGLISH[x.k]?.a, x.k); assert.ok(!AR.test(ENGLISH[x.k].a.replace(/\{[^}]+\}/g, '')), x.k); }
+});

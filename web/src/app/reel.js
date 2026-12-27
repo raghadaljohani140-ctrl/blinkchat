@@ -1,5 +1,6 @@
 // The film of a gathering, drawn picture by picture on one canvas: that is what is watched, and what goes into a file, are the same thing. It begins with our face asleep, on which the
 // eyes open; from one shot to the next it blinks; and at its end stand the names of those who were there.
+import { EN } from '../shared/lang.js';
 import { canvas, bake, cover, size, small } from '../shared/picture.js';
 import { clock, date, isIOS } from '../shared/util.js';
 import { BUBBLE } from '../shared/ui.jsx';
@@ -47,7 +48,7 @@ export function reel(board, o) {
     c.save(); c.translate(x - r, y - r * 0.98); c.scale(r / 50, r / 50); c.fillStyle = body; c.fill(face); c.strokeStyle = c.fillStyle = eye; c.lineWidth = 8; c.lineCap = 'round'; const lid = (cx_, k) => { c.beginPath(); c.moveTo(cx_ - 10.5, 44.5); c.quadraticCurveTo(cx_, 44.5 + 13 * (1 - k), cx_ + 10.5, 44.5); c.stroke(); };
     if (open < 0.5) { lid(34, open * 2); lid(66, open * 2); } else { const k = (open - 0.5) * 2, e = (cx_) => { c.beginPath(); c.ellipse(cx_, 47, 9.5, 9.5 * k, 0, 0, 7); c.fill(); }; e(34); if (wink) { c.beginPath(); c.moveTo(56, 50); c.quadraticCurveTo(66, 50 - 14 * k, 76, 50); c.stroke(); } else e(66); } c.restore();
   }
-  const words = (s, x, y, px, col, { align = 'center', max = W - 90 } = {}) => { c.font = `700 ${px}px ${FONT}`; c.textAlign = align; c.textBaseline = 'middle'; c.direction = 'rtl'; let k = px; while (c.measureText(s).width > max && k > 18) { k -= 2; c.font = `700 ${k}px ${FONT}`; } c.fillStyle = col; c.fillText(s, x, y); };
+  const words = (s, x, y, px, col, { align = 'center', max = W - 90 } = {}) => { c.font = `700 ${px}px ${FONT}`; c.textAlign = align; c.textBaseline = 'middle'; c.direction = EN ? 'ltr' : 'rtl'; let k = px; while (c.measureText(s).width > max && k > 18) { k -= 2; c.font = `700 ${k}px ${FONT}`; } c.fillStyle = col; c.fillText(s, x, y); };
   function intro(k) { const open = ease((k - 1.1) / 0.28), up = 1 + 0.05 * Math.sin(k * 2.2) * (1 - open) + 0.16 * Math.sin(Math.PI * Math.min(1, Math.max(0, (k - 1.1) / 0.4))), a = ease((k - 1.25) / 0.35); c.fillStyle = ORANGE; c.fillRect(0, 0, W, H); eyes(W / 2, 500, 170 * up, PLUM, ORANGE, open, k > 1.95); c.globalAlpha = a; words(o.name, W / 2, 800 + 26 * (1 - a), 64, PLUM); words(date(o.at), W / 2, 880 + 26 * (1 - a), 32, PLUM); c.globalAlpha = 1; }
   function outro(k) {
     c.fillStyle = ORANGE; c.fillRect(0, 0, W, H); const w = k > 1.25, a = ease(k / 0.4); eyes(W / 2, 430, 120, PLUM, ORANGE, 1, w); c.globalAlpha = a; if (o.names) { const n = o.people.map((u) => u.name), l = []; let r = ''; c.font = `700 36px ${FONT}`; for (const x of n.slice(0, 24)) { const y = r ? `${r} · ${x}` : x; if (c.measureText(y).width > W - 120 && r) { l.push(r); r = x; } else r = y; } if (r) l.push(r); l.slice(0, 7).forEach((x, i) => words(x, W / 2, 640 + i * 56, 36, PLUM)); } else words(o.name, W / 2, 650, 52, PLUM);

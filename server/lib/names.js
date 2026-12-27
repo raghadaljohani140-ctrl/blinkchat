@@ -3,6 +3,7 @@ import { one, run, val } from '../db.js';
 import { S } from './settings.js';
 import { bad, latinDigits, now } from './util.js';
 import { rudeName } from './words.js';
+import { say } from './lang.js';
 
 const WORDS = ('admin administrator blinkchat blink blinkplus blinkplaces blinkmap plus support help helpdesk security system root owner moderator staff team official api app www mail info news ads ad store shop pay payment ' +
   'privacy terms settings login signup register setup me you null undefined anonymous everyone all saudi ksa police gov government').split(' ');
@@ -17,7 +18,8 @@ export function shape(name) {
   return null;
 }
 // tier: admin (1), approval (2-3), open (4+), reserved
-export function look(raw, me = 0) {
+export function look(raw, me = 0) { const r = judge(raw, me); return { ...r, message: say(r.message) }; }
+function judge(raw, me) {
   const name = clean(raw), problem = !name ? 'اكتب اسم المستخدم' : shape(name);
   if (problem) return { name, ok: false, state: 'bad', message: problem };
   const u = one('SELECT id FROM users WHERE ukey=?', name);

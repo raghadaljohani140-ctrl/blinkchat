@@ -1,11 +1,13 @@
 // The filters for a picture that was just taken: colours (fx.js), and what lies on it: the time, the place, a frame, a light. That is drawn here, at full size, on a clear sheet:
 // a photo gets it painted in, a video takes it along as its clear layer.
 import { FX } from './fx.js';
+import { EN } from '../shared/lang.js';
+import { LOC } from '../shared/util.js';
 
-const W = 1080, H = 1920, DAY = 'ar-SA-u-ca-gregory-nu-latn', HIJRI = 'ar-SA-u-ca-islamic-umalqura-nu-latn', TAU = Math.PI * 2;
+const W = 1080, H = 1920, DAY = LOC, HIJRI = EN ? 'en-US-u-ca-islamic-umalqura-nu-latn' : 'ar-SA-u-ca-islamic-umalqura-nu-latn', TAU = Math.PI * 2;
 const say = (d, o, l = DAY) => new Intl.DateTimeFormat(l, o).format(d), two = (n) => String(n).padStart(2, '0'), clock = (d) => `${((d.getHours() + 11) % 12) + 1}:${two(d.getMinutes())}`;
 // words: s stands on y, its middle (or its beginning, or its end) on x; most: it gets smaller until it is no wider than that
-const put = (c, s, x, y, font, { fill = '#fff', align = 'center', dir = 'rtl', soft = 26, dark = 0.42, most = 960 } = {}) => {
+const put = (c, s, x, y, font, { fill = '#fff', align = 'center', dir = EN ? 'ltr' : 'rtl', soft = 26, dark = 0.42, most = 960 } = {}) => {
   c.save(); c.direction = dir; c.textAlign = align; c.textBaseline = 'alphabetic'; c.font = font; const w = c.measureText(s).width; if (w > most) c.font = font.replace(/([\d.]+)px/, (_, n) => `${(n * most) / w}px`);
   if (soft) { c.shadowColor = `rgba(0,0,0,${dark})`; c.shadowBlur = soft; c.shadowOffsetY = 3; } c.fillStyle = fill; c.fillText(s, x, y); const r = Math.min(w, most); c.restore(); return r;
 };

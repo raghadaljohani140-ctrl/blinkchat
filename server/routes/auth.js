@@ -6,6 +6,7 @@ import { checkPass, checkTotp, clearCookie, dropHere, endOthers, endSession, for
 import { card, counts, friendIds, isPlus, mergePrefs, owner, pair, prefs, shown, user } from '../lib/people.js';
 import { dropUser, emit, online } from '../lib/live.js';
 import { look, mustBeFree } from '../lib/names.js';
+import { lang, say } from '../lib/lang.js';
 import { mailOn, sendMail } from '../lib/mail.js';
 import * as media from '../lib/media.js';
 import { unread } from '../lib/notify.js';
@@ -46,8 +47,8 @@ const STOP = { banned: 'هذا الحساب محظور', suspended: 'هذا ال
 
 export function createUser(f) {
   const t = now();
-  return Number(run('INSERT INTO users(username,ukey,name,search,phone,email,pass,birth,gender,city,created_at,seen_at,admin_role,demo,open,account,prefs) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-    f.username, f.username, f.name, fold(`${f.name} ${f.username}`), f.phone || null, f.email || null, f.pass || null, f.birth || null, f.gender || null, f.city || '', f.at || t, t, f.admin || null, f.demo ? 1 : 0, f.open === false ? 0 : 1, f.account || 'personal', JSON.stringify(f.prefs || {})).lastInsertRowid);
+  return Number(run('INSERT INTO users(username,ukey,name,search,phone,email,pass,birth,gender,city,created_at,seen_at,admin_role,demo,open,account,prefs,lang) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    f.username, f.username, f.name, fold(`${f.name} ${f.username}`), f.phone || null, f.email || null, f.pass || null, f.birth || null, f.gender || null, f.city || '', f.at || t, t, f.admin || null, f.demo ? 1 : 0, f.open === false ? 0 : 1, f.account || 'personal', JSON.stringify(f.prefs || {}), lang()).lastInsertRowid);
 }
 export function birthRule(v) {
   const s = latinDigits(v), a = ageFrom(s);
@@ -57,7 +58,7 @@ export function birthRule(v) {
 }
 
 GET('/api/config', { auth: false, always: true }, () => publicConfig());
-GET('/api/me', { auth: false, always: true }, (c) => ({ user: c.user ? meView(c.user) : null, unread: c.user ? unread(c.me) : 0, config: publicConfig() }));
+GET('/api/me', { auth: false, always: true }, (c) => { if (c.user && c.user.lang !== lang()) run('UPDATE users SET lang=? WHERE id=?', lang(), c.me); return { user: c.user ? meView(c.user) : null, unread: c.user ? unread(c.me) : 0, config: publicConfig() }; }); // the language is asked for with every start: what is sent to them by itself is in it
 GET('/api/names/check', { auth: false, limit: [90, 60] }, (c) => look(c.query.name || '', c.me));
 
 POST('/api/auth/register', { auth: false, flag: 'signup', limit: [60, 3600] }, async (c) => {
@@ -86,12 +87,12 @@ POST('/api/auth/register', { auth: false, flag: 'signup', limit: [60, 3600] }, a
 
 async function sendCode(uid, kind, to) {
   const code = makeCode(uid, kind, to, 20), u = user(uid), reset = kind === 'reset', what = reset ? 'رمز استعادة حسابك' : 'رمز تأكيد بريدك الإلكتروني';
-  return sendMail(to, `${what} في بلينك شات`, {
-    title: what, peek: 'صالح لمدة 20 دقيقة. لا تشارك الرمز مع أحد.', code, life: 'صالح لمدة 20 دقيقة',
+  return sendMail(to, say(`${what} في بلينك شات`), {
+    lang: lang(), title: say(what), peek: say('صالح لمدة 20 دقيقة. لا تشارك الرمز مع أحد.'), code, life: say('صالح لمدة 20 دقيقة'),
     name: u.email_ok && u.email === to ? u.name : '', // only to an address that is proven: nobody gets a stranger's words from us through a name
-    before: [reset ? 'وصلنا طلب لاستعادة حسابك في بلينك شات. استخدم هذا الرمز لإكمال الطلب:' : 'استخدم هذا الرمز لتأكيد أن هذا البريد لك:'],
-    after: [reset ? 'اكتب الرمز في صفحة استعادة الحساب، ثم اختر كلمة مرور جديدة.' : 'في التطبيق افتح الإعدادات، ثم «حسابي»، واضغط «تأكيد» بجانب البريد الإلكتروني، واكتب الرمز.'],
-    note: ['لم تطلب هذا الرمز؟', `تجاهل هذه الرسالة، ${reset ? 'ولن يتغير شيء في حسابك' : 'فربما كتب أحدهم بريدك بالخطأ'}. لا تشارك الرمز مع أحد، ففريق بلينك شات لن يطلبه منك أبدًا.`],
+    before: [say(reset ? 'وصلنا طلب لاستعادة حسابك في بلينك شات. استخدم هذا الرمز لإكمال الطلب:' : 'استخدم هذا الرمز لتأكيد أن هذا البريد لك:')],
+    after: [say(reset ? 'اكتب الرمز في صفحة استعادة الحساب، ثم اختر كلمة مرور جديدة.' : 'في التطبيق افتح الإعدادات، ثم «حسابي»، واضغط «تأكيد» بجانب البريد الإلكتروني، واكتب الرمز.')],
+    note: [say('لم تطلب هذا الرمز؟'), say(`تجاهل هذه الرسالة، ${reset ? 'ولن يتغير شيء في حسابك' : 'فربما كتب أحدهم بريدك بالخطأ'}. لا تشارك الرمز مع أحد، ففريق بلينك شات لن يطلبه منك أبدًا.`)],
   });
 }
 

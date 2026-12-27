@@ -30,6 +30,9 @@ export const denied = (message = 'لا تملك صلاحية لهذا الإجر
 export const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 export function json(s, dflt) { try { const v = JSON.parse(s); return v ?? dflt; } catch { return dflt; } }
 
+// a number with its word: one, two, a few, many
+export const numbered = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : n % 100 >= 3 && n % 100 <= 10 ? `${n} ${few}` : `${n} ${many}`);
+
 // control characters and invisible direction overrides are dropped: they are used to disguise names and links
 const CTRL = /[\u0000-\u0008\u000b-\u001f\u007f\u200b\u2028-\u202e\u2060-\u2069\ufeff]/g;
 let guard = () => {}; export const onOpen = (f) => { guard = f; }; // open: everybody can read it, so its words are looked at (words.js)
@@ -37,7 +40,7 @@ export function text(v, max, { min = 0, name = 'النص', lines = false, open =
   let s = typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(CTRL, '') : '';
   s = lines ? s.replace(/\n{4,}/g, '\n\n\n').trim() : s.replace(/\s+/g, ' ').trim();
   const len = [...s].length;
-  if (len < min) bad(min === 1 ? `اكتب ${name}` : `${name}: ${min} أحرف على الأقل`);
+  if (len < min) bad(min === 1 ? `اكتب ${name}` : min === 2 ? `${name}: حرفان على الأقل` : `${name}: ${min} أحرف على الأقل`);
   if (len > max) bad(`${name}: الحد ${max} حرفًا`);
   if (open) guard(s, name); return s;
 }

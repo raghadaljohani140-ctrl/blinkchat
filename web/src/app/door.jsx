@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { PiAppleLogoFill, PiMapPinFill, PiSpeakerHighFill, PiSpeakerSlashFill, PiStarFill } from 'react-icons/pi';
 import { api, media } from '../shared/api.js';
 import { Avatar, Btn, Eyes, Logo, Name } from '../shared/ui.jsx';
-import { isIOS, native } from '../shared/util.js';
+import { cityName, isIOS, native } from '../shared/util.js';
 import { bus, useConfig } from './state.js';
 import { Shot, wide } from './bits.jsx';
 import { Spots } from './sounds.jsx';
@@ -30,5 +30,5 @@ function Clip({ d, go }) {
 export function Door({ d, go }) {
   if (d.kind === 'story') return <Clip d={d} go={go} />; const p = d.place;
   if (d.kind === 'lamma') return <div className="hello door"><header><Logo h={26} /></header><div className="hello-t"><Eyes cls="door-e" /><h1>{d.lamma.name}</h1><p>{`${firstName(d.user)} يدعوك · تُفتح ${hourOf(d.lamma.opens)}`}</p><b className="lamcode"><bdi dir="ltr">{(location.pathname.split('/s/l')[1] || '').toUpperCase().replace(/^(...)/, '$1 ')}</bdi></b></div><div className="hello-b"><Ways go={go} d={d} /></div></div>;
-  return <div className="hello door"><header><Logo h={26} /></header><div className="hello-t">{p ? <><span className="door-p">{p.cover ? <img src={media(p.cover)} alt="" /> : <PiMapPinFill />}</span><h1>{p.name}</h1>{(p.ratings > 0 || p.city) && <p className="door-r">{p.ratings > 0 && <><PiStarFill />{p.stars.toFixed(1)}</>}{p.ratings > 0 && p.city && <i>•</i>}{p.city}</p>}<p>شاهد عروضه وتقييماته وكيف تصل إليه، في بلينك شات.</p></> : <><Avatar u={d.user} s={148} now /><h1><Name u={d.user} tag={false} /></h1><p className="ltr">{d.user.username}</p><p>{d.user.host ? 'الحساب الرسمي لبلينك شات.' : `أضف ${firstName(d.user)} على بلينك شات، وتبادلا اللقطات والمحادثات.`}</p></>}</div><div className="hello-b"><Ways go={go} d={d} /></div></div>;
+  return <div className="hello door"><header><Logo h={26} /></header><div className="hello-t">{p ? <><span className="door-p">{p.cover ? <img src={media(p.cover)} alt="" /> : <PiMapPinFill />}</span><h1>{p.name}</h1>{(p.ratings > 0 || p.city) && <p className="door-r">{p.ratings > 0 && <><PiStarFill />{p.stars.toFixed(1)}</>}{p.ratings > 0 && p.city && <i>•</i>}{cityName(p.city)}</p>}<p>شاهد عروضه وتقييماته وكيف تصل إليه، في بلينك شات.</p></> : <><Avatar u={d.user} s={148} now /><h1><Name u={d.user} tag={false} /></h1><p className="ltr">{d.user.username}</p><p>{d.user.host ? 'الحساب الرسمي لبلينك شات.' : `أضف ${firstName(d.user)} على بلينك شات، وتبادلا اللقطات والمحادثات.`}</p></>}</div><div className="hello-b"><Ways go={go} d={d} /></div></div>;
 }

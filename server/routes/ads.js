@@ -3,13 +3,14 @@ import { bad, dayOf, dayStr, fail, fold, int, json, km, money, notFound, now, nu
 import { DEL, GET, PATCH, POST } from '../lib/http.js';
 import { S } from '../lib/settings.js';
 import * as media from '../lib/media.js';
-import { adEvent, adView, dayBudget, daysOf, engage, matches, quiet, running } from '../lib/adserver.js';
+import { MORE, adEvent, adView, button, dayBudget, daysOf, engage, matches, quiet, running } from '../lib/adserver.js';
 import { areFriends, card, isPlus, owner, user } from '../lib/people.js';
 import { emit } from '../lib/live.js';
 import { note } from '../lib/notify.js';
 import { can } from '../lib/auth.js';
 import { INTERESTS } from './auth.js';
 import { needActive, needMerchant } from './places.js';
+import { say } from '../lib/lang.js';
 
 export const AD_TYPES = ['story', 'infeed', 'featured', 'places'];
 export const AD_CATS = ['food', 'shopping', 'travel', 'health', 'other'];
@@ -35,12 +36,12 @@ POST('/api/ads/:id/like', (c) => { const a = find(c), had = one('SELECT 1 FROM a
 POST('/api/ads/:id/alerts', (c) => { const a = find(c), had = one('SELECT 1 FROM ad_alerts WHERE merchant=? AND user=?', a.owner, c.me); if (had) run('DELETE FROM ad_alerts WHERE merchant=? AND user=?', a.owner, c.me); else run('INSERT INTO ad_alerts(merchant,user) VALUES(?,?)', a.owner, c.me); return { on: !had }; });
 
 // ---- the advertiser's side
-const mineView = (a) => ({ id: a.id, type: a.type, title: a.title, body: a.body, kind: a.kind, media: media.info(a.media), category: a.category, cta: a.cta, url: a.url, place: a.place, cities: json(a.cities, []), gender: a.gender, ageMin: a.age_min, ageMax: a.age_max, interests: json(a.interests, []),
+const mineView = (a) => ({ id: a.id, type: a.type, title: a.title, body: a.body, kind: a.kind, media: media.info(a.media), category: a.category, cta: button(a), url: a.url, place: a.place, cities: json(a.cities, []), gender: a.gender, ageMin: a.age_min, ageMax: a.age_max, interests: json(a.interests, []),
   budgetKind: a.budget_kind, budget: a.budget, starts: dayStr(a.starts), ends: dayStr(a.ends), state: a.state === 'active' && a.starts > dayOf() ? 'soon' : a.state, quiet: quiet(a), note: a.note, spent: money(a.spent), views: a.views, clicks: a.clicks, likes: a.likes, shares: a.shares, at: a.created_at, total: money(a.budget_kind === 'daily' ? a.budget * daysOf(a) : a.budget) });
 function fields(c, m, cur) {
   const b = c.body, r = S().ads, f = {};
   f.type = oneOf(b.type, AD_TYPES); f.title = text(b.title, 60, { min: 3, name: 'عنوان الإعلان' }); f.body = text(b.body, 300, { name: 'نص الإعلان', lines: true }); f.category = oneOf(b.category, AD_CATS, 'other');
-  f.cta = text(b.cta, 20) || (b.url ? 'اعرف أكثر' : ''); f.url = webUrl(b.url);
+  f.cta = text(b.cta, 20) || (b.url ? MORE : ''); if (f.cta === say(MORE)) f.cta = MORE; f.url = webUrl(b.url);
   const p = b.place ? one('SELECT id FROM places WHERE id=? AND owner=?', int(b.place, 1, 1e12), c.me) : null; f.place = p?.id ?? null;
   if (f.type === 'places' && !f.place) bad('اختر المكان الذي تروّج له');
   f.cities = JSON.stringify([...new Set((Array.isArray(b.cities) ? b.cities : []).map((x) => text(x, 40)))].filter(Boolean).slice(0, 30));

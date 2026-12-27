@@ -3,10 +3,11 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cfg } from '../config.js';
-import { all, run, val } from '../db.js';
+import { all, one, run, val } from '../db.js';
 import { online } from './live.js';
 import { lastApns, sendApns } from './apns.js';
 import { bad, log, now } from './util.js';
+import { langOf, say } from './lang.js';
 
 const file = path.join(cfg.dataDir, 'vapid.json');
 if (!fs.existsSync(file)) {
@@ -71,7 +72,7 @@ const waiting = (u) => val(`SELECT (SELECT COUNT(*) FROM members x WHERE x.user=
 export async function pushTest(user) {
   const out = [];
   for (const s of all('SELECT * FROM push_subs WHERE user=? ORDER BY created_at DESC', user)) {
-    const app = s.endpoint.startsWith('apns:'), ok = await deliver(s, { title: 'BLINKCHAT', body: 'الإشعارات تعمل على جهازك', link: '/', tag: 'test' });
+    const app = s.endpoint.startsWith('apns:'), ok = await deliver(s, { title: 'BLINKCHAT', body: say('الإشعارات تعمل على جهازك', langOf(one('SELECT lang FROM users WHERE id=?', user))), link: '/', tag: 'test' });
     out.push(`${app ? 'iPhone app' : `browser (${new URL(s.endpoint).hostname})`}: ${ok ? 'sent' : `not sent, ${(app && lastApns) || 'see: blinkchat logs'}`}`);
   }
   return out;

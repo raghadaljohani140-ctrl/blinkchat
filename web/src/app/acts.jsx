@@ -1,4 +1,5 @@
 // What can be done with a blink, the same wherever it is shown; every place that shows it hears of the change («blink» on the bus)
+import { EN } from '../shared/lang.js';
 import { PiChatSlashBold, PiChatTextBold, PiDownloadSimpleBold, PiEyeBold, PiEyeSlashBold, PiFlagBold, PiGlobeBold, PiLinkSimpleBold, PiLockBold, PiMusicNotesPlusBold, PiPushPinBold, PiRocketLaunchBold, PiSpeakerSlashBold, PiStarBold, PiTimerBold, PiTrashBold, PiUserBold, PiUsersThreeBold, PiVideoCameraBold } from 'react-icons/pi';
 import { api, del, put } from '../shared/api.js';
 import { Face, ask, forgetAll, oops, pick, tryIt } from '../shared/ui.jsx';
@@ -18,7 +19,7 @@ export const takeSound = (s) => { app.set({ tune: { ...s, at: 0 } }); tab('camer
 export const freeSound = (s, open) => tryIt(() => put('/api/sounds/' + s.id, { open }), open ? 'أصبح صوتك عامًا، ويمكن لأي شخص استخدامه' : 'أصبح صوتك خاصًا، ولا يستخدمه سواك');
 // What «بلينك» takes is the owner's to say (config.blink): videos from so many seconds on, and no pictures. The app says so beforehand and stops nobody; the server
 // decides, and what it refuses stays with its maker, marked, with the reason beside it
-const secsOf = (n) => plural(n, 'ثانية', 'ثانيتان', 'ثوانٍ', 'ثانية'), rule = () => app.get().config?.blink;
+const secsOf = (n) => (EN ? `${n} second${n === 1 ? '' : 's'}` : plural(n, 'ثانية', 'ثانيتان', 'ثوانٍ', 'ثانية')), rule = () => app.get().config?.blink;
 export const unfit = (r) => { const b = rule(); return !b ? '' : r.kind !== 'video' ? (b.photos ? '' : 'photo') : (r.secs || 0) < b.secs - 0.2 ? 'short' : ''; };
 /* Why it is not taken, said without a box and without red: a ring with the seconds that are there out of those that are wanted, or a film camera where a picture is not enough */
 export function Refusal({ k, secs, after }) {
