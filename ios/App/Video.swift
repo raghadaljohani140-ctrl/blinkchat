@@ -1,4 +1,5 @@
 import AVFoundation
+import ImageIO
 import UIKit
 
 // Work on a video before it is sent: a shorter part of it, slower or faster, without its sound, with another sound under it. The phone writes a
@@ -17,7 +18,9 @@ final class Video {
             switch m["a"] as? String ?? "" {
             case "put": self.put(m["data"] as? String ?? "", first: (m["i"] as? Int ?? 0) == 0, ext: m["ext"] as? String ?? "", last: m["last"] as? Bool ?? false, tune: m["tune"] as? Bool ?? false, reply)
             case "look": self.look(min(16, max(1, m["n"] as? Int ?? 8)), reply)
-            case "cut": self.cut(from: m["from"] as? Double ?? 0, to: m["to"] as? Double ?? 0, speed: m["speed"] as? Double ?? 1, mute: m["mute"] as? Bool ?? false, tune: m["tune"] as? Double, rate: m["rate"] as? Double ?? 0, dye: m["dye"] as? [Double], over: (m["over"] as? String).flatMap { Data(base64Encoded: $0) }, reply)
+            case "cut": self.cut(from: m["from"] as? Double ?? 0, to: m["to"] as? Double ?? 0, speed: m["speed"] as? Double ?? 1, mute: m["mute"] as? Bool ?? false, tune: m["tune"] as? Double, rate: m["rate"] as? Double ?? 0, small: m["small"] as? Bool ?? false, dye: m["dye"] as? [Double], over: (m["over"] as? String).flatMap { Data(base64Encoded: $0) }, reply)
+            case "same": self.same(reply)
+            case "how": reply(["p": Double(self.work?.progress ?? 0)])
             case "voice": self.voice(reply)
             case "keep": self.keep(made: m["made"] as? Bool ?? false, reply)
             case "part": self.part(m["i"] as? Int ?? 0, reply)
@@ -43,6 +46,55 @@ final class Video {
         done(["ok": true])
     }
 
+    // ---- out of the album (Album.swift)
+    /// What iOS lends goes into our own folder. It is only given another place, so that takes no time, however long it is.
+    static func mine(_ u: URL) -> URL? {
+        let t = temp(["mov", "mp4", "m4v"].contains(u.pathExtension.lowercased()) ? u.pathExtension.lowercased() : "mov")
+        if (try? FileManager.default.moveItem(at: u, to: t)) != nil { return t }
+        return (try? FileManager.default.copyItem(at: u, to: t)) != nil ? t : nil
+    }
+    /// It is the one that is worked on from now on. Told at once: how long and how large it is, and a picture of it to be looked at meanwhile.
+    func take(_ u: URL, _ done: @escaping Done) {
+        queue.async {
+            self.drop()
+            self.given = u
+            guard let a = self.asset(), let v = a.tracks(withMediaType: .video).first, case let secs = CMTimeGetSeconds(a.duration), secs.isFinite, secs > 0 else { self.drop(); done(["err": "lost"]); return }
+            let box = CGRect(origin: .zero, size: v.naturalSize).applying(v.preferredTransform), size = (try? FileManager.default.attributesOfItem(atPath: u.path))?[.size] as? Int ?? 0
+            let kind = v.formatDescriptions.first.map { CMFormatDescriptionGetMediaSubType($0 as! CMFormatDescription) } ?? 0
+            done(["kind": "video", "secs": secs, "w": Int(abs(box.width).rounded()), "h": Int(abs(box.height).rounded()), "size": size, "plain": kind == kCMVideoCodecType_H264, "thumb": Video.still(a).base64EncodedString()])
+        }
+    }
+    /// A photo, whatever it is written in, as a JPEG that every page can read: upright, and no larger than it is ever shown.
+    func take(picture d: Data, _ done: @escaping Done) {
+        queue.async {
+            self.remove(&self.made)
+            let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 3200, kCGImageSourceShouldCacheImmediately: true]
+            let u = Video.temp("jpg")
+            guard let s = CGImageSourceCreateWithData(d as CFData, nil), let i = CGImageSourceCreateThumbnailAtIndex(s, 0, o as CFDictionary),
+                  let j = UIImage(cgImage: i).jpegData(compressionQuality: 0.92), (try? j.write(to: u)) != nil else { done(["err": "lost"]); return }
+            self.made = u
+            done(["kind": "image", "size": j.count, "w": i.width, "h": i.height])
+        }
+    }
+    /// It is small already: it goes to the page as it is.
+    private func same(_ done: @escaping Done) {
+        remove(&made)
+        guard let g = given, let a = asset(), case let u = Video.temp(g.pathExtension), (try? FileManager.default.copyItem(at: g, to: u)) != nil else { done(["err": "lost"]); return }
+        made = u
+        told(u, a, done)
+    }
+    private static func still(_ a: AVAsset) -> Data {
+        let g = AVAssetImageGenerator(asset: a)
+        g.appliesPreferredTrackTransform = true
+        g.maximumSize = CGSize(width: 480, height: 854)
+        return (try? g.copyCGImage(at: CMTime(seconds: 0.05, preferredTimescale: 600), actualTime: nil)).flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.74) } ?? Data()
+    }
+    private func told(_ u: URL, _ r: AVAsset, _ done: Done) {
+        let box = r.tracks(withMediaType: .video).first.map { CGRect(origin: .zero, size: $0.naturalSize).applying($0.preferredTransform) } ?? .zero
+        let size = (try? FileManager.default.attributesOfItem(atPath: u.path))?[.size] as? Int ?? 0
+        done(["size": size, "w": Int(abs(box.width).rounded()), "h": Int(abs(box.height).rounded()), "secs": CMTimeGetSeconds(r.duration), "thumb": Video.still(r).base64EncodedString()])
+    }
+
     private func asset() -> AVURLAsset? { given.map { AVURLAsset(url: $0, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true]) } }
 
     /// Small stills along the video, for the strip that is cut on.
@@ -63,9 +115,9 @@ final class Video {
     }
 
     /// tune: where the other sound begins. It goes round until the video ends, a little lower than the video's own voice when that stays.
-    /// rate: how many bytes a second the new file may have. The film of a gathering that goes into the phone's own photos may have twice as many as one that is sent.
+    /// small: only to be looked at while a part of a long one is chosen, and quickly made. rate: how many bytes a second the new file may have. The film of a gathering that goes into the phone's own photos may have twice as many as one that is sent.
     /// dye: the colours of a filter, three rows of four numbers as the page works them out (web/src/shared/picture.js), over: what was drawn on it, a clear PNG. Both become part of the pictures.
-    private func cut(from: Double, to: Double, speed: Double, mute: Bool, tune: Double?, rate: Double, dye: [Double]?, over: Data?, _ done: @escaping Done) {
+    private func cut(from: Double, to: Double, speed: Double, mute: Bool, tune: Double?, rate: Double, small: Bool, dye: [Double]?, over: Data?, _ done: @escaping Done) {
         remove(&made)
         let s = AVMutableComposition()
         guard let a = asset(), let v = a.tracks(withMediaType: .video).first, speed >= 0.25, speed <= 4,
@@ -74,7 +126,11 @@ final class Video {
         let end = CMTimeGetSeconds(v.timeRange.end), start = max(0, min(from, end - 0.3)), stop = to > start ? min(to, end) : end
         let range = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600), end: CMTime(seconds: stop, preferredTimescale: 600))
         guard (try? nv.insertTimeRange(range, of: v, at: .zero)) != nil else { done(["err": "lost"]); return }
-        nv.preferredTransform = v.preferredTransform
+        // A phone held upright films lying down and says how the pictures are to be turned. A composition turns the pictures, but its frame stays as wide as the first one says: an upright video
+        // came out half black, with its lower half gone (28 December 2026). So the frame is told what it looks like once it is turned, and the pictures begin at its corner
+        let turn = v.preferredTransform, box = CGRect(origin: .zero, size: v.naturalSize).applying(turn)
+        nv.preferredTransform = turn.concatenating(CGAffineTransform(translationX: -box.minX, y: -box.minY))
+        s.naturalSize = CGSize(width: abs(box.width), height: abs(box.height))
         var voice = false
         if !mute, let e = a.tracks(withMediaType: .audio).first, let ne = s.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) { voice = (try? ne.insertTimeRange(range, of: e, at: .zero)) != nil }
         if speed != 1 { s.scaleTimeRange(CMTimeRange(start: .zero, duration: s.duration), toDuration: CMTimeMultiplyByFloat64(s.duration, multiplier: 1 / speed)) }
@@ -82,28 +138,23 @@ final class Video {
         if tune != nil && mix == nil { done(["err": "sound"]); return }
         let out = Video.temp("mp4"), rows = dye?.count == 12 ? dye : nil, sheet = over.flatMap { CIImage(data: $0, options: [.colorSpace: NSNull()]) }
         let look = rows == nil && sheet == nil ? AVMutableVideoComposition(propertiesOf: s) : AVMutableVideoComposition(asset: s) { r in r.finish(with: Video.painted(r.sourceImage, rows, sheet), context: Video.ink) }
+        look.renderSize = s.naturalSize
         look.frameDuration = CMTime(value: 1, timescale: 30)                      // twice as fast is not twice as many pictures
-        guard let e = AVAssetExportSession(asset: s, presetName: AVAssetExportPreset1920x1080) else { done(["err": "busy"]); return }
+        guard let e = AVAssetExportSession(asset: s, presetName: small ? AVAssetExportPreset640x480 : AVAssetExportPreset1920x1080) else { done(["err": "busy"]); return }
         e.outputURL = out
         e.outputFileType = .mp4
         e.videoComposition = look
         e.audioMix = mix
         e.audioTimePitchAlgorithm = .spectral                                     // voices keep their pitch
         e.shouldOptimizeForNetworkUse = true
-        e.fileLengthLimit = Int64(secs * min(1_600_000, max(620_000, rate)) + 400_000)   // about 5 Mbit a second, like the camera's own
+        e.fileLengthLimit = Int64(secs * (rate > 0 ? min(1_600_000, max(80_000, rate)) : 620_000) + 400_000)   // if nothing else is said about 5 Mbit a second, like the camera's own
         work = e
         e.exportAsynchronously {
             self.queue.async {
                 self.work = nil
                 guard e.status == .completed else { print("BLINK cutting:", (e.error as NSError?)?.code ?? 0); try? FileManager.default.removeItem(at: out); done(["err": "busy"]); return }
                 self.made = out
-                let r = AVURLAsset(url: out), g = AVAssetImageGenerator(asset: r)
-                g.appliesPreferredTrackTransform = true
-                g.maximumSize = CGSize(width: 480, height: 854)
-                let still = (try? g.copyCGImage(at: CMTime(seconds: 0.05, preferredTimescale: 600), actualTime: nil)).flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.74) } ?? Data()
-                let box = r.tracks(withMediaType: .video).first.map { CGRect(origin: .zero, size: $0.naturalSize).applying($0.preferredTransform) } ?? .zero
-                let size = (try? FileManager.default.attributesOfItem(atPath: out.path))?[.size] as? Int ?? 0
-                done(["size": size, "w": Int(abs(box.width).rounded()), "h": Int(abs(box.height).rounded()), "secs": CMTimeGetSeconds(r.duration), "thumb": still.base64EncodedString()])
+                self.told(out, AVURLAsset(url: out), done)
             }
         }
     }

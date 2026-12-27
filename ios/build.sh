@@ -39,13 +39,17 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
   walk film "$(cat trial-film.js)" 400 "$(node -p "require('$O/ready.json').cookie")" -cam.slow 1 -cam.gap 0.2   # the camera turned round while it films; its tone stops for a moment then
   walk on "$(cat trial-on.js)" 200   # «بلينك» goes on by itself
   walk clips "$(cat trial-clips.js)" 240   # the clips of a person one after the other: how long a touch waits for its picture
+  walk album "$(cat trial-album.js)" 260   # a video out of the phone's album, filmed upright
+  walk shy "window.__walk = 'shy-'; $(cat trial-album.js)" 260 "$(node -p "require('$O/ready.json').cookie")" -page.shy YES   # the same where no video may begin by itself
+  xcrun simctl spawn "$dev" notifyutil -s com.apple.system.lowpowermode 1 -p com.apple.system.lowpowermode || true; walk low "window.__walk = 'low-'; $(cat trial-album.js)" 260; xcrun simctl spawn "$dev" notifyutil -s com.apple.system.lowpowermode 0 -p com.apple.system.lowpowermode || true   # and on a phone that saves its battery, if the simulator can play one
   walk lens "$(cat trial-lens.js)" 1000   # the row of filters, looks and games
   xcrun simctl addmedia "$dev" "$O/friends.vcf"; xcrun simctl privacy "$dev" revoke contacts "$ID"; walk refused "$(cat trial-book.js)" 120   # the address book: refused, and then all of it
   xcrun simctl privacy "$dev" grant contacts "$ID"; walk book "$(cat trial-book.js)" 200
   walk peek "$(cat trial-peek.js)" 300   # a picture of the screen, a link from outside, and a clip that lives in a store like R2. Before the new account, whose session stays in the app
   xcrun simctl location "$dev" set 24.4672,39.6111 || true; walk new "$(cat trial-new.js)" 600 none -cam.first NO   # a new account, as on a phone that has never had the app: nothing kept, and no camera at the start
   walk kept "$(cat trial-kept.js)" 200 ""   # the new account, whose session is still in the app, signs out, stays on the phone, and comes back
-  for speak in en ar; do   # a phone in English, and one in Arabic: the app's own page when there is no connection, the page, and what iOS asks
+  if [ -s only.txt ] && ! grep -q lang only.txt; then langs=; echo 'left out {"done":true}' | tee "$O/lang-en.log" > "$O/lang-ar.log"; else langs='en ar'; fi
+  for speak in $langs; do   # a phone in English, and one in Arabic: the app's own page when there is no connection, the page, and what iOS asks
     xcrun simctl shutdown "$dev" || true; xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" >/dev/null
     xcrun simctl spawn "$dev" defaults write "Apple Global Domain" AppleLanguages -array "$speak"; xcrun simctl spawn "$dev" defaults write "Apple Global Domain" AppleLocale "${speak}_SA"
     xcrun simctl shutdown "$dev"; xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" >/dev/null; xcrun simctl privacy "$dev" reset contacts "$ID" || true
@@ -53,7 +57,7 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
     l=$speak; speak=; walk "lang-$l" "$(cat trial-lang.js)" 150
   done
   for f in "$O"/*.jpg; do sips -Z 900 -s formatOptions 45 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo; echo "::endgroup::"; done   # only demo content: this log is public
-  grep -q '"done":true' "$O/steps.log" && grep -q '"done":true' "$O/turn.log" && grep -q '"done":true' "$O/film.log" && grep -q '"done":true' "$O/new.log" && grep -q '"done":true' "$O/peek.log" && grep -q '"done":true' "$O/on.log" && grep -q '"done":true' "$O/lens.log" && grep -q '"done":true' "$O/kept.log" && grep -q '"done":true' "$O/refused.log" && grep -q '"done":true' "$O/book.log" && grep -q '"done":true' "$O/lang-en.log" && grep -q '"done":true' "$O/lang-ar.log" || { echo "::error::the app did not get through its steps"; exit 1; }; echo "it went through every step"; exit 0
+  grep -q '"done":true' "$O/steps.log" && grep -q '"done":true' "$O/turn.log" && grep -q '"done":true' "$O/film.log" && grep -q '"done":true' "$O/new.log" && grep -q '"done":true' "$O/peek.log" && grep -q '"done":true' "$O/on.log" && grep -q '"done":true' "$O/lens.log" && grep -q '"done":true' "$O/album.log" && grep -q '"done":true' "$O/shy.log" && grep -q '"done":true' "$O/kept.log" && grep -q '"done":true' "$O/refused.log" && grep -q '"done":true' "$O/book.log" && grep -q '"done":true' "$O/lang-en.log" && grep -q '"done":true' "$O/lang-ar.log" || { echo "::error::the app did not get through its steps"; exit 1; }; echo "it went through every step"; exit 0
 fi
 
 if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing (repository Settings, Secrets and variables, Actions)"; exit 1; fi

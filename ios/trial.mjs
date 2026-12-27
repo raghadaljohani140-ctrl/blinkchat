@@ -18,6 +18,7 @@ await owner.ok(owner.post('/api/admin/settings/store', { url: `http://127.0.0.1:
 await join(s.base, 'sara.h', { name: 'سارة الحربي', phone: '0551234567' }); fs.writeFileSync(path.join(out, 'friends.vcf'), [['سارة', '+966 55 123 4567'], ['أبو فهد', '055 765 4321'], ['خالد', '٠٥٦١١١٢٢٢٣'], ['الصيدلية', '920000000']].map(([n, t]) => `BEGIN:VCARD\r\nVERSION:3.0\r\nN:;${n};;;\r\nFN:${n}\r\nTEL;TYPE=CELL:${t}\r\nEND:VCARD\r\n`).join(''));
 http.createServer((q, a) => {
   if (q.url === '/__store') { a.end(JSON.stringify({ clip, film: film.id, there: box.has(film.id), asked: asked.filter((x) => x.startsWith(film.id)) })); return; }
+  if (q.url === '/__file/upright.mov') { a.writeHead(200, { 'content-type': 'video/quicktime' }); a.end(fs.readFileSync(new URL('../tests/films/upright.mov', import.meta.url))); return; }
   const m = /^\/__shot\/([\w-]+)$/.exec(q.url); if (m) { try { execFileSync('xcrun', ['simctl', 'io', device, 'screenshot', '--type=jpeg', path.join(out, m[1] + '.jpg')], { timeout: 60e3, stdio: 'ignore' }); a.end('ok'); } catch (e) { a.statusCode = 500; a.end(String(e)); } return; }
   const p = http.request({ host: '127.0.0.1', port: s.port, path: q.url, method: q.method, headers: q.headers }, (x) => { a.writeHead(x.statusCode, x.headers); x.pipe(a); }); p.on('error', () => a.destroy()); q.pipe(p); a.on('close', () => p.destroy());
 }).listen(PORT, '127.0.0.1', () => { fs.writeFileSync(path.join(out, 'ready.json'), JSON.stringify({ url: url + '/', cookie: owner.cookie })); console.log('ready', url); });
