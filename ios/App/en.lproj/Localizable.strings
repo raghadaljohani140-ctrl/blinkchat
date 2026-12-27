@@ -1,0 +1,6 @@
+/* the few words that the app itself says; everything else is the page's */
+"offline" = "Couldn't connect";
+"offline.note" = "Check your internet connection and try again.";
+"again" = "Try again";
+"call.answer" = "Answer";
+"call.decline" = "Decline";

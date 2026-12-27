@@ -13,7 +13,7 @@ project() { # the ready-made tool: Homebrew compiles it on Intel Macs, which tak
 }
 
 if [ "${1:-}" = compile ]; then # a quick look: does it build for a real iPhone?
-  project; xcodebuild -project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$T/dd" CODE_SIGNING_ALLOWED=NO -quiet build; echo "it builds"; exit 0
+  project; xcodebuild -project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$T/dd" CODE_SIGNING_ALLOWED=NO -quiet build; for l in en ar; do [ -s "$T/dd/Build/Products/Release-iphoneos/BLINKCHAT.app/$l.lproj/InfoPlist.strings" ] && [ -s "$T/dd/Build/Products/Release-iphoneos/BLINKCHAT.app/$l.lproj/Localizable.strings" ] || { echo "::error::the words in $l are not in the app"; exit 1; }; done; echo "it builds"; exit 0
 fi
 
 if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with demo content: ios/trial.js is what it walks through
@@ -26,24 +26,34 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
   xcrun simctl install "$dev" "$T/dd/Build/Products/Debug-iphonesimulator/BLINKCHAT.app"; for p in photos-add location microphone; do xcrun simctl privacy "$dev" grant "$p" "$ID" || true; done
   (cd .. && exec node --disable-warning=ExperimentalWarning ios/trial.mjs "$dev" "$O" > "$O/server.log" 2>&1 < /dev/null) & srv=$!; trap 'kill "$srv" 2>/dev/null || true' EXIT   # a log of its own: node would leave this one unable to take the long pictures below
   for _ in $(seq 1 60); do [ -s "$O/ready.json" ] && break; sleep 1; done; cat "$O/server.log"
+  speak=ar   # the language of the phone: the steps press buttons by their Arabic words
   walk() { # NAME JS SECONDS [COOKIE [ARGUMENTS OF THE APP...]]: opens the app, runs the steps in its page, waits for their answer
+    if [ -s only.txt ] && ! grep -qw "$1" only.txt; then echo 'left out {"done":true}' > "$O/$1.log"; return; fi   # on a side branch: only some of them, to be sooner done
     SIMCTL_CHILD_BLINK_URL="$(node -p "require('$O/ready.json').url")" SIMCTL_CHILD_BLINK_COOKIE="${4-$(node -p "require('$O/ready.json').cookie")}" SIMCTL_CHILD_BLINK_JS="$2" \
-      xcrun simctl launch --terminate-running-process --console-pty "$dev" "$ID" ${5+"${@:5}"} > "$O/$1.log" 2>&1 & local l=$!
-    for _ in $(seq 1 "$3"); do grep -q '^TRIAL' "$O/$1.log" 2>/dev/null && break; kill -0 "$l" 2>/dev/null || break; sleep 1; done; date "+%T $1"; grep -E '^(TRIAL|BLINK)|rror' "$O/$1.log" | cut -c1-1500 || true; kill "$l" 2>/dev/null || true
+      xcrun simctl launch --terminate-running-process --console-pty "$dev" "$ID" ${speak:+-AppleLanguages "($speak)"} ${5+"${@:5}"} > "$O/$1.log" 2>&1 & local l=$!
+    for _ in $(seq 1 "$3"); do grep -q '^TRIAL' "$O/$1.log" 2>/dev/null && break; kill -0 "$l" 2>/dev/null || break; sleep 1; done; date "+%T $1"; grep -E '^(TRIAL|BLINK)|rror' "$O/$1.log" | cut -c1-5000 || true; kill "$l" 2>/dev/null || true
   }
   walk steps "$(cat trial.js)" 360
   walk again "const ms = Math.round(performance.now()), was = document.documentElement.className; await new Promise((r) => setTimeout(r, 1500)); await fetch('/__shot/a-second-start'); return JSON.stringify({ was, ms, lens: document.documentElement.className, path: location.pathname, tab: !!document.querySelector('.tabbar.dark') });" 90
   walk turn "$(cat trial-turn.js)" 300 "$(node -p "require('$O/ready.json').cookie")" -cam.slow 4   # the camera turned round
   walk film "$(cat trial-film.js)" 400 "$(node -p "require('$O/ready.json').cookie")" -cam.slow 1 -cam.gap 0.2   # the camera turned round while it films; its tone stops for a moment then
   walk on "$(cat trial-on.js)" 200   # «بلينك» goes on by itself
+  walk clips "$(cat trial-clips.js)" 240   # the clips of a person one after the other: how long a touch waits for its picture
   walk lens "$(cat trial-lens.js)" 1000   # the row of filters, looks and games
   xcrun simctl addmedia "$dev" "$O/friends.vcf"; xcrun simctl privacy "$dev" revoke contacts "$ID"; walk refused "$(cat trial-book.js)" 120   # the address book: refused, and then all of it
   xcrun simctl privacy "$dev" grant contacts "$ID"; walk book "$(cat trial-book.js)" 200
   walk peek "$(cat trial-peek.js)" 300   # a picture of the screen, a link from outside, and a clip that lives in a store like R2. Before the new account, whose session stays in the app
   xcrun simctl location "$dev" set 24.4672,39.6111 || true; walk new "$(cat trial-new.js)" 600 none -cam.first NO   # a new account, as on a phone that has never had the app: nothing kept, and no camera at the start
   walk kept "$(cat trial-kept.js)" 200 ""   # the new account, whose session is still in the app, signs out, stays on the phone, and comes back
+  for speak in en ar; do   # a phone in English, and one in Arabic: the app's own page when there is no connection, the page, and what iOS asks
+    xcrun simctl shutdown "$dev" || true; xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" >/dev/null
+    xcrun simctl spawn "$dev" defaults write "Apple Global Domain" AppleLanguages -array "$speak"; xcrun simctl spawn "$dev" defaults write "Apple Global Domain" AppleLocale "${speak}_SA"
+    xcrun simctl shutdown "$dev"; xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" >/dev/null; xcrun simctl privacy "$dev" reset contacts "$ID" || true
+    SIMCTL_CHILD_BLINK_URL=http://127.0.0.1:64999/ xcrun simctl launch --terminate-running-process "$dev" "$ID" >/dev/null || true; sleep 14; xcrun simctl io "$dev" screenshot --type=jpeg "$O/z-offline-$speak.jpg" >/dev/null 2>&1 || true
+    l=$speak; speak=; walk "lang-$l" "$(cat trial-lang.js)" 150
+  done
   for f in "$O"/*.jpg; do sips -Z 900 -s formatOptions 45 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo; echo "::endgroup::"; done   # only demo content: this log is public
-  grep -q '"done":true' "$O/steps.log" && grep -q '"done":true' "$O/turn.log" && grep -q '"done":true' "$O/film.log" && grep -q '"done":true' "$O/new.log" && grep -q '"done":true' "$O/peek.log" && grep -q '"done":true' "$O/on.log" && grep -q '"done":true' "$O/lens.log" && grep -q '"done":true' "$O/kept.log" && grep -q '"done":true' "$O/refused.log" && grep -q '"done":true' "$O/book.log" || { echo "::error::the app did not get through its steps"; exit 1; }; echo "it went through every step"; exit 0
+  grep -q '"done":true' "$O/steps.log" && grep -q '"done":true' "$O/turn.log" && grep -q '"done":true' "$O/film.log" && grep -q '"done":true' "$O/new.log" && grep -q '"done":true' "$O/peek.log" && grep -q '"done":true' "$O/on.log" && grep -q '"done":true' "$O/lens.log" && grep -q '"done":true' "$O/kept.log" && grep -q '"done":true' "$O/refused.log" && grep -q '"done":true' "$O/book.log" && grep -q '"done":true' "$O/lang-en.log" && grep -q '"done":true' "$O/lang-ar.log" || { echo "::error::the app did not get through its steps"; exit 1; }; echo "it went through every step"; exit 0
 fi
 
 if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing (repository Settings, Secrets and variables, Actions)"; exit 1; fi

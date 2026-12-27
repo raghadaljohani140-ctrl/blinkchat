@@ -11,6 +11,8 @@ export const WAY = EN ? 1 : -1;
 export const ISO = (v) => (typeof v === 'string' && /[\u0590-\u08ff]/.test(v) ? `\u2068${v}\u2069` : v), MARK = EN ? '\u200e' : '\u200f';
 if (page) {
   page.documentElement.lang = LANG; page.documentElement.dir = EN ? 'ltr' : 'rtl';
+  // the list of chats that this phone keeps for the start holds words of the server: in the other language it is fetched anew
+  if (!panel) try { if ((localStorage.getItem('bc.spoke') || 'ar') !== LANG) localStorage.removeItem('bc.chats'); localStorage.setItem('bc.spoke', LANG); } catch { /* private mode */ }
   if (!panel) { page.cookie = `lang=${LANG}; path=/; max-age=31536000; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`; addEventListener('languagechange', () => { if (!chosenLang() && phoneLang() !== LANG) location.reload(); }); }
 }
 export function setLang(v) { try { if (v) localStorage.setItem('bc.lang', JSON.stringify(v)); else localStorage.removeItem('bc.lang'); } catch { /* private mode: for as long as the page is open */ } if ((v || phoneLang()) !== LANG) location.reload(); }

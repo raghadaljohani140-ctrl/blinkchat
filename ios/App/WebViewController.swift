@@ -32,12 +32,14 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     // the page sees window.BLINK_APP, and asks the phone's position through the app, so iOS asks once and not at every start
     private static let team = String((Bundle.main.object(forInfoDictionaryKey: "BLTeam") as? String ?? "").filter { $0.isASCII && ($0.isLetter || $0.isNumber) })
+    /// What the phone is set to (or this app alone, in the settings of iOS): the page speaks as it does. navigator.language says it too, but not on every iOS
+    private static let tongue = String((Locale.preferredLanguages.first ?? "").filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") })
     private static let bridge = """
     (function () {
       var post = function (m) { window.webkit.messageHandlers.blink.postMessage(m); }, cbs = {}, n = 0;
       var ask = function (t, o) { return new Promise(function (ok) { var id = ++n; cbs[id] = ok; post(Object.assign({ t: t, id: id }, o)); }); };
       window.__blink = function (id, v) { var c = cbs[id]; if (c) { delete cbs[id]; c(v); } };
-      window.BLINK_APP = { v: 8, team: '\(team)', push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
+      window.BLINK_APP = { v: 8, team: '\(team)', lang: '\(tongue)', push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
         cam: function (a, o) { return ask('cam', Object.assign({ a: a }, o)); }, bar: function (on) { post({ t: 'bar', id: 0, light: !!on }); }, ready: function () { post({ t: 'ready', id: 0 }); },
         vid: function (a, o) { return ask('vid', Object.assign({ a: a }, o)); }, book: function (a, o) { return ask('book', Object.assign({ a: a }, o)); }, tap: function (k) { post({ t: 'tap', id: 0, k: k || '' }); }, badge: function (n) { post({ t: 'badge', id: 0, n: n }); }, awake: function (on) { post({ t: 'awake', id: 0, on: !!on }); }, near: function (on) { post({ t: 'near', id: 0, on: !!on }); } };
       var once = function (s, e) { ask('place').then(function (v) {
@@ -229,13 +231,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private func showError() {
         guard errorView == nil else { return }
         let title = UILabel(), note = UILabel(), retry = UIButton(type: .system), face = Face()
-        title.text = "ما قدرنا نتصل"
+        title.text = NSLocalizedString("offline", comment: "")
         title.font = .systemFont(ofSize: 26, weight: .heavy)
-        note.text = "تأكد من الإنترنت وجرّب مرة ثانية."
+        note.text = NSLocalizedString("offline.note", comment: "")
         note.font = .systemFont(ofSize: 17, weight: .medium)
         note.numberOfLines = 0
         var look = UIButton.Configuration.filled()
-        look.attributedTitle = AttributedString("إعادة المحاولة", attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 19, weight: .bold)]))
+        look.attributedTitle = AttributedString(NSLocalizedString("again", comment: ""), attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 19, weight: .bold)]))
         look.baseBackgroundColor = Face.plum
         look.baseForegroundColor = .white
         look.cornerStyle = .capsule
