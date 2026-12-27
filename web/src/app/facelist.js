@@ -1,7 +1,7 @@
 // The looks for a face: how much of what beauty.js does each of them takes.
 // What people see: the face a little better, and make-up (beauty.js); nothing is laid over the face. How much of each, from 0 to 1. slim, big: how far the jaw and the eyes move, in widths of the face
 const SKIN = { smooth: 0.62, even: 0.38, light: 0.3, eyes: 0.35, under: 0.62 }, look = (k, en, p, name, more) => ({ k, en, p, name, look: { ...SKIN, ...more } }); // en, p: what stands on its circle (Dot in row.jsx)
-// The ones that are worn: a sheet from /fx/ lies on the head (mask.js). of: which of the pictures in /fx/1/dots.jpg stands on its circle
+// The ones that are worn: a sheet from /fx/ lies on the head (mask.js). of: which of the pictures in /fx/2/dots.jpg stands on its circle
 const worn = (k, en, of, name, more) => ({ k, en, of, name, mask: k, look: { smooth: 0.45, even: 0.2, light: 0.15, eyes: 0.2, under: 0.35, ...more } });
 export const LOOKS = [
   worn('shemagh', 'SHMAG', 0, 'شماغ'), worn('shayeb', 'SHAYB', 1, 'شايب', { smooth: 0.12, even: 0, light: 0, eyes: 0, under: 0 }), worn('lion', 'LION', 3, 'أسد', { smooth: 0.3, lens: [0.86, 0.56, 0.14], lens2: [0.5, 0.27, 0.05] }),
