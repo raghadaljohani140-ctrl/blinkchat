@@ -15,4 +15,4 @@
 /* what people write in Arabic keeps its own order in an English page, and begins on the left with everything else there */
 [dir=ltr] :is(:is(.f-cap, .s-cap, .ubio, .statusb, .ctext, .cm-t, .offr, .ocard, .adrow-t, .note-t) :is(p, b, small, h1, h2, h3), .prow small, .advb) { unicode-bidi: plaintext; text-align: left; }
 /* English words are longer: the smallest phones */
-@media (max-width: 374px) { [dir=ltr] .accents { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; } [dir=ltr] .accents i { width: 42px; height: 42px; } [dir=ltr] .accents small { font-size: 10px; letter-spacing: -.2px; } [dir=ltr] .cbar textarea::placeholder { white-space: nowrap; font-size: 14.5px; } }
+@media (max-width: 374px) { [dir=ltr] .accents { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; } [dir=ltr] .accents i { width: 42px; height: 42px; } [dir=ltr] .accents small { font-size: 10px; letter-spacing: -.2px; } [dir=ltr] .cbar textarea::placeholder { white-space: nowrap; font-size: 14.5px; } [dir=ltr] .two > .btn { padding: 0 8px; gap: 6px; font-size: 14px; } [dir=ltr] .lamsf { gap: 7px; } [dir=ltr] .lamsf .btn { padding: 0 4px; gap: 5px; font-size: 13.5px; } }
