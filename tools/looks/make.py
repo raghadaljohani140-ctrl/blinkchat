@@ -29,7 +29,7 @@ for i,(src,b) in enumerate(HM):
     P,_=grab(*b,src=src); P=clean(P); l,q,hl,yb,yt=opening(P); s,dx,dy=f(f'm-hair-{i+1}',[1.3,0,0]); put('m','hair',P,s,(l+q)/2,hl,600+dx,AT['m']['line']+dy)
 def longer(P,cx,by,upto,extra,ly,wider=.2): # the sides of a beard run up to the hair: their top is drawn out, and outwards along the face
     h,w=P.shape[:2]; pad=70; P=cv2.copyMakeBorder(P,0,0,pad,pad,cv2.BORDER_CONSTANT,value=0); cx+=pad; w+=2*pad; Q=np.zeros((h+extra,w,4),np.float32); Q[extra:]=P; T=upto; side=np.vstack([cv2.resize(P[:T],(w,T+extra),interpolation=cv2.INTER_CUBIC),P[T:]]); H=h+extra; Y,X=np.mgrid[0:H,0:w].astype(np.float32); t=np.clip((ly+extra-Y)/(ly+extra),0,1); k=1+wider*t; a=side[...,3:]/255; side=np.dstack([side[...,:3]*a,side[...,3:]]); side=cv2.remap(side,cx+(X-cx)/k,Y,cv2.INTER_CUBIC,borderMode=cv2.BORDER_CONSTANT); A=np.clip(side[...,3:],0,255); side=np.dstack([np.clip(side[...,:3]/np.maximum(A/255,1e-3),0,255),A]); m=np.clip((np.abs(X-cx)-by*k)/8,0,1)[...,None]*(t[...,None]>0); return Q*(1-m)+side*m,pad
-EDGE=[(600,296),(660,294),(700,290),(740,284),(780,276),(810,269),(840,260),(870,249),(900,234),(930,215),(960,193)] # where the face ends, from its middle, without the ears
+EDGE=[(600,296),(660,294),(700,290),(740,284),(780,276),(810,269),(840,260),(870,249),(900,234),(930,215),(960,193),(985,168),(1010,136),(1035,96)] # where the face ends, from its middle, without the ears
 def reach(it): # drawn out sideways, row by row, until no skin is left outside
     f_=f"{OUT}/m-{it['k']}-{it['n']}.webp"; q=np.array(Image.open(f_).convert('RGBA')).astype(np.float32); D=np.zeros((H,W,4),np.float32); D[it['y']:it['y']+it['h'],it['x']:it['x']+it['w']]=q; a=D[...,3:]/255; D[...,:3]*=a; A=D[...,3]>90; T=np.interp(np.arange(H),[e[0] for e in EDGE],[e[1]+3 for e in EDGE],left=0,right=0); X=np.arange(W,dtype=np.float32)-600; M=np.tile(np.arange(W,dtype=np.float32),(H,1)); L=np.zeros(H); R=np.zeros(H)
     for y in range(600,1000): r=np.where(A[y])[0]; L[y],R[y]=(600-r[0],r[-1]-600) if len(r) else (0,0)
@@ -57,6 +57,8 @@ def named(sex,i,s,gap): # his eighteen, as pairs: number 21 and on
 for i in range(18): named('m',i,1.52,76)
 for i in range(18): named('f',i,1.3,66)
 # glasses
+from hers import glasses,browless
+SHEETS['glass.png']=glasses()
 for sex in 'mf':
     for b in [(27,207,364,123),(415,202,337,135),(28,657,361,113),(407,627,351,146),(1153,630,367,140),(774,205,356,130),(777,643,356,130),(1159,178,359,165)]: P,_=grab(*b,only=False,src='glass.png'); h,w=P.shape[:2]; s_=(AT[sex]['wide']-(20 if sex=='m' else 0))/b[2]; put(sex,'glass',P,s_,w/2,h*.5,600,AT[sex]['eye']+(12 if sex=='m' else 10))
 def main(b,src): P,(x0,y0)=grab(*b,src=src); return P,x0,y0
@@ -105,10 +107,11 @@ for sex in 'mf':
             f=w1.astype(np.float32); b=fill.astype(np.float32); skin_=(f[...,2]-f[...,0]>40)&(f.mean(-1)>150)&(b[...,2]-b[...,0]>40)&(b.mean(-1)>150)&(mask>0); G=[]
             for q in range(3): r=np.where(skin_,np.log((b[...,q]+1)/(f[...,q]+1)),0).astype(np.float32); G.append(np.exp(np.clip(cv2.GaussianBlur(r,(0,0),46)/np.maximum(cv2.GaussianBlur(skin_.astype(np.float32),(0,0),46),1e-3),-.35,.35)))
             m_=cv2.GaussianBlur(cv2.erode(mask,np.ones((17,17))).astype(np.float32)/255,(0,0),8)[...,None]; R=np.clip(b*(1-m_)+f*np.dstack(G)*m_,0,255).astype(np.uint8)
+        R0=R.copy(); R,B_=browless(R,fill,sex,n); put(sex,'mbrow',B_,1,0,0,0,0)
         R[~solid]=base[~solid]; full=np.dstack([R,C[...,3]]).astype(np.float32); e=[[round(600+(x-mx)*k),round(AT[sex]['eye']+(y-my)*k),round(M['r']*k)] for x,y in eyes]
         put(sex,'mood',full,1,0,0,0,0); items[-1]['e']=e
         if sex=='f' and n in HERBROWS: # the brows of this face, for the maker too
-            l_,r_,yc=HERBROWS[n]; one=np.ones((H,W),np.float32); I_=R.astype(np.float32); t_,S_=strands(I_,I_,one,one*0,dark=60); M_=cv2.GaussianBlur(poly((H,W),[[(q[0],q[2]),(q[1],q[2]),(q[1],q[3]),(q[0],q[3])] for q in (l_,r_)]),(0,0),1.5); a_=t_*M_; Q_=np.dstack([np.clip(paint(I_,a_,S_),0,255),a_*255]).astype(np.float32); mid_=((l_[0]+l_[1])/2+(r_[0]+r_[1])/2)/2; put('f','brow',Q_[l_[2]-6:l_[3]+6],1,600,yc-l_[2]+6,600,AT['f']['brow']); old_=f"{OUT}/f-brow-{items[-1]['n']}.webp"; items[-1]['n']=9; os.rename(old_,f'{OUT}/f-brow-9.webp')
+            l_,r_,yc=HERBROWS[n]; one=np.ones((H,W),np.float32); I_=R0.astype(np.float32); t_,S_=strands(I_,I_,one,one*0,dark=60); M_=cv2.GaussianBlur(poly((H,W),[[(q[0],q[2]),(q[1],q[2]),(q[1],q[3]),(q[0],q[3])] for q in (l_,r_)]),(0,0),1.5); a_=t_*M_; Q_=np.dstack([np.clip(paint(I_,a_,S_),0,255),a_*255]).astype(np.float32); mid_=((l_[0]+l_[1])/2+(r_[0]+r_[1])/2)/2; put('f','brow',Q_[l_[2]-6:l_[3]+6],1,600,yc-l_[2]+6,600,AT['f']['brow']); old_=f"{OUT}/f-brow-{items[-1]['n']}.webp"; items[-1]['n']=9; os.rename(old_,f'{OUT}/f-brow-9.webp')
         if 'lips' in M: P=np.zeros((H,W),np.uint8); cv2.fillPoly(P,[np.int32([[600+(x-mx)*k,AT[sex]['eye']+(y-my)*k] for x,y in M['lips'][n]])],255,cv2.LINE_AA); P=cv2.GaussianBlur(cv2.erode(P,np.ones((3,3))),(0,0),2.2); q=full.copy(); q[...,3]=P; put(sex,'lips',q,1,0,0,0,0)
 items=[i for i in items if 'gone' not in i]
 FIRST={('m','hat'):[1,7,8,2,4,5,6],('m','beard'):[1,2,6,3,4,5],('m','brow'):[9]+list(range(21,39)),('f','brow'):list(range(21,39))+[9],('m','tash'):[7,1,2,3,4,5,6]}
