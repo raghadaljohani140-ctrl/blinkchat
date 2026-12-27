@@ -3,7 +3,7 @@ import { all, run } from '../db.js';
 import { json, now } from './util.js';
 
 export const DEFAULTS = {
-  flags: { signup: true, explore: true, stories: true, snaps: true, chat: true, calls: true, map: true, places: true, ads: true, comments: true, games: true, lamma: true, lambar: true, faces: false, play: false, library: false }, // lambar: «لمّة» has the last place in the bar below, and the map the second word above the chats; off: the other way round. play: the games on the camera; as long as it is off only the team sees them. faces: the face filters wait until they are as good as people are used to. library: the app's own sounds (server/sounds) are offered; the owner wants only what he and people bring
+  flags: { signup: true, explore: true, stories: true, snaps: true, chat: true, calls: true, map: true, places: true, ads: true, comments: true, games: true, lamma: true, lambar: true, alive: true, faces: false, play: false, library: false }, // lambar: «لمّة» has the last place in the bar below, and the map the second word above the chats; off: the other way round. alive: the character at the head of a page walks about and sits down; off: it stands there. play: the games on the camera; as long as it is off only the team sees them. faces: the face filters wait until they are as good as people are used to. library: the app's own sounds (server/sounds) are offered; the owner wants only what he and people bring
   maintenance: { on: false, message: 'نعمل على تحديث سريع وسنعود إليك.' },
   names: { min: 4, max: 24 },
   signup: { minAge: 13 },

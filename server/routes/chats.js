@@ -39,10 +39,11 @@ POST('/api/chats', { flag: 'chat', limit: [60, 600] }, (c) => {
   return { id };
 });
 GET('/api/chats/:id', { flag: 'chat' }, (c) => {
-  const { c: v, m } = openConv(int(c.params.id, 1, 1e12), c.me), before = int(c.query.before, 1, 1e15, 1e15);
-  const rows = all('SELECT * FROM messages WHERE conv=? AND id<? AND id>? AND (expires_at IS NULL OR expires_at>? OR EXISTS (SELECT 1 FROM saved_msgs s WHERE s.msg=messages.id)) ORDER BY id DESC LIMIT 50', v.id, before, m.cleared_id, now()).reverse();
+  const { c: v, m } = openConv(int(c.params.id, 1, 1e12), c.me), before = int(c.query.before, 1, 1e15, 1e15), to = int(c.query.to, 1, 1e15, 0), old = "conv=?1 AND id<?2 AND id>?3 AND (expires_at IS NULL OR expires_at>?4 OR EXISTS (SELECT 1 FROM saved_msgs s WHERE s.msg=messages.id))";
+  const from = to ? val(`SELECT MIN(id) FROM (SELECT id FROM messages WHERE ${old} ORDER BY id DESC LIMIT 16)`, v.id, to + 1, m.cleared_id, now()) || to : 0, most = to ? 600 : 50; // to: everything down to the message somebody answered, and a little of what was before it
+  const rows = all(`SELECT * FROM messages WHERE ${old} AND id>=?5 ORDER BY id DESC LIMIT ${most}`, v.id, before, m.cleared_id, now(), from).reverse();
   const people = all('SELECT x.*, u.id uid FROM members x JOIN users u ON u.id=x.user WHERE x.conv=?', v.id).map((x) => ({ ...cardOf(x.user), role: x.role, read: x.read_id, got: x.got_id }));
-  return { conv: convView(v, c.me, c.user), people, list: rows.map((x) => view(x, c.me, c.user)), more: rows.length === 50, role: m.role };
+  return { conv: convView(v, c.me, c.user), people, list: rows.map((x) => view(x, c.me, c.user)), more: rows.length === most || (!!to && !!one(`SELECT 1 FROM messages WHERE ${old} LIMIT 1`, v.id, rows[0]?.id || from, m.cleared_id, now())), role: m.role };
 });
 
 // what someone may put in a message; anything else is refused
