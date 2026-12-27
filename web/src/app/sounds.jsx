@@ -22,11 +22,11 @@ export const Bars = () => <span className="eq" aria-hidden="true"><i /><i /><i /
 export function SoundTag({ s }) { if (!s) return null; const on = s.open || s.own === me()?.id, T = on ? 'button' : 'span'; return <T className="sndtag" aria-label={on ? `الصوت: ${s.title}` : undefined} onClick={on ? () => go('sound', { id: s.id }) : undefined}><PiMusicNotesFill /><span className="mq"><span>{s.title}{s.by ? ` · ${s.by}` : ''}</span></span></T>; }
 
 // The name of the sound on the picture itself, where whoever took it has put it. A touch opens the sound. spots: { sound: [x, y, size, turn] }, or 0 there: it is heard and its
-// name is not shown. Without either (older than this) the name stands under the blink, as it did. cover: the picture fills its frame; still: nothing to be touched here
+// name is not shown; at: [[name, x, y, width, height]]: who is named in the words on it, and a touch opens them. Without either (older than this) the name stands under the blink, as it did. cover: the picture fills its frame; still: nothing to be touched here
 export const spotAt = ([x, y, s, r]) => ({ '--x': x, '--y': y, '--s': s, '--r': `${r}rad` });
 export function Spots({ s, cover = true, still }) {
-  const q = s.sound && s.spots?.sound; if (!q) return null; const x = s.sound, on = !still && (x.open || x.own === me()?.id), T = on ? 'button' : 'span';
-  return <div className={cx('sndnames', !cover && 'whole')}><T className="sndname" style={spotAt(q)} aria-label={on ? `الصوت: ${x.title}` : undefined} onClick={on ? (e) => { e.stopPropagation(); go('sound', { id: x.id }); } : undefined}><PiMusicNotesFill /><span>{x.title}</span></T></div>;
+  const q = s.sound && s.spots?.sound, at = !still && s.spots?.at; if (!q && !at) return null; const x = s.sound || {}, on = !still && (x.open || x.own === me()?.id), T = on ? 'button' : 'span';
+  return <div className={cx('sndnames', !cover && 'whole')}>{at && at.map(([name, l, t, w, h], i) => <button key={i} className="atspot" style={{ '--x': l, '--y': t, '--w': w, '--h': h }} aria-label={`@${name}`} onClick={(e) => { e.stopPropagation(); go('user', { name }); }} />)}{q && <T className="sndname" style={spotAt(q)} aria-label={on ? `الصوت: ${x.title}` : undefined} onClick={on ? (e) => { e.stopPropagation(); go('sound', { id: x.id }); } : undefined}><PiMusicNotesFill /><span>{x.title}</span></T>}</div>;
 }
 export const under = (s) => (s.spots && 'sound' in s.spots ? null : s.sound); // whose name still stands under the blink
 

@@ -6,7 +6,8 @@ import { api, media, mediaOf, noLine } from '../shared/api.js';
 import { createStore } from '../shared/store.js';
 import { Avatar, Btn, Name, Spin, oops, sheetsOpen, toast, useHold, useSheetsOpen } from '../shared/ui.jsx';
 import { buzz, ago, cx, n, native, uid } from '../shared/util.js';
-import { bus, line, me } from './state.js';
+import { app, bus, line, me } from './state.js';
+import { awake } from './tune.js';
 import { go } from './nav.jsx';
 import { Shot, Under, Words, unpack, useGot, wide } from './bits.jsx';
 import { NoAds, openCta, sawAd } from './adbits.jsx';
@@ -86,6 +87,7 @@ export function Feed({ q, live, empty, again }) {
   useEffect(() => { if (!fall) return undefined; const t = setTimeout(() => setFall(null), 420); return () => clearTimeout(t); }, [fall]);
   useEffect(() => { const v = () => setOpen(!document.hidden); document.addEventListener('visibilitychange', v); return () => document.removeEventListener('visibilitychange', v); }, []);
   const net = line.use((x) => x.on); useEffect(() => { if (net && rows.length && at >= rows.length - 5 && !q.end && !q.busy) q.grow(); }, [at, rows.length, q.busy, q.end, net]);
+  const aloud = loud.use((x) => x.on), calling = app.use((x) => !!x.call); useEffect(() => (live && open && aloud && !calling && rows.length ? awake() : undefined), [live, open, aloud, calling, rows.length > 0]); // from one clip to the next without a pause for the loudspeaker
   useEffect(() => { if (!live || at || !rows.length) return undefined; const t = setTimeout(q.ahead, 1300); return () => clearTimeout(t); }, [live, at, q.round, rows.length > 0]); // at the top: the next mix gets ready
   const fresh = async () => { if (!line.get().on) return; try { if ((await q.begin()) === false && !q.friends) toast('ما فيه غيرها للحين. أول ما ينشر أحد تطلع لك هنا.'); } catch (e) { if (!noLine(e)) oops(e); } }; again.current = fresh; // pulled down without a connection: what is there stays, and nobody is told what the phone shows them already
   // What is over goes on to the next one by itself. It waits while a finger is on the page or has just been, while something lies over it, and until there is a next one. After a

@@ -150,10 +150,10 @@ export async function uploadThumb(ctx) {
   const tmp = path.join(TMP, rid(18));
   try {
     await receive(ctx.req, tmp, 400 * 1024);
-    const raw = await fsp.readFile(tmp), c = raw[0] === 0xff && raw[1] === 0xd8 ? cleanJpeg(raw) : null;
+    const raw = await fsp.readFile(tmp), png = m.mime === 'image/png' && raw.length > 8 && raw.readUInt32BE(0) === 0x89504e47, c = raw[0] === 0xff && raw[1] === 0xd8 ? cleanJpeg(raw) : png ? cleanPng(raw) : null; // a figure stands on nothing: its small picture has to be a PNG as well
     if (!c || c.w > 1200 || c.h > 1600) bad('الصورة غير صالحة');
     await fsp.writeFile(fileOf(m.id, true), c.buf, { mode: 0o600 });
-    run('UPDATE media SET thumb=1 WHERE id=?', m.id);
+    run('UPDATE media SET thumb=? WHERE id=?', png ? 2 : 1, m.id);
     return info(m.id);
   } finally { fsp.rm(tmp, { force: true }).catch(() => {}); }
 }
@@ -236,7 +236,7 @@ export async function serve(ctx, thumb, far) {
   const file = fileOf(m.id, thumb), gone = m.away && !thumb; let size;
   if (gone && far) { res.writeHead(302, { Location: store.link(m.id, !!keyed) || `/media/${m.id}`, 'Cache-Control': keyed ? 'no-store' : 'private, max-age=3000' }); res.end(); return undefined; }
   if (gone) size = m.size; else try { size = fs.statSync(file).size; } catch { notFound(); }
-  const head = { 'Content-Type': thumb ? 'image/jpeg' : m.mime, 'Accept-Ranges': 'bytes', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cross-Origin-Resource-Policy': 'same-origin',
+  const head = { 'Content-Type': !thumb ? m.mime : m.thumb === 2 ? 'image/png' : 'image/jpeg', 'Accept-Ranges': 'bytes', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cross-Origin-Resource-Policy': 'same-origin',
     'Cache-Control': keyed ? 'no-store' : open ? 'public, max-age=604800, immutable' : ctx.user ? 'private, max-age=3600' : 'private, max-age=300' };
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
   let from = 0, to = size - 1, status = 200;

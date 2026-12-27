@@ -12,7 +12,7 @@ import { S } from '../lib/settings.js';
 import { between, gapOf } from '../lib/adserver.js';
 import { fine, learn, odds, tagsIn, watchedPoints } from '../lib/taste.js';
 import { brief, find as findSound, isOpen, keepVoice, partSound, soundView, useOf, used, wasUnder } from '../lib/sounds.js';
-import { spotsIn, spotsOut } from '../lib/spots.js';
+import { namedOn, spotsIn, spotsOut } from '../lib/spots.js';
 import * as talk from '../lib/talk.js';
 import { LIFE, ROW, among, pool, stale, trend } from '../lib/pool.js';
 import { ten, watched } from '../lib/ten.js';
@@ -72,7 +72,7 @@ POST('/api/stories', { flag: 'stories', limit: [40, 3600] }, async (c) => {
   const snd = useOf(c, b.sound), t = now(), caption = text(b.caption, 200, { name: 'التعليق', open: true });
   const id = tx(() => {
     const id = Number(run('INSERT INTO stories(user,kind,media,fx,overlay,caption,search,audience,place,secs,created_at,expires_at,comments_on,sound,sound_at,sound_in,wide,also,refused,spots) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      c.me, f.kind, f.id, fxRule(c.user, b.fx), o?.id || null, caption, fold(caption), audience, place, f.kind === 'video' ? Math.max(1, f.secs || 1) : snd ? 10 : 6, t, audience === 'public' ? null : t + LIFE, b.talk === false || prefs(c.user).story.comments === 'off' ? 0 : 1, snd?.id ?? null, snd?.at || 0, f.kind === 'video' ? snd?.inside || 0 : 0, audience === 'followers' || also === 'followers' ? 1 : 0, also, refused, spotsIn(b.spots, snd)).lastInsertRowid); // wide: it is in the trend. Whoever ticked «بلينك» and «عام» finds it in both
+      c.me, f.kind, f.id, fxRule(c.user, b.fx), o?.id || null, caption, fold(caption), audience, place, f.kind === 'video' ? Math.max(1, f.secs || 1) : snd ? 10 : 6, t, audience === 'public' ? null : t + LIFE, b.talk === false || prefs(c.user).story.comments === 'off' ? 0 : 1, snd?.id ?? null, snd?.at || 0, f.kind === 'video' ? snd?.inside || 0 : 0, audience === 'followers' || also === 'followers' ? 1 : 0, also, refused, spotsIn(b.spots, snd, c.me)).lastInsertRowid); // wide: it is in the trend. Whoever ticked «بلينك» and «عام» finds it in both
     stale(); used(c, snd, ['public', 'followers'].includes(audience), b.voice); media.link(f.id, 'story', id); if (o) media.link(o.id, 'story', id); for (const [tag, word] of tagsIn(caption)) run('INSERT INTO story_tags(story,tag,word) VALUES(?,?,?)', id, tag, word);
     return id;
   });
@@ -82,6 +82,7 @@ POST('/api/stories', { flag: 'stories', limit: [40, 3600] }, async (c) => {
   const s = one('SELECT * FROM stories WHERE id=?', id), fr = friendIds(c.me).filter((x) => inRow(x, s));
   emit([...fr, c.me], 'story', { user: c.me });
   for (const x of fr) if (isBest(x, c.me)) note(x, 'story', { actor: c.me, title: 'نشر بلينكس جديدة', link: `/s/${id}` });
+  for (const x of new Set([...namedOn(s.spots), ...talk.named(caption).map((u) => u.id)])) if (x !== c.me && canSee(x, s)) note(x, 'comment', { actor: c.me, title: 'ذكرك في بلينكس', link: `/s/${id}` }); // whoever is named on it or under it, if it is there for them
   if (place) for (const x of all('SELECT user FROM place_follows WHERE place=? AND user<>? LIMIT 5000', place, c.me)) if (audience === 'public' && one('SELECT owner FROM places WHERE id=?', place).owner === c.me) note(x.user, 'story', { actor: c.me, title: 'نشر بلينكس من مكان تتابعه', link: `/s/${id}`, silent: true });
   return { story: storyView(s, c.me), voice };
 });
@@ -290,7 +291,7 @@ POST('/api/memories', { limit: [60, 600] }, (c) => {
   const f = media.take(c, c.body.media, ['image', 'video']), o = media.take(c, c.body.overlay, ['image'], { optional: true });
   if (media.usage(c.me) + f.size > quota(c.user)) fail(402, isPlus(c.user) ? 'full' : 'plus', isPlus(c.user) ? 'مساحة الذكريات ممتلئة، احذف القديم' : 'مساحة الذكريات ممتلئة. احذف القديم أو كبّرها مع PLUS.');
   const snd = useOf(c, c.body.sound), had = one('SELECT * FROM memories WHERE user=? AND media=?', c.me, f.id); if (had) return { memory: memView(had) };
-  return { memory: memView(one('SELECT * FROM memories WHERE id=?', keepIn(c.me, { kind: f.kind, media: f.id, fx: fxRule(c.user, c.body.fx), overlay: o?.id, caption: text(c.body.caption, 200), sound: snd?.id, sound_at: snd?.at, sound_in: f.kind === 'video' ? snd?.inside : 0, spots: spotsIn(c.body.spots, snd) }))) };
+  return { memory: memView(one('SELECT * FROM memories WHERE id=?', keepIn(c.me, { kind: f.kind, media: f.id, fx: fxRule(c.user, c.body.fx), overlay: o?.id, caption: text(c.body.caption, 200), sound: snd?.id, sound_at: snd?.at, sound_in: f.kind === 'video' ? snd?.inside : 0, spots: spotsIn(c.body.spots, snd, c.me) }))) };
 });
 DEL('/api/memories/:id', (c) => { const m = one('SELECT * FROM memories WHERE id=? AND user=?', int(c.params.id, 1, 1e12), c.me); if (!m) notFound(); media.unlink('memory', m.id); run('DELETE FROM memories WHERE id=?', m.id); return { ok: true }; });
 // a memory can be sent or published again without uploading it twice

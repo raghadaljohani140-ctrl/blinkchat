@@ -4,6 +4,7 @@ import { DAY, HOUR, fail, json, notFound, now } from './util.js';
 import { emit, online } from './live.js';
 import { push } from './push.js';
 import * as media from './media.js';
+import { named } from './talk.js';
 import { areFriends, blocked, card, isPlus, lastHours, pair, points, prefs, snapSent, streak, friendRow, user, lostRun, shown } from './people.js';
 
 export const member = (conv, me) => one('SELECT * FROM members WHERE conv=? AND user=?', conv, me);
@@ -84,17 +85,17 @@ export function post(conv, sender, { kind = 'text', body = '', mediaId = null, m
     run('UPDATE members SET read_id=?, got_id=? WHERE conv=? AND user=?', id, id, conv, sender);
     return one('SELECT * FROM messages WHERE id=?', id);
   });
-  const s = user(sender), people = memberIds(conv);
+  const s = user(sender), people = memberIds(conv), called = new Set(c.kind === 'group' && kind === 'text' ? named(body).map((u) => u.id) : []); // whoever is named in a group hears of it, also with the group muted
   if (kind === 'snap' && s.account !== 'host') { points(sender, 1); if (c.kind === 'dm') { const o = otherOf(c, sender); snapSent(sender, o); points(o, 1); } }
   for (const id of people) {
     const u = user(id); if (!u) continue;
     const mem = member(conv, id);
     if (id !== sender && online(id)) run('UPDATE members SET got_id=? WHERE conv=? AND user=?', m.id, conv, id);
     emit(id, 'msg', { conv, msg: view(m, id, u), who: card(s) });
-    if (id !== sender && !silent && mem.muted_until < now() && !u.demo) {
+    if (id !== sender && !silent && (mem.muted_until < now() || called.has(id)) && !u.demo) {
       const p = prefs(u).notify;
       if (kind === 'snap' ? p.snaps : p.messages) {
-        const line = kind === 'snap' ? 'لقطة جديدة' : kind === 'text' && !p.preview ? 'رسالة جديدة' : preview(m).slice(0, 140);
+        const line = kind === 'snap' ? 'لقطة جديدة' : kind === 'text' && !p.preview ? (called.has(id) ? 'ذكرك في رسالة' : 'رسالة جديدة') : (called.has(id) ? 'ذكرك: ' : '') + preview(m).slice(0, 140);
         push(id, { title: c.kind === 'group' ? c.name : s.name, body: c.kind === 'group' ? `${s.name}: ${line}` : line, link: `/c/${conv}`, tag: `c${conv}`, urgent: true });
       }
     }

@@ -221,7 +221,7 @@ POST('/api/me/team', { limit: [6, 3600] }, (c) => { const t = String(c.body.team
 PATCH('/api/me/prefs', (c) => {
   const { prefs: p, own, needPlus } = mergePrefs(c.user, c.body), dot = shown(c.user);
   run('UPDATE users SET prefs=? WHERE id=?', JSON.stringify(own), c.me); const u = user(c.me); if (shown(u) !== dot && online(c.me)) emit(friendIds(c.me), 'here', { user: c.me, on: !dot }); // the green dot goes, or comes, at once
-  if (p.privacy.location === 'ghost') run('DELETE FROM locations WHERE user=?', c.me);
+  if (p.privacy.location === 'ghost') run('DELETE FROM locations WHERE user=?', c.me); if (c.body.privacy?.location || c.body.privacy?.people) emit(friendIds(c.me), 'moved', { user: c.me }); // whoever may see where I am now, or no longer, has it on the map at once
   if (needPlus.length) fail(402, 'plus', 'هذا الاختيار ضمن BLINKCHAT PLUS');
   return { user: meView(u) };
 });
