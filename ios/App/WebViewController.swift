@@ -20,6 +20,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private let place = Place()
     private let camera = Camera()
     private let video = Video()
+    private lazy var album = Album(video)
     private let book = Book()
     private let soft = UIImpactFeedbackGenerator(style: .light), firm = UIImpactFeedbackGenerator(style: .medium), notch = UISelectionFeedbackGenerator()
     private let toCamera: Bool
@@ -39,9 +40,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
       var post = function (m) { window.webkit.messageHandlers.blink.postMessage(m); }, cbs = {}, n = 0;
       var ask = function (t, o) { return new Promise(function (ok) { var id = ++n; cbs[id] = ok; post(Object.assign({ t: t, id: id }, o)); }); };
       window.__blink = function (id, v) { var c = cbs[id]; if (c) { delete cbs[id]; c(v); } };
-      window.BLINK_APP = { v: 8, team: '\(team)', lang: '\(tongue)', push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
+      window.BLINK_APP = { v: 9, team: '\(team)', lang: '\(tongue)', push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
         cam: function (a, o) { return ask('cam', Object.assign({ a: a }, o)); }, bar: function (on) { post({ t: 'bar', id: 0, light: !!on }); }, ready: function () { post({ t: 'ready', id: 0 }); },
-        vid: function (a, o) { return ask('vid', Object.assign({ a: a }, o)); }, book: function (a, o) { return ask('book', Object.assign({ a: a }, o)); }, tap: function (k) { post({ t: 'tap', id: 0, k: k || '' }); }, badge: function (n) { post({ t: 'badge', id: 0, n: n }); }, awake: function (on) { post({ t: 'awake', id: 0, on: !!on }); }, near: function (on) { post({ t: 'near', id: 0, on: !!on }); } };
+        vid: function (a, o) { return ask('vid', Object.assign({ a: a }, o)); }, album: function (a, o) { return ask('album', Object.assign({ a: a }, o)); }, book: function (a, o) { return ask('book', Object.assign({ a: a }, o)); }, tap: function (k) { post({ t: 'tap', id: 0, k: k || '' }); }, badge: function (n) { post({ t: 'badge', id: 0, n: n }); }, awake: function (on) { post({ t: 'awake', id: 0, on: !!on }); }, near: function (on) { post({ t: 'near', id: 0, on: !!on }); } };
       var once = function (s, e) { ask('place').then(function (v) {
         if (v.lat !== undefined) s({ coords: { latitude: v.lat, longitude: v.lng, accuracy: v.acc, altitude: null, altitudeAccuracy: null, heading: null, speed: null }, timestamp: Date.now() });
         else if (e) e({ code: v.code, message: '', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }); }); };
@@ -59,6 +60,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         conf.websiteDataStore = .default()
         conf.allowsInlineMediaPlayback = true
         conf.mediaTypesRequiringUserActionForPlayback = []
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "page.shy") { conf.mediaTypesRequiringUserActionForPlayback = .all }     // no video begins by itself, as on an iPhone that saves its battery: a simulator has none to save
+        #endif
         conf.applicationNameForUserAgent = "BlinkApp/1 Mobile Safari/604.1"
         conf.userContentController.addUserScript(WKUserScript(source: Self.bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         conf.userContentController.add(WeakHandler(self), name: "blink")
@@ -129,6 +133,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         case "place": place.ask { self.reply(id, $0) }
         case "cam": camera.ask(m) { self.reply(id, $0) }
         case "vid": video.ask(m) { self.reply(id, $0) }
+        case "album": album.ask(m, over: self) { self.reply(id, $0) }
         case "book": book.ask(m, over: self) { self.reply(id, $0) }
         case "tap": switch m["k"] as? String ?? "" { case "firm": firm.impactOccurred(); case "notch": notch.selectionChanged(); default: soft.impactOccurred() }
         case "badge": Push.shared.badge(m["n"] as? Int ?? 0)
@@ -147,6 +152,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         case "trial":   // on the simulator, which has no buttons to take a picture with and no WhatsApp to touch a link in
             if m["do"] as? String == "picture" { NotificationCenter.default.post(name: UIApplication.userDidTakeScreenshotNotification, object: nil) }
             if let l = m["link"] as? String { Push.shared.open(l) }
+            if let g = m["give"] as? [String] { Album.given = g.compactMap { x in    // name:base64: what the next one who opens the album has chosen
+                let p = x.split(separator: ":", maxSplits: 1).map(String.init), u = FileManager.default.temporaryDirectory.appendingPathComponent(p[0])
+                return p.count == 2 && (try? Data(base64Encoded: p[1])?.write(to: u)) != nil ? NSItemProvider(contentsOf: u) : nil } }
         #endif
         default: break
         }
@@ -272,6 +280,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 @MainActor enum Trial {
     static let env = ProcessInfo.processInfo.environment
     static func begin(_ web: WKWebView, _ go: @escaping @MainActor @Sendable () -> Void) {
+        print("BLINK saves the battery:", ProcessInfo.processInfo.isLowPowerModeEnabled)
         if let js = env["BLINK_JS"] { walk(web, js, 0) }    // also without a session: then the steps begin where a new person does
         if env["BLINK_COOKIE"] == "none" { web.configuration.websiteDataStore.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast, completionHandler: go); return }    // as on a phone that has never had the app
         guard let c = env["BLINK_COOKIE"]?.split(separator: "=", maxSplits: 1).map(String.init), c.count == 2, let host = WebViewController.start.host,
