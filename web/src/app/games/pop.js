@@ -24,5 +24,5 @@ function balloon(c, b, t) {
 export function draw(c, g, h, { font = 'TypeFun, Letters', hint = false } = {}) {
   c.save(); if (g.shake) c.translate(Math.sin(g.clock * 90) * 16 * g.shake, Math.cos(g.clock * 70) * 12 * g.shake); const show = g.at === 'idle' ? [[230, 760, LILAC, 'plain'], [560, 1010, ORANGE, 'plain'], [850, 800, GOLD, 'gold'], [330, 1250, BLUE, 'plain']].map(([x, y, col, kind], i) => ({ x, y: y + Math.sin(g.clock * 2 + i) * 20, home: x, r: kind === 'gold' ? 78 : 104, col, kind, sway: 1.6 })) : g.all; for (const b of show) balloon(c, b, g.clock); bits(c, g);
   c.restore();
-  said(c, g, font); tally(c, g.score, font, g.pop); if (g.at === 'play') timer(c, g.left / TIME); if (g.at === 'lost') word(c, 'خلص الوقت!', 540, 720, 150, ORANGE, font, ease(g.t * 4)); if (hint && g.at === 'idle') finger(c, 690, 1100, g.clock);
+  said(c, g, font); tally(c, g.score, font, g.pop); if (g.at === 'play') timer(c, g.left / TIME); if (g.at === 'lost') word(c, 'انتهى الوقت!', 540, 720, 150, ORANGE, font, ease(g.t * 4)); if (hint && g.at === 'idle') finger(c, 690, 1100, g.clock);
 }

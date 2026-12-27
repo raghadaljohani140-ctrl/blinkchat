@@ -87,7 +87,7 @@ export function placeFields(b, cur = {}) {
 }
 export function setFields(table, id, f) { const k = Object.keys(f); if (k.length) run(`UPDATE ${table} SET ${k.map((x) => x + '=?').join(', ')} WHERE id=?`, ...k.map((x) => f[x]), id); }
 POST('/api/places', { flag: 'places', limit: [20, 86400] }, (c) => {
-  const f = placeFields(c.body), dup = near(f, f.name); if (dup) fail(409, 'exists', dup.state === 'live' ? 'هذا المكان موجود عندنا' : 'هذا المكان مضاف وبانتظار المراجعة', { place: dup.state === 'live' ? dup.id : undefined });
+  const f = placeFields(c.body), dup = near(f, f.name); if (dup) fail(409, 'exists', dup.state === 'live' ? 'هذا المكان موجود لدينا' : 'هذا المكان مضاف وبانتظار المراجعة', { place: dup.state === 'live' ? dup.id : undefined });
   const cover = media.take(c, c.body.cover, ['image'], { optional: true }), live = !S().review.places || !!c.user.admin_role;
   const id = tx(() => {
     const id = Number(run('INSERT INTO places(name,category,lat,lng,added_by,source,state,cover,created_at) VALUES(?,?,?,?,?,?,?,?,?)', f.name, f.category, f.lat, f.lng, c.me, c.user.admin_role ? 'admin' : 'user', live ? 'live' : 'pending', cover?.id || null, now()).lastInsertRowid);
@@ -121,14 +121,14 @@ for (const [what, table] of [['save', 'place_saves'], ['follow', 'place_follows'
 // a visit counts only when the phone is really there
 POST('/api/places/:id/checkin', { limit: [30, 3600] }, (c) => {
   const p = findPlace(c), at = point(c.body.lat, c.body.lng), acc = num(c.body.acc, 0, 1e5, 0), d = km(at, p);
-  if (d > 0.3 + Math.min(acc, 300) / 1000) fail(400, 'far', `لازم تكون في المكان عشان تسجل حضورك. أنت على بعد ${d < 1 ? Math.round(d * 1000) + ' متر' : d.toFixed(1) + ' كم'}.`);
+  if (d > 0.3 + Math.min(acc, 300) / 1000) fail(400, 'far', `يجب أن تكون في المكان لتسجل حضورك. أنت على بعد ${d < 1 ? Math.round(d * 1000) + ' متر' : d.toFixed(1) + ' كم'}.`);
   const last = one('SELECT * FROM checkins WHERE place=? AND user=? ORDER BY id DESC LIMIT 1', p.id, c.me); if (last && last.created_at > now() - 4 * 3600e3) bad('سجلت حضورك هنا قبل قليل');
   run('INSERT INTO checkins(place,user,shared,created_at) VALUES(?,?,?,?)', p.id, c.me, c.body.share ? 1 : 0, now()); points(c.me, 2); count('checkin', 1, dayOf()); if (val('SELECT COUNT(DISTINCT user) FROM checkins WHERE place=? AND created_at>?', p.id, week()) > 2) busy().add(p.id);
   return { ok: true, checkins: val('SELECT COUNT(*) FROM checkins WHERE place=?', p.id) };
 });
 DEL('/api/visits', (c) => { run('DELETE FROM checkins WHERE user=?', c.me); return { ok: true }; });
 POST('/api/places/:id/review', { flag: 'comments', limit: [20, 3600] }, (c) => {
-  const p = findPlace(c); if (p.state !== 'live') bad('المكان بانتظار المراجعة'); if (p.owner === c.me) denied('ما تقدر تقيّم مكانك');
+  const p = findPlace(c); if (p.state !== 'live') bad('المكان بانتظار المراجعة'); if (p.owner === c.me) denied('لا يمكنك تقييم مكانك');
   const stars = int(c.body.stars, 1, 5), body = text(c.body.body, 800, { name: 'التقييم', lines: true, open: true }), files = (Array.isArray(c.body.media) ? c.body.media : []).slice(0, 4).map((id) => media.take(c, id, ['image', 'video']));
   const had = one('SELECT * FROM reviews WHERE place=? AND user=?', p.id, c.me);
   const id = had ? had.id : Number(run('INSERT INTO reviews(place,user,stars,created_at) VALUES(?,?,?,?)', p.id, c.me, stars, now()).lastInsertRowid);
@@ -147,10 +147,10 @@ DEL('/api/photos/:id', (c) => { const f = one('SELECT f.*, p.owner, p.cover FROM
 
 // ---- merchant account (free): a business, its place, offers, numbers
 export const merchant = (id) => one('SELECT * FROM merchants WHERE user=?', id);
-export function needMerchant(c) { const m = merchant(c.me); if (!m) fail(403, 'no_merchant', 'سجّل حساب تاجر أول'); if (m.state === 'rejected') fail(403, 'rejected', 'طلب حساب التاجر مرفوض' + (m.note ? `: ${m.note}` : '')); return m; }
+export function needMerchant(c) { const m = merchant(c.me); if (!m) fail(403, 'no_merchant', 'سجّل حساب تاجر أولًا'); if (m.state === 'rejected') fail(403, 'rejected', 'طلب حساب التاجر مرفوض' + (m.note ? `: ${m.note}` : '')); return m; }
 export function needActive(c) { const m = needMerchant(c); if (m.state !== 'live') fail(403, 'pending', 'حساب التاجر بانتظار اعتماد الإدارة'); return m; }
 POST('/api/merchant', { limit: [10, 86400] }, (c) => {
-  const old = merchant(c.me); if (old && old.state !== 'rejected') fail(409, 'exists', 'عندك حساب تاجر'); if (c.user.admin_role && c.user.admin_role !== 'owner') bad('استخدم حساب ثاني للتاجر');
+  const old = merchant(c.me); if (old && old.state !== 'rejected') fail(409, 'exists', 'لديك حساب تاجر'); if (c.user.admin_role && c.user.admin_role !== 'owner') bad('استخدم حسابًا آخر للتاجر');
   const b = c.body, f = placeFields({ ...b, name: b.business }), claim = b.place ? one("SELECT * FROM places WHERE id=? AND state='live' AND owner IS NULL", int(b.place, 1, 1e12)) : null;
   const cover = media.take(c, b.cover, ['image'], { optional: true }), logo = media.take(c, b.logo, ['image'], { optional: true }), live = !S().review.merchants || c.user.admin_role === 'owner'; /* nobody else could look at it */
   tx(() => {
@@ -190,7 +190,7 @@ function offerFields(b, old = {}) {
   const starts = strDay(b.starts) ?? old.starts ?? dayOf(), ends = 'ends' in b || !old.id ? strDay(b.ends) : old.ends; if (ends === null || ends < starts || ends < dayOf()) bad('تاريخ نهاية العرض غير صحيح');
   const at = (v) => (v === '' || v === null || v === undefined ? null : int(v, 0, 1439)), days = 'days' in b ? int(b.days, 0, WHOLE) : old.days ?? WHOLE; if (!days) bad('اختر يومًا واحدًا على الأقل');
   let from = 'from' in b ? at(b.from) : old.from_min ?? null, to = 'to' in b ? at(b.to) : old.to_min ?? null; if (from !== null && to === null) to = 0; if (to !== null && from === null) from = 0; if (from === to) from = to = null; // the same hour twice, or none: the whole day
-  let some = false; for (let d = starts; d <= ends && d < starts + 7; d++) some ||= onDay({ days, starts, ends }, d); if (!some) bad('الأيام اللي اخترتها ما تجي بين تاريخ البداية والنهاية');
+  let some = false; for (let d = starts; d <= ends && d < starts + 7; d++) some ||= onDay({ days, starts, ends }, d); if (!some) bad('الأيام التي اخترتها لا تقع بين تاريخي البداية والنهاية');
   const x = (k, f) => (k in b || !old.id ? f() : old[k]);
   return { title: x('title', () => text(b.title, 80, { min: 3, name: 'عنوان العرض' })), details: x('details', () => text(b.details, 400, { lines: true })), percent: x('percent', () => int(b.percent, 0, 95, 0)), code: x('code', () => text(b.code, 20)), pin: x('pin', () => text(b.pin, 8, { name: 'الكتابة على الدبوس' })), kind: x('kind', () => (KINDS.includes(b.kind) ? b.kind : '')), starts, ends, days, from_min: from, to_min: to };
 }

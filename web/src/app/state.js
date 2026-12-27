@@ -70,7 +70,7 @@ export async function signOut(local, save) { // save: this phone keeps the accou
   if (!local) await api('/api/auth/logout', { save }).then((r) => keep.set('saved', r.saved)).catch(() => {});
   forgetAll(); closeSheets(); keep.set('chats', null); keep.set('me', null); keep.set('tales', 0); app.set({ me: null, chats: null, unread: 0, reqs: 0, pals: undefined, wall: 'ten', talk: 'chats', lammas: null, people: null, tales: 0, talesSeen: 0, call: null, online: new Set() }); history.replaceState(null, '', '/');
 }
-onSignedOut(() => { if (me()) { signOut(true); toast('انتهت جلستك على هذا الجهاز. سجّل الدخول مرة ثانية.', 'bad'); } });
+onSignedOut(() => { if (me()) { signOut(true); toast('انتهت جلستك على هذا الجهاز. سجّل الدخول مرة أخرى.', 'bad'); } });
 
 // ---- sounds are made on the spot; there are no audio files
 // The iPhone app may go on sounding while the phone is locked, for a call; apart from that nothing keeps it awake

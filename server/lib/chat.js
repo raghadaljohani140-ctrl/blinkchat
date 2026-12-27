@@ -20,12 +20,12 @@ export function mayMessage(me, other) {
   const u = user(other);
   if (!u || u.state === 'deleted') fail(404, 'gone', 'هذا الحساب غير موجود');
   if (u.state !== 'active') fail(403, 'denied', 'هذا الحساب موقوف حاليًا');
-  if (blocked(me, other)) fail(403, 'blocked', 'ما تقدر تراسل هذا الحساب');
+  if (blocked(me, other)) fail(403, 'blocked', 'لا يمكنك مراسلة هذا الحساب');
   if (areFriends(me, other) || prefs(u).privacy.contact === 'everyone' || u.account === 'merchant' || u.account === 'host') return u;
   // someone who wrote to you first can always be answered
   const c = one('SELECT id FROM convs WHERE pair=?', pair(me, other).join(':'));
   if (c && one('SELECT 1 FROM messages WHERE conv=? AND sender=? LIMIT 1', c.id, other)) return u;
-  return fail(403, 'not_friends', 'أضفه كصديق أول عشان تراسله');
+  return fail(403, 'not_friends', 'أضفه صديقًا أولًا لتراسله');
 }
 export function dm(a, b) {
   const key = pair(a, b).join(':'), c = one('SELECT id FROM convs WHERE pair=?', key);
@@ -37,8 +37,8 @@ export function dm(a, b) {
   });
 }
 
-const PREVIEW = { sticker: 'أرسل ملصق', snap: 'أرسل لك لقطة', image: 'أرسل صورة', video: 'أرسل فيديو', voice: 'أرسل رسالة صوتية', story: 'شاركك بلينكس', place: 'شاركك مكان', profile: 'شاركك حساب', game: 'بدأ لعبة إكس أو', call: 'مكالمة', ad: 'شاركك إعلان', lamma: 'يناديك للمّة' };
-export const preview = (m) => (m.kind === 'text' || (m.kind === 'sticker' && m.body) || m.kind === 'system' ? m.body : m.kind === 'lamma' && m.body ? `يناديك للمّة «${m.body}»` : m.body && m.kind === 'story' ? m.body : m.kind === 'game' && json(m.meta, {}).g === 'dare' ? `يتحداك في «${json(m.meta, {}).name}»` : PREVIEW[m.kind] || '');
+const PREVIEW = { sticker: 'أرسل ملصقًا', snap: 'أرسل إليك لقطة', image: 'أرسل صورة', video: 'أرسل فيديو', voice: 'أرسل رسالة صوتية', story: 'شاركك بلينكس', place: 'شاركك مكانًا', profile: 'شاركك حسابًا', game: 'بدأ لعبة إكس أو', call: 'مكالمة', ad: 'شاركك إعلانًا', lamma: 'يدعوك إلى لمّة' };
+export const preview = (m) => (m.kind === 'text' || (m.kind === 'sticker' && m.body) || m.kind === 'system' ? m.body : m.kind === 'lamma' && m.body ? `يدعوك إلى لمّة «${m.body}»` : m.body && m.kind === 'story' ? m.body : m.kind === 'game' && json(m.meta, {}).g === 'dare' ? `يتحداك في «${json(m.meta, {}).name}»` : PREVIEW[m.kind] || '');
 
 export function view(m, me, u) {
   const meta = json(m.meta, {});

@@ -27,8 +27,8 @@ export function Ten({ list, live }) { // without a list: it is on its way, and t
   const by = new Map(list.map((x) => [x.place, x])), up = list.filter((x) => x.stories?.length), places = PLACES.filter((p) => !by.has(p) || by.get(p).user); // left out: one of us two has blocked the other
   return <div className="tens">{places.map((p, i) => {
     const x = by.get(p), first = !i, lit = p === 1 && x?.days > 1, mine = x?.user.id === me.id, s = x?.stories?.at(-1); // always the newest of theirs, seen or not: it is what makes one curious
-    if (!x) return <button key={p} className={cx('tenc free', first && 'first', 'p' + p)} aria-label={`المركز ${p} فاضي`} onClick={toAll}><i className="ringed"><PiPlusBold /></i><b className="tenn">{p}</b></button>;
-    return <button key={p} className={cx('tenc', first && 'first', 'p' + p, mine && 'mine')} aria-label={`المركز ${p}: ${x.user.name}${lit ? `، ${plural(x.days, '', 'يومين', 'أيام', 'يوم')} على التوالي` : ''}`} onClick={() => (up.includes(x) ? go('story', { list: up.slice(up.indexOf(x)) }) : mine ? go('me') : go('user', { name: x.user.username }))}>
+    if (!x) return <button key={p} className={cx('tenc free', first && 'first', 'p' + p)} aria-label={`المركز ${p} شاغر`} onClick={toAll}><i className="ringed"><PiPlusBold /></i><b className="tenn">{p}</b></button>;
+    return <button key={p} className={cx('tenc', first && 'first', 'p' + p, mine && 'mine')} aria-label={`المركز ${p}: ${x.user.name}${lit ? `، ${plural(x.days, '', 'يومان', 'أيام', 'يوم')} على التوالي` : ''}`} onClick={() => (up.includes(x) ? go('story', { list: up.slice(up.indexOf(x)) }) : mine ? go('me') : go('user', { name: x.user.username }))}>
       {!up.includes(x) ? <Own u={x.user} first={first} /> : first ? <Living key={s.id} s={s} live={live} /> : <Thumb m={s.media} fx={s.fx} overlay={s.overlay} />}
       {lit && <span className="tend"><Flame /><b>{x.days}</b></span>}<b className="tenn">{p}</b><span className="tenw"><b dir={first ? undefined : 'auto'}>{mine ? 'أنت' : first ? <Name u={x.user} tag={false} /> : x.user.name}</b>{first && x.n > 0 && <small><PiEyeBold />{n(x.n)}</small>}</span></button>;
   })}</div>;

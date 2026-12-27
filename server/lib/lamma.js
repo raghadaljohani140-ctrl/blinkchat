@@ -19,12 +19,12 @@ export const seat = (id, me) => one('SELECT * FROM lamma_people WHERE lamma=? AN
 export const inside = (id) => all("SELECT user FROM lamma_people WHERE lamma=? AND state='in' ORDER BY at, user", id).map((r) => r.user);
 export const shots = (id) => val('SELECT COUNT(*) FROM lamma_shots WHERE lamma=?', id);
 export const told = (id, what, more) => emit(inside(id), 'lamma', { id, what, ...more });
-const many = (n) => (n === 1 ? 'لقطة واحدة' : n === 2 ? 'لقطتين' : n % 100 >= 3 && n % 100 <= 10 ? `${n} لقطات` : `${n} لقطة`);
+const many = (n) => (n === 1 ? 'لقطة واحدة' : n === 2 ? 'لقطتان' : n % 100 >= 3 && n % 100 <= 10 ? `${n} لقطات` : `${n} لقطة`);
 
 /** Its hour has come, or its owner does not want to wait: all of them see it now. */
 export function open(l) {
   if (l.opened || !run('UPDATE lammas SET opened=?, sound=COALESCE(sound,?) WHERE id=? AND opened IS NULL', now(), tune(), l.id).changes) return find(l.id);
-  const n = shots(l.id); run("DELETE FROM lamma_people WHERE lamma=? AND state='asked'", l.id); if (n) for (const u of inside(l.id)) note(u, 'lamma', { title: `انفتحت لمّة «${l.name}»`, body: many(n), link: `/lamma/${l.id}` }); told(l.id, 'open'); return find(l.id);
+  const n = shots(l.id); run("DELETE FROM lamma_people WHERE lamma=? AND state='asked'", l.id); if (n) for (const u of inside(l.id)) note(u, 'lamma', { title: `فُتحت لمّة «${l.name}»`, body: many(n), link: `/lamma/${l.id}` }); told(l.id, 'open'); return find(l.id);
 }
 // under the film: a piece of our own whose beat holds, as the film is cut on it; never a recitation. CUT: for the one like a cinema's; LIGHT: for the mini vlog
 const CUT = ['juggernaut', 'movement', 'hitman', 'chance', 'legionnaire', 'glow', 'onfire', 'myfeet', 'boom', 'cantstop', 'chibi', 'sk8', 'hypra', 'ownplace', 'pyramids', 'desertcity', 'nightowl', 'hopehappy'];

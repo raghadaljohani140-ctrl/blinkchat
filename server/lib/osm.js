@@ -23,9 +23,9 @@ export async function importOsm(at, r, cats, city = '') {
   let j;
   try {
     const res = await fetch(cfg.overpass, { method: 'POST', signal: AbortSignal.timeout(40e3), headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': `BLINKCHAT/${VERSION} (${cfg.siteUrl || 'local'})` }, body: 'data=' + encodeURIComponent(query(at, r, cats)) });
-    if (!res.ok) { log('overpass', res.status); fail(502, 'osm', res.status === 429 || res.status === 504 ? 'خدمة الخرائط مشغولة. جرّب بعد دقيقة.' : `خدمة الخرائط رفضت الطلب (${res.status})`); }
+    if (!res.ok) { log('overpass', res.status); fail(502, 'osm', res.status === 429 || res.status === 504 ? 'خدمة الخرائط مشغولة. حاول بعد دقيقة.' : `خدمة الخرائط رفضت الطلب (${res.status})`); }
     j = await res.json();
-  } catch (e) { if (e.status) throw e; log('overpass failed', String(e?.message || e)); fail(502, 'osm', 'ما قدرنا نوصل لخدمة الخرائط. جرّب بعد شوي.'); }
+  } catch (e) { if (e.status) throw e; log('overpass failed', String(e?.message || e)); fail(502, 'osm', 'تعذّر الوصول إلى خدمة الخرائط. حاول بعد قليل.'); }
   let added = 0, known = 0;
   tx(() => {
     for (const e of Array.isArray(j.elements) ? j.elements : []) {

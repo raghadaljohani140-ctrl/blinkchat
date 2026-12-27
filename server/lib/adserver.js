@@ -62,7 +62,7 @@ export function adEvent(u, id, what, tok) {
     const bal = val('SELECT balance FROM merchants WHERE user=?', a.owner) || 0; if (free(user(a.owner))) cost = 0; else cost = Math.min(cost, bal);
     run('INSERT INTO ad_days(ad,day,views,clicks,spent) VALUES(?,?,?,?,?) ON CONFLICT(ad,day) DO UPDATE SET views=views+excluded.views, clicks=clicks+excluded.clicks, spent=spent+excluded.spent', id, d, v, k, cost);
     run('UPDATE ads SET views=views+?, clicks=clicks+?, spent=spent+? WHERE id=?', v, k, cost, id);
-    if (cost) { run('UPDATE merchants SET balance=MAX(0,balance-?) WHERE user=?', cost, a.owner); if (bal - cost < 0.01) note(a.owner, 'ad', { title: 'رصيد الإعلانات خلص وتوقفت إعلاناتك', link: '/ads/topup' }); }
+    if (cost) { run('UPDATE merchants SET balance=MAX(0,balance-?) WHERE user=?', cost, a.owner); if (bal - cost < 0.01) note(a.owner, 'ad', { title: 'انتهى رصيد الإعلانات وتوقفت إعلاناتك', link: '/ads/topup' }); }
   });
   return { ok: true };
 }

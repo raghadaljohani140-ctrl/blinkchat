@@ -21,8 +21,8 @@ async function load() {
 }
 const able = () => { try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch { return false; } }; // iPhones from iOS 16.4 on
 export function faceKit(on) {
-  if (!able()) return Promise.reject(new Error('فلاتر الوجه تحتاج نظام أحدث. حدّث جوالك (آيفون: iOS 16.4 أو أعلى).')); if (on) ears.add(on);
-  kit ||= load().catch((e) => { tried++; console.warn('faces', e); return new Promise((ok) => { setTimeout(ok, 700); }).then(load); }).catch((e) => { tried++; kit = null; console.warn('faces', e); throw new Error('ما قدرنا نجهّز الفلاتر. تأكد من النت وجرّب مرة ثانية.'); }); return kit.finally(() => ears.delete(on));
+  if (!able()) return Promise.reject(new Error('فلاتر الوجه تحتاج إلى نظام أحدث. حدّث جوالك (آيفون: iOS 16.4 أو أعلى).')); if (on) ears.add(on);
+  kit ||= load().catch((e) => { tried++; console.warn('faces', e); return new Promise((ok) => { setTimeout(ok, 700); }).then(load); }).catch((e) => { tried++; kit = null; console.warn('faces', e); throw new Error('تعذّر تجهيز الفلاتر. تأكد من اتصالك وحاول مرة أخرى.'); }); return kit.finally(() => ears.delete(on));
 }
 export function dropKit() { const k = kit; kit = null; k?.then((x) => x.find.close()).catch(() => {}); } // it broke: the next one begins anew
 
@@ -63,7 +63,7 @@ export function faceEye({ sorry, lost, note } = {}) {
     const again = () => { if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(step); else requestAnimationFrame(step); }, dog = setInterval(() => { if (my !== turn) clearInterval(dog); else if (++idle > 2 && v.readyState >= 2 && !document.hidden) { idle = 0; step(); } }, 300); again(); // some phones forget to say that there is a new picture
   };
   return {
-    on(canvas, video, kit) { if (cv === canvas && art?.lost()) { lost?.(); return; } if (cv !== canvas) { art?.end(); cv = canvas; art = painter(cv); if (!art) throw new Error('جوالك ما يدعم الفلاتر'); } v = video; tools = kit; failed = 0; size(); held = []; faces = []; cv.info = this.info; show(); /* for the tests: how long it takes to look */ run(++turn); },
+    on(canvas, video, kit) { if (cv === canvas && art?.lost()) { lost?.(); return; } if (cv !== canvas) { art?.end(); cv = canvas; art = painter(cv); if (!art) throw new Error('جوالك لا يدعم الفلاتر'); } v = video; tools = kit; failed = 0; size(); held = []; faces = []; cv.info = this.info; show(); /* for the tests: how long it takes to look */ run(++turn); },
     off() { turn++; v = null; held = []; faces = []; },
     set(f, she) { if (f === filter) return; filter = f; worn = null; play = f?.scene ? SCENES[f.scene](she) : null; since = 0; show(); if (f?.mask) maskKit(f.mask).then((o) => { if (filter === f) worn = o; }, (e) => { if (filter === f) note?.(e); }); },
     still(w, h, mirror) { if (!art || !v) return null; const a = W, b = H; W = w; H = h; count += count % 2; /* a slow phone leaves out every second look: never the one for a photo */ const ok = paint(), c = ok && canvas(w, h); if (c) cover(c.getContext('2d'), cv, w, h, mirror && !turned()); W = a; H = b; if (ok) { art.size(W, H); draw(performance.now()); } return c || null; },

@@ -9,24 +9,24 @@ const WORDS = ('admin administrator blinkchat blink blinkplus blinkplaces blinkm
 export const clean = (v) => latinDigits(v).trim().toLowerCase();
 
 export function shape(name) {
-  if (/@/.test(name)) return 'علامة @ ممنوعة في اليوزر';
-  if (!/^[a-z0-9._]+$/.test(name)) return 'استخدم حروف إنجليزية وأرقام ونقطة أو شرطة سفلية فقط';
-  if (!/[a-z]/.test(name)) return 'لازم يكون فيه حرف واحد على الأقل';
-  if (/^[._]|[._]$|[._]{2}/.test(name)) return 'النقطة والشرطة ما تكون في البداية أو النهاية أو مكررة';
-  if (name.length > S().names.max) return `الحد ${S().names.max} خانة`;
+  if (/@/.test(name)) return 'علامة @ غير مسموحة في اسم المستخدم';
+  if (!/^[a-z0-9._]+$/.test(name)) return 'استخدم حروفًا إنجليزية وأرقامًا ونقطة أو شرطة سفلية فقط';
+  if (!/[a-z]/.test(name)) return 'يجب أن يحتوي على حرف واحد على الأقل';
+  if (/^[._]|[._]$|[._]{2}/.test(name)) return 'لا تكون النقطة أو الشرطة في البداية أو النهاية أو مكررة';
+  if (name.length > S().names.max) return `الحد ${S().names.max} حرفًا`;
   return null;
 }
 // tier: admin (1), approval (2-3), open (4+), reserved
 export function look(raw, me = 0) {
-  const name = clean(raw), problem = !name ? 'اكتب اليوزر' : shape(name);
+  const name = clean(raw), problem = !name ? 'اكتب اسم المستخدم' : shape(name);
   if (problem) return { name, ok: false, state: 'bad', message: problem };
   const u = one('SELECT id FROM users WHERE ukey=?', name);
-  if (u) return u.id === me ? { name, ok: true, state: 'mine', message: 'هذا يوزرك الحالي' } : { name, ok: false, state: 'taken', message: 'اليوزر مستخدم' };
-  if (rudeName(name)) return { name, ok: false, state: 'bad', message: 'هذا اليوزر ما ينقبل، اختر غيره' };
-  if (name.length === 1) return { name, ok: false, state: 'admin', message: 'اليوزر الأحادي حصري للإدارة' };
-  if (one('SELECT 1 FROM names WHERE ukey=?', name) || WORDS.includes(name)) return { name, ok: false, state: 'reserved', message: 'هذا اليوزر محجوز' };
-  if (name.length < S().names.min) return { name, ok: false, state: 'approval', message: 'اليوزر الثنائي والثلاثي يحتاج موافقة الإدارة' };
-  return { name, ok: true, state: 'free', message: 'اليوزر متاح للتسجيل' };
+  if (u) return u.id === me ? { name, ok: true, state: 'mine', message: 'هذا اسم المستخدم الحالي' } : { name, ok: false, state: 'taken', message: 'اسم المستخدم مأخوذ' };
+  if (rudeName(name)) return { name, ok: false, state: 'bad', message: 'اسم المستخدم هذا غير مقبول، اختر غيره' };
+  if (name.length === 1) return { name, ok: false, state: 'admin', message: 'الأسماء المكوّنة من حرف واحد للإدارة فقط' };
+  if (one('SELECT 1 FROM names WHERE ukey=?', name) || WORDS.includes(name)) return { name, ok: false, state: 'reserved', message: 'اسم المستخدم هذا محجوز' };
+  if (name.length < S().names.min) return { name, ok: false, state: 'approval', message: 'الأسماء المكوّنة من حرفين أو ثلاثة تحتاج إلى موافقة الإدارة' };
+  return { name, ok: true, state: 'free', message: 'اسم المستخدم متاح' };
 }
 export function mustBeFree(raw, me) { const r = look(raw, me); if (!r.ok) bad(r.message, 'name_' + r.state); return r.name; }
 export function give(user, name) { run('UPDATE users SET username=?, ukey=? WHERE id=?', name, name, user); run('DELETE FROM names WHERE ukey=?', name); }

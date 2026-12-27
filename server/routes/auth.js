@@ -37,7 +37,7 @@ export function publicConfig() {
   return { version: VERSION, site: cfg.siteUrl, flags: s.flags, blink: s.blink, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, app: { ios: s.app.ios, links: !!s.apple.teamId }, pay: s.pay.iban ? s.pay : null, earn: s.earn.on || undefined, prizes: told(), looks: most(), mail: mailOn(), pushKey: publicKey,
     ready: !!owner(), ice: undefined };
 }
-const passRule = (p) => { if (typeof p !== 'string' || [...p].length < 8) bad('كلمة المرور 8 خانات على الأقل'); if (p.length > 200) bad('كلمة المرور طويلة'); if (/^(\d)\1+$|^12345678|^password/i.test(p)) bad('كلمة المرور سهلة. اختر أصعب منها'); return p; };
+const passRule = (p) => { if (typeof p !== 'string' || [...p].length < 8) bad('كلمة المرور 8 أحرف على الأقل'); if (p.length > 200) bad('كلمة المرور طويلة'); if (/^(\d)\1+$|^12345678|^password/i.test(p)) bad('كلمة المرور سهلة. اختر كلمة أصعب'); return p; };
 const byLogin = (v) => {
   const s = latinDigits(v).trim(), e = email(s), p = !e && phone(s);
   return (e && one('SELECT * FROM users WHERE email=?', e)) || (p && one('SELECT * FROM users WHERE phone=?', p)) || one('SELECT * FROM users WHERE ukey=?', s.toLowerCase().replace(/^@/, ''));
@@ -52,7 +52,7 @@ export function createUser(f) {
 export function birthRule(v) {
   const s = latinDigits(v), a = ageFrom(s);
   if (a === null || a > 110 || a < 0) bad('تاريخ الميلاد غير صحيح');
-  if (a < S().signup.minAge) fail(403, 'too_young', `التطبيق لعمر ${S().signup.minAge} سنة وأكبر`);
+  if (a < S().signup.minAge) fail(403, 'too_young', `التطبيق لمن أعمارهم ${S().signup.minAge} سنة فأكثر`);
   return s;
 }
 
@@ -64,13 +64,13 @@ POST('/api/auth/register', { auth: false, flag: 'signup', limit: [60, 3600] }, a
   const b = c.body, name = text(b.name, 40, { min: 2, name: 'الاسم', open: true });
   // the address is what brings an account back when the password is forgotten, so there is none without it; a number is up to the person. contact: a page from before
   const old = String(b.contact ?? ''), mail = String(b.email ?? (old.includes('@') ? old : '')).trim(), tel = String(b.phone ?? (old.includes('@') ? '' : old)).trim(), e = email(mail), p = tel ? phone(tel) : null;
-  if (!e) bad(mail ? 'الإيميل غير صحيح' : 'اكتب إيميلك. عليه يوصلك رمز إذا نسيت كلمة المرور.'); if (tel && !p) bad('رقم الجوال غير صحيح. اكتبه 05xxxxxxxx أو خلّه فاضي.');
+  if (!e) bad(mail ? 'البريد الإلكتروني غير صحيح' : 'اكتب بريدك الإلكتروني. عليه يصلك رمز إذا نسيت كلمة المرور.'); if (tel && !p) bad('رقم الجوال غير صحيح. اكتبه 05xxxxxxxx أو اتركه فارغًا.');
   const birth = birthRule(b.birth), gender = oneOf(b.gender, ['m', 'f', ''], '');
-  if (b.terms !== true) bad('وافق على الشروط وسياسة الخصوصية أول');
+  if (b.terms !== true) bad('وافق على الشروط وسياسة الخصوصية أولًا');
   passRule(b.pass);
-  if (one('SELECT 1 FROM users WHERE email=?', e)) fail(409, 'exists', 'هذا الإيميل مسجل. سجّل دخولك.'); if (p && one('SELECT 1 FROM users WHERE phone=?', p)) fail(409, 'exists', 'هذا الرقم مسجل في حساب ثاني. خلّه فاضي، أو سجّل دخولك.');
+  if (one('SELECT 1 FROM users WHERE email=?', e)) fail(409, 'exists', 'هذا البريد الإلكتروني مسجل. سجّل دخولك.'); if (p && one('SELECT 1 FROM users WHERE phone=?', p)) fail(409, 'exists', 'هذا الرقم مسجل في حساب آخر. اتركه فارغًا، أو سجّل دخولك.');
   mustBeFree(b.username, 0);
-  limit(`newuser|${c.ip}`, Number(process.env.SIGNUPS_PER_HOUR) || 12, 3600, 'انفتحت حسابات كثيرة من نفس الشبكة. جرّب بعد ساعة.');
+  limit(`newuser|${c.ip}`, Number(process.env.SIGNUPS_PER_HOUR) || 12, 3600, 'أُنشئت حسابات كثيرة من الشبكة نفسها. حاول بعد ساعة.');
   const pass = await hashPass(b.pass);
   const uid = tx(() => {
     const username = mustBeFree(b.username, 0);
@@ -97,7 +97,7 @@ async function sendCode(uid, kind, to) {
 
 POST('/api/auth/login', { auth: false, always: true, limit: [40, 600] }, async (c) => {
   const who = String(c.body.login ?? '').trim().toLowerCase().slice(0, 120), u = byLogin(who);
-  limit(`login|${u?.id || who}`, 10, 900, 'محاولات دخول كثيرة. جرّب بعد ربع ساعة.');
+  limit(`login|${u?.id || who}`, 10, 900, 'محاولات دخول كثيرة. حاول بعد ربع ساعة.');
   const ok = await checkPass(c.body.pass, u?.pass);
   if (!ok || !u || u.state === 'deleted') fail(401, 'wrong', 'بيانات الدخول غير صحيحة');
   return letIn(c, u);
@@ -121,8 +121,8 @@ POST('/api/auth/logout', { always: true }, (c) => {
 const savedView = (id) => { const u = user(id); return u && u.state !== 'deleted' ? card(u) : null; };
 GET('/api/auth/saved', { auth: false, always: true, limit: [120, 60] }, (c) => ({ list: savedHere(c).map((x) => savedView(x.user)).filter(Boolean) }));
 POST('/api/auth/saved', { auth: false, always: true, limit: [40, 600] }, (c) => {
-  const id = int(c.body.user, 1, 1e12), x = savedHere(c).find((k) => k.user === id), u = x && user(id); if (!u || u.state === 'deleted') fail(401, 'gone', 'اكتب كلمة المرور مرة ثانية');
-  limit(`login|${u.id}`, 10, 900, 'محاولات دخول كثيرة. جرّب بعد ربع ساعة.'); const r = letIn(c, u); usedSaved(x.id); return r;
+  const id = int(c.body.user, 1, 1e12), x = savedHere(c).find((k) => k.user === id), u = x && user(id); if (!u || u.state === 'deleted') fail(401, 'gone', 'اكتب كلمة المرور مرة أخرى');
+  limit(`login|${u.id}`, 10, 900, 'محاولات دخول كثيرة. حاول بعد ربع ساعة.'); const r = letIn(c, u); usedSaved(x.id); return r;
 });
 DEL('/api/auth/saved/:id', { auth: false, always: true, limit: [60, 600] }, (c) => ({ list: dropHere(c, int(c.params.id, 1, 1e12)).map(savedView).filter(Boolean) }));
 
@@ -142,7 +142,7 @@ POST('/api/auth/reset', { auth: false, limit: [12, 3600] }, async (c) => {
   return { user: meView(user(u.id)) };
 });
 POST('/api/me/email/send', { limit: [5, 3600] }, async (c) => {
-  if (!c.user.email) bad('أضف إيميل أول');
+  if (!c.user.email) bad('أضف بريدك الإلكتروني أولًا');
   const r = await sendCode(c.me, 'email', c.user.email); if (!r.ok) fail(503, 'mail', r.message);
   return { ok: true };
 });
@@ -158,12 +158,12 @@ GET('/api/setup', { auth: false, always: true }, () => ({ needed: !owner() }));
 POST('/api/setup', { auth: false, always: true, limit: [15, 900] }, async (c) => {
   if (owner()) fail(409, 'done', 'تم إعداد التطبيق من قبل');
   const b = c.body, name = text(b.name, 40, { min: 2, name: 'الاسم', open: true }), id = String(b.contact ?? ''), e = email(id), p = e ? null : phone(id);
-  if (!e && !p) bad('اكتب رقم الجوال (05xxxxxxxx) أو الإيميل');
+  if (!e && !p) bad('اكتب رقم الجوال (05xxxxxxxx) أو البريد الإلكتروني');
   const username = String(b.username ?? '').trim().toLowerCase();
   const r = look(username, 0);
   // the owner may take any well-formed free name, including one letter and reserved words
   if (['bad', 'taken'].includes(r.state)) bad(r.message);
-  passRule(b.pass); if ([...b.pass].length < 10) bad('كلمة مرور المالك 10 خانات على الأقل');
+  passRule(b.pass); if ([...b.pass].length < 10) bad('كلمة مرور المالك 10 أحرف على الأقل');
   if (!useCode(null, 'setup', latinDigits(b.code).trim())) fail(400, 'wrong_code', 'رمز الإعداد غير صحيح أو انتهى');
   const uid = createUser({ username: r.name, name, phone: p, email: e, pass: await hashPass(b.pass), birth: null, gender: '', admin: 'owner' });
   run('UPDATE users SET verified=1 WHERE id=?', uid); hostUp(); hello(uid);
@@ -180,24 +180,24 @@ PATCH('/api/me', async (c) => {
   if ('city' in b) set.city = text(b.city, 40, { name: 'المدينة' });
   if ('gender' in b) set.gender = oneOf(b.gender, ['m', 'f', ''], '');
   if ('birth' in b) set.birth = birthRule(b.birth);
-  if ('open' in b) { if (b.open && (ageFrom(set.birth || u.birth) ?? 18) < 18) fail(403, 'too_young', 'الملف العام لعمر 18 وأكبر'); set.open = b.open ? 1 : 0; }
+  if ('open' in b) { if (b.open && (ageFrom(set.birth || u.birth) ?? 18) < 18) fail(403, 'too_young', 'الملف العام لمن أعمارهم 18 عامًا فأكثر'); set.open = b.open ? 1 : 0; }
   if ('status' in b) { set.status = text(b.status, 80, { name: 'الحالة', open: true }); set.status_at = now(); }
   if ('interests' in b) set.interests = JSON.stringify([...new Set((Array.isArray(b.interests) ? b.interests : []).map(String))].filter((x) => INTERESTS.includes(x)));
   if ('look' in b) set.character = b.look ? JSON.stringify(lookRule(b.look)) : null;
   if ('looks' in b) set.looks = b.looks ? JSON.stringify(looksRule(b.looks)) : null;
   if ('email' in b) {
-    const e = b.email ? email(b.email) : null; if (b.email && !e) bad('الإيميل غير صحيح');
-    if (!e && u.email) bad('الإيميل يبقى في حسابك: منه ترجع له إذا نسيت كلمة المرور. تقدر تبدّله بغيره.');
-    if (e && one('SELECT 1 FROM users WHERE email=? AND id<>?', e, c.me)) bad('هذا الإيميل مستخدم في حساب ثاني');
+    const e = b.email ? email(b.email) : null; if (b.email && !e) bad('البريد الإلكتروني غير صحيح');
+    if (!e && u.email) bad('يبقى البريد الإلكتروني في حسابك: به تستعيده إذا نسيت كلمة المرور. يمكنك تغييره.');
+    if (e && one('SELECT 1 FROM users WHERE email=? AND id<>?', e, c.me)) bad('هذا البريد الإلكتروني مستخدم في حساب آخر');
     if (e !== u.email) { // whoever has the address can take the account back, so it is not exchanged by somebody who only picked up the phone
-      if (u.email) { limit(`mail|${c.me}`, 10, 3600); if (!b.pass) fail(403, 'need_pass', 'اكتب كلمة المرور عشان نبدّل إيميلك'); if (!(await checkPass(b.pass, u.pass))) fail(403, 'wrong', 'كلمة المرور غير صحيحة'); }
+      if (u.email) { limit(`mail|${c.me}`, 10, 3600); if (!b.pass) fail(403, 'need_pass', 'اكتب كلمة المرور لتغيير بريدك الإلكتروني'); if (!(await checkPass(b.pass, u.pass))) fail(403, 'wrong', 'كلمة المرور غير صحيحة'); }
       set.email = e; set.email_ok = 0;
     }
   }
   if ('phone' in b) {
     const p = b.phone ? phone(b.phone) : null; if (b.phone && !p) bad('رقم الجوال غير صحيح');
-    if (!p && !(set.email ?? u.email)) bad('أضف إيميلك أول، وبعدها تقدر تشيل الرقم');
-    if (p && one('SELECT 1 FROM users WHERE phone=? AND id<>?', p, c.me)) bad('هذا الرقم مستخدم في حساب ثاني');
+    if (!p && !(set.email ?? u.email)) bad('أضف بريدك الإلكتروني أولًا، وبعدها يمكنك إزالة الرقم');
+    if (p && one('SELECT 1 FROM users WHERE phone=? AND id<>?', p, c.me)) bad('هذا الرقم مستخدم في حساب آخر');
     if (p !== u.phone) { set.phone = p; set.phone_ok = 0; }
   }
   for (const k of ['avatar', 'cover', 'figure']) if (k in b) {
@@ -227,7 +227,7 @@ PATCH('/api/me/prefs', (c) => {
 });
 PATCH('/api/me/username', { limit: [6, 3600] }, (c) => {
   const last = val("SELECT MAX(created_at) FROM audit WHERE admin=? AND action='me.username'", c.me);
-  if (last && last > now() - 14 * DAY && c.user.admin_role !== 'owner') bad('تقدر تغيّر اليوزر مرة كل 14 يوم');
+  if (last && last > now() - 14 * DAY && c.user.admin_role !== 'owner') bad('يمكنك تغيير اسم المستخدم مرة كل 14 يومًا');
   const r = look(c.body.username, c.me);
   if (r.state === 'mine') return { user: meView(c.user) };
   if (!r.ok && !(c.user.admin_role === 'owner' && ['admin', 'reserved', 'approval'].includes(r.state))) bad(r.message, 'name_' + r.state);
@@ -241,16 +241,16 @@ PATCH('/api/me/username', { limit: [6, 3600] }, (c) => {
 GET('/api/me/names', (c) => ({ list: all('SELECT id,wanted,note,state,reply,created_at at FROM name_requests WHERE user=? ORDER BY id DESC LIMIT 20', c.me) }));
 POST('/api/me/names', { limit: [6, 86400] }, (c) => {
   const r = look(c.body.name, c.me);
-  if (r.state === 'free') bad('هذا اليوزر متاح، غيّره مباشرة بدون طلب');
+  if (r.state === 'free') bad('اسم المستخدم متاح، غيّره مباشرة دون طلب');
   if (!['approval', 'reserved'].includes(r.state)) bad(r.message, 'name_' + r.state);
-  if (one("SELECT 1 FROM name_requests WHERE user=? AND state='pending'", c.me)) bad('عندك طلب يوزر قيد المراجعة');
+  if (one("SELECT 1 FROM name_requests WHERE user=? AND state='pending'", c.me)) bad('لديك طلب اسم مستخدم قيد المراجعة');
   run('INSERT INTO name_requests(user,wanted,note,created_at) VALUES(?,?,?,?)', c.me, r.name, text(c.body.note, 200), now());
   return { ok: true };
 });
 
 POST('/api/me/password', { limit: [10, 3600] }, async (c) => {
   if (!(await checkPass(c.body.old, c.user.pass))) fail(403, 'wrong', 'كلمة المرور الحالية غير صحيحة');
-  passRule(c.body.pass); if (c.user.admin_role && [...c.body.pass].length < 10) bad('كلمة مرور الإدارة 10 خانات على الأقل');
+  passRule(c.body.pass); if (c.user.admin_role && [...c.body.pass].length < 10) bad('كلمة مرور الإدارة 10 أحرف على الأقل');
   run('UPDATE users SET pass=? WHERE id=?', await hashPass(c.body.pass), c.me); forgetSaved(c.me); endOthers(c.me, c.session.id);
   return { ok: true };
 });
@@ -324,6 +324,6 @@ export function eraseUser(id) {
 export function recount(place) { run("UPDATE places SET ratings=(SELECT COUNT(*) FROM reviews WHERE place=?1 AND state='live'), stars=COALESCE((SELECT AVG(stars) FROM reviews WHERE place=?1 AND state='live'),0) WHERE id=?1", place); }
 POST('/api/me/delete', { limit: [6, 3600] }, async (c) => {
   if (!(await checkPass(c.body.pass, c.user.pass))) fail(403, 'wrong', 'كلمة المرور غير صحيحة');
-  if (c.user.admin_role === 'owner') bad('حساب المالك ما ينحذف من التطبيق');
+  if (c.user.admin_role === 'owner') bad('لا يمكن حذف حساب المالك من التطبيق');
   eraseUser(c.me); clearCookie(c.res); return { ok: true };
 });

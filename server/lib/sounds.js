@@ -41,7 +41,7 @@ export function brief(id, at, inside) {
 export const soundView = (s, me, full) => ({ id: s.id, title: s.title, by: byName(s), user: s.owner ? card(user(s.owner)) : undefined, media: s.media, secs: s.secs, wave: s.wave ? s.wave.split(',').map(Number) : [], work: s.work || undefined, licence: s.licence || undefined, link: s.link || undefined, cat: s.cat || undefined, uses: s.uses >= 1000 || s.owner === me || full ? s.uses : 0, open: offered(s), mine: s.owner === me || undefined, kept: (s.owner === me && !!s.lock) || undefined, saved: !!one('SELECT 1 FROM sound_saves WHERE sound=? AND user=?', s.id, me) || undefined });
 // What somebody puts under their own blink or snap: their own sound, or one that is open to all.
 export function useOf(c, b) {
-  if (!b?.id) return null; const s = one("SELECT * FROM sounds WHERE id=? AND state='live'", Math.trunc(Number(b.id)) || 0); if (!s) notFound('الصوت غير موجود'); if (s.key && !offered(s)) notFound('الصوت غير موجود'); if (s.owner !== c.me && !isOpen(s)) fail(404, 'closed', 'صاحب هذا الصوت خلّاه خاص. اختر صوت ثاني.');
+  if (!b?.id) return null; const s = one("SELECT * FROM sounds WHERE id=? AND state='live'", Math.trunc(Number(b.id)) || 0); if (!s) notFound('الصوت غير موجود'); if (s.key && !offered(s)) notFound('الصوت غير موجود'); if (s.owner !== c.me && !isOpen(s)) fail(404, 'closed', 'جعل صاحب هذا الصوت صوته خاصًا. اختر صوتًا آخر.');
   return { id: s.id, at: Math.round(num(b.at, 0, Math.max(0, s.secs - 0.5), 0) * 100) / 100, inside: [1, 2].includes(b.in) ? b.in : 0, s };
 }
 // Whoever made a sound decides about it: for everybody (open), or for nobody else (lock: it stays so whatever it goes out with). Only if their settings say so does it become
@@ -62,14 +62,14 @@ export function rising(t = now()) {
 export const wasUnder = (s) => s.sound && s.audience !== 'none' && run('INSERT INTO sound_days(sound,user,at) VALUES(?,?,?) ON CONFLICT(sound,user) DO UPDATE SET at=MAX(at,excluded.at)', s.sound, s.user, s.created_at); // the blink is over
 export const users = (id) => all("SELECT u.id FROM sound_uses x JOIN users u ON u.id=x.user AND u.state='active' WHERE x.sound=? ORDER BY x.at DESC LIMIT 60", id).map((r) => card(user(r.id)));
 export const find = (id, me, u) => { const s = one('SELECT * FROM sounds WHERE id=?', Math.trunc(Number(id)) || 0); if (!s || ((s.state !== 'live' || (s.owner !== me && !isOpen(s))) && !can(u, 'content'))) notFound('الصوت غير موجود'); return s; };
-export function dropSound(s) { if (s.key) bad('هذا من أصوات التطبيق، تقدر تخفيه'); media.unlink('sound', s.id); run('DELETE FROM sounds WHERE id=?', s.id); }
+export function dropSound(s) { if (s.key) bad('هذا من أصوات التطبيق، يمكنك إخفاؤه'); media.unlink('sound', s.id); run('DELETE FROM sounds WHERE id=?', s.id); }
 // one's own recordings are kept for a month after their last use
 export function sweepSounds() { const t = now() - 30 * DAY, rows = all("SELECT * FROM sounds WHERE key IS NULL AND open=0 AND created_at<? AND (from_story IS NULL OR picked=0) AND NOT EXISTS (SELECT 1 FROM stories x WHERE x.sound=sounds.id) AND NOT EXISTS (SELECT 1 FROM memories x WHERE x.sound=sounds.id) AND NOT EXISTS (SELECT 1 FROM sound_saves x WHERE x.sound=sounds.id) AND NOT EXISTS (SELECT 1 FROM media_refs r WHERE r.media=sounds.media AND r.scope='msg')", t); rows.forEach(dropSound); return rows.length; }
 /** The voice of somebody's own video becomes a sound under their name, because they say so; it is theirs from then on and outlives the video. null: this file cannot be read here, the page takes the voice out itself. */
 export async function keepVoice(st, { title = '', open = false } = {}) {
   const name = title || 'صوت أصلي', on = open && ['public', 'followers'].includes(st.audience) && user(st.user)?.open ? 1 : 0; let s = one('SELECT * FROM sounds WHERE from_story=?', st.id); if (s?.picked) return s;
   if (!s) {
-    const v = await media.reading(st.media, voiceOf); if (v === 'none') fail(400, 'silent', 'هذا المقطع بدون صوت'); if (!v) return null; s = one('SELECT * FROM sounds WHERE from_story=?', st.id);
+    const v = await media.reading(st.media, voiceOf); if (v === 'none') fail(400, 'silent', 'هذا المقطع دون صوت'); if (!v) return null; s = one('SELECT * FROM sounds WHERE from_story=?', st.id);
     if (!s) { const m = media.importData(v.data, { owner: st.user, kind: 'audio', mime: 'audio/mp4', secs: v.secs }), id = Number(run('INSERT INTO sounds(media,owner,title,search,secs,from_story,created_at) VALUES(?,?,?,?,?,?,?)', m, st.user, name, fold(name), v.secs, st.id, now()).lastInsertRowid); media.link(m, 'sound', id); s = { id }; }
   }
   run('UPDATE sounds SET picked=1, open=?, title=?, search=? WHERE id=?', on, name, fold(name), s.id); run('UPDATE stories SET sound=?, sound_in=1 WHERE id=?', s.id, st.id); return one('SELECT * FROM sounds WHERE id=?', s.id);

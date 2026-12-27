@@ -25,7 +25,7 @@ export class Fail extends Error {
 export const fail = (status, code, message, extra) => { throw new Fail(status, code, message, extra); };
 export const bad = (message, code = 'bad_input') => fail(400, code, message);
 export const notFound = (message = 'غير موجود') => fail(404, 'not_found', message);
-export const denied = (message = 'ما عندك صلاحية لهذا الإجراء') => fail(403, 'denied', message);
+export const denied = (message = 'لا تملك صلاحية لهذا الإجراء') => fail(403, 'denied', message);
 
 export const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 export function json(s, dflt) { try { const v = JSON.parse(s); return v ?? dflt; } catch { return dflt; } }
@@ -37,8 +37,8 @@ export function text(v, max, { min = 0, name = 'النص', lines = false, open =
   let s = typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(CTRL, '') : '';
   s = lines ? s.replace(/\n{4,}/g, '\n\n\n').trim() : s.replace(/\s+/g, ' ').trim();
   const len = [...s].length;
-  if (len < min) bad(min === 1 ? `اكتب ${name}` : `${name} لازم يكون ${min} أحرف على الأقل`);
-  if (len > max) bad(`${name} طويل (الحد ${max} حرف)`);
+  if (len < min) bad(min === 1 ? `اكتب ${name}` : `${name}: ${min} أحرف على الأقل`);
+  if (len > max) bad(`${name}: الحد ${max} حرفًا`);
   if (open) guard(s, name); return s;
 }
 export function int(v, lo, hi, dflt) {

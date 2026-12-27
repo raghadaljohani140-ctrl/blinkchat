@@ -28,7 +28,7 @@ export let lastApns = '';
 export async function checkKey() {
   await sendApns('0'.repeat(64), { title: 'test', body: '', tag: 'check' }); const why = lastApns;
   if (['', 'BadDeviceToken', 'DeviceTokenNotForTopic', 'Unregistered'].includes(why)) return { ok: true };
-  const say = { InvalidProviderToken: 'أبل ما عرفت هذا المفتاح. غالبًا هذا ملف رفع التطبيق، والمطلوب ملف الإشعارات. وتأكد إن Key ID هو اللي في اسم الملف نفسه.', BadEnvironmentKeyInToken: 'هذا المفتاح للتجربة فقط (Sandbox). المطلوب مفتاح يشمل Production.', TopicDisallowed: 'هذا المفتاح ما يشمل تطبيق بلينك شات. المطلوب مفتاح لكل التطبيقات (Team Scoped).' }[why];
+  const say = { InvalidProviderToken: 'لم تتعرف أبل على هذا المفتاح. غالبًا هذا ملف رفع التطبيق، والمطلوب ملف الإشعارات. وتأكد أن Key ID هو المكتوب في اسم الملف نفسه.', BadEnvironmentKeyInToken: 'هذا المفتاح للتجربة فقط (Sandbox). المطلوب مفتاح يشمل Production.', TopicDisallowed: 'هذا المفتاح لا يشمل تطبيق بلينك شات. المطلوب مفتاح لكل التطبيقات (Team Scoped).' }[why];
   return { ok: false, why, say }; // without words: Apple could not be asked just now
 }
 export function sendApns(token, m, v = 2) {

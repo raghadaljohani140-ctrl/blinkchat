@@ -4,8 +4,8 @@ const TZ = 'Asia/Riyadh';
 export function ago(t, long) {
   if (!t) return ''; const d = Date.now() - t; if (d < 45e3) return 'الآن';
   const m = Math.round(d / MIN), h = Math.floor(d / HOUR + 0.02), y = Math.floor(d / DAY);
-  if (long) return m < 60 ? `منذ ${m} دقيقة` : h < 24 ? `منذ ${h} ساعة` : y < 30 ? `منذ ${y} يوم` : date(t);
-  return m < 60 ? `منذ ${m} د` : h < 24 ? `منذ ${h} س` : y < 30 ? `منذ ${y} ي` : date(t);
+  if (long) return m < 60 ? `منذ ${plural(Math.max(1, m), 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة')}` : h < 24 ? `منذ ${plural(h, 'ساعة', 'ساعتين', 'ساعات', 'ساعة')}` : y < 30 ? `منذ ${plural(y, 'يوم', 'يومين', 'أيام', 'يومًا')}` : date(t);
+  return m < 60 ? `منذ ${Math.max(1, m)} د` : h < 24 ? `منذ ${h} س` : y < 30 ? `منذ ${y} ي` : date(t);
 }
 export const n = (x) => { x = Number(x) || 0; const f = (v, s) => (v >= 100 ? Math.floor(v) : Math.floor(v * 10) / 10) + s; return x >= 1e6 ? f(x / 1e6, 'M') : x >= 1e4 || (x >= 1e3 && x < 1e4) ? f(x / 1e3, 'K') : String(x); };
 export const full = (x) => (Number(x) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -21,15 +21,15 @@ export const dist = (k) => (k === undefined || k === null ? '' : k < 1 ? `${Math
 export const plural = (x, one, two, few, many) => (x === 1 ? one : x === 2 ? two : x % 100 >= 3 && x % 100 <= 10 ? `${x} ${few}` : `${x} ${many}`);
 export const digits = (s) => String(s ?? '').replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x6f0);
 
-export const CATS = { cafe: 'كافيهات', restaurant: 'مطاعم', fastfood: 'وجبات سريعة', sweets: 'حلويات', shop: 'متاجر', mall: 'مولات', hotel: 'فنادق ومنتجعات', fuel: 'محطات وقود', gym: 'نوادي', health: 'صحة', beauty: 'جمال وعناية', park: 'حدائق', landmark: 'معالم', mosque: 'مساجد', service: 'خدمات', rest: 'استراحات', other: 'أخرى' };
-export const CAT1 = { cafe: 'مقهى', restaurant: 'مطعم', fastfood: 'وجبات سريعة', sweets: 'حلويات', shop: 'متجر', mall: 'مول', hotel: 'فندق أو منتجع', fuel: 'محطة وقود', gym: 'نادي رياضي', health: 'صحة', beauty: 'جمال وعناية', park: 'حديقة', landmark: 'معلم', mosque: 'مسجد', service: 'خدمات', rest: 'استراحة', other: 'أخرى' };
-export const OFFER_KINDS = { food: 'مطاعم', cafe: 'كوفي', shop: 'محلات', rest: 'استراحات', other: 'غيرها' };
-export const INTERESTS = { coffee: 'قهوة', food: 'مطاعم وأكل', travel: 'سفر', cars: 'سيارات', sports: 'رياضة', fitness: 'لياقة', tech: 'تقنية', games: 'ألعاب', fashion: 'أزياء', beauty: 'جمال', photo: 'تصوير', camping: 'كشتات وبر', books: 'كتب', music: 'فن', business: 'أعمال', family: 'عائلة' };
+export const CATS = { cafe: 'المقاهي', restaurant: 'مطاعم', fastfood: 'وجبات سريعة', sweets: 'حلويات', shop: 'متاجر', mall: 'مراكز تسوق', hotel: 'فنادق ومنتجعات', fuel: 'محطات وقود', gym: 'أندية رياضية', health: 'صحة', beauty: 'جمال وعناية', park: 'حدائق', landmark: 'معالم', mosque: 'مساجد', service: 'خدمات', rest: 'استراحات', other: 'أخرى' };
+export const CAT1 = { cafe: 'مقهى', restaurant: 'مطعم', fastfood: 'وجبات سريعة', sweets: 'حلويات', shop: 'متجر', mall: 'مركز تسوق', hotel: 'فندق أو منتجع', fuel: 'محطة وقود', gym: 'نادي رياضي', health: 'صحة', beauty: 'جمال وعناية', park: 'حديقة', landmark: 'معلم', mosque: 'مسجد', service: 'خدمات', rest: 'استراحة', other: 'أخرى' };
+export const OFFER_KINDS = { food: 'مطاعم', cafe: 'مقهى', shop: 'محلات', rest: 'استراحات', other: 'غيرها' };
+export const INTERESTS = { coffee: 'قهوة', food: 'مطاعم وطعام', travel: 'سفر', cars: 'سيارات', sports: 'رياضة', fitness: 'لياقة', tech: 'تقنية', games: 'ألعاب', fashion: 'أزياء', beauty: 'جمال', photo: 'تصوير', camping: 'رحلات برية', books: 'كتب', music: 'فن', business: 'أعمال', family: 'عائلة' };
 export const CITIES = ['الرياض', 'جدة', 'مكة المكرمة', 'المدينة المنورة', 'الدمام', 'الخبر', 'الظهران', 'الأحساء', 'الطائف', 'تبوك', 'بريدة', 'عنيزة', 'حائل', 'أبها', 'خميس مشيط', 'جازان', 'نجران', 'الباحة', 'ينبع', 'الجبيل', 'العلا', 'سكاكا', 'عرعر', 'القطيف', 'حفر الباطن', 'الخرج'];
-export const REASONS = { nudity: 'محتوى غير لائق', harass: 'إزعاج أو مضايقة', fake: 'حساب مزيف أو انتحال', spam: 'إزعاج دعائي', violence: 'عنف أو تهديد', minor: 'سلامة طفل', scam: 'احتيال', privacy: 'انتهاك خصوصية', wrong: 'معلومات غير صحيحة', rights: 'هذا الصوت حقي', other: 'سبب آخر' };
-export const AD_CATS = { food: 'مطاعم ومقاهي', shopping: 'متاجر وتسوق', travel: 'سياحة وسفر', health: 'صحة وجمال', other: 'أخرى' };
+export const REASONS = { nudity: 'محتوى غير لائق', harass: 'إزعاج أو مضايقة', fake: 'حساب مزيف أو انتحال', spam: 'رسائل دعائية مزعجة', violence: 'عنف أو تهديد', minor: 'سلامة طفل', scam: 'احتيال', privacy: 'انتهاك خصوصية', wrong: 'معلومات غير صحيحة', rights: 'هذا الصوت ملكي', other: 'سبب آخر' };
+export const AD_CATS = { food: 'مطاعم ومقاهٍ', shopping: 'متاجر وتسوق', travel: 'سياحة وسفر', health: 'صحة وجمال', other: 'أخرى' };
 export const AD_TYPES = { story: ['قصة (Story)', 'إعلان بين البلينكسات بصيغة صورة أو فيديو'], infeed: ['إعلان داخل المحتوى', 'يظهر بين البلينكسات والمنشورات'], featured: ['إعلان مميز', 'ظهور أعلى وانتشار أكبر'], places: ['إعلان للمواقع (BLINK PLACES)', 'الترويج لموقع أو نشاط تجاري داخل خريطة بلينك'] };
-export const AD_STATE = { review: 'قيد المراجعة', active: 'نشط', soon: 'مجدول', paused: 'موقوف', ended: 'منتهي', rejected: 'مرفوض' };
+export const AD_STATE = { review: 'قيد المراجعة', active: 'نشط', soon: 'مجدول', paused: 'موقوف', ended: 'منتهٍ', rejected: 'مرفوض' };
 export const PLANS = { monthly: 'شهري', half: 'نصف سنوي', yearly: 'سنوي' };
 const Z = [[120, 'الجدي'], [219, 'الدلو'], [321, 'الحوت'], [420, 'الحمل'], [521, 'الثور'], [622, 'الجوزاء'], [723, 'السرطان'], [823, 'الأسد'], [923, 'العذراء'], [1023, 'الميزان'], [1122, 'العقرب'], [1222, 'القوس'], [1232, 'الجدي']];
 export const zodiac = (b) => { const m = /^\d+-(\d+)-(\d+)$/.exec(b || ''); if (!m) return ''; const k = +m[1] * 100 + +m[2]; return Z.find(([t]) => k < t)[1]; };

@@ -7,7 +7,7 @@ import { go } from './nav.jsx';
 import { useMe } from './state.js';
 
 // The person's own figure as something to send: six moods, and words with them. Drawn on the phone when they are looked for
-export const SET = [[1], [2], [3], [4], [5], [6], [0, 'السلام عليكم'], [0, 'صباح الخير'], [1, 'هههههه'], [2, 'أبشر'], [3, 'أفا'], [4, 'خلاص!'], [5, 'من جدك؟'], [6, 'أحبك'], [0, 'وينك؟'], [1, 'الله يسعدك'], [2, 'تم'], [3, 'اشتقت لك']];
+export const SET = [[1], [2], [3], [4], [5], [6], [0, 'السلام عليكم'], [0, 'صباح الخير'], [1, 'هههههه'], [2, 'حاضر'], [3, 'يا للأسف'], [4, 'خلاص!'], [5, 'حقًا؟'], [6, 'أحبك'], [0, 'أين أنت؟'], [1, 'أسعدك الله'], [2, 'تم'], [3, 'اشتقت إليك']];
 const kept = new Map(), W = 520, H = 540;
 async function figure(v, [mood, words]) {
   const k = JSON.stringify([v, mood, words]); if (kept.has(k)) return kept.get(k); const full = canvas(1200, 1204); await draw(full, v, { mood, bare: true }); const a = canvas(W, H), x = a.getContext('2d'); x.imageSmoothingQuality = 'high'; const s = words ? 0.385 : 0.415, w = 1200 * s, h = 1204 * s; x.drawImage(full, (W - w) / 2, words ? 8 : 14, w, h);
@@ -18,6 +18,6 @@ async function figure(v, [mood, words]) {
 }
 export function Figures({ onPick }) {
   const me = useMe(), v = mine(me), [l, setL] = useState([]); useEffect(() => { if (!v) return undefined; let off = false; setL([]); (async () => { for (const s of SET) { try { const f = await figure(v, s); if (off) return; setL((x) => [...x, f]); } catch { return; } await new Promise((r) => { setTimeout(r, 0); }); } })(); return () => { off = true; }; }, [JSON.stringify(v)]);
-  if (!v) return <button className="figs none" onClick={() => go('looks')}><PiSmileyWinkBold />سوّ شخصيتك وأرسلها ملصقات</button>;
-  return <div className="figs">{l.map((f) => <button key={f.url} aria-label={f.k[1] || 'ملصق شخصيتك'} onClick={() => (f.blob ? onPick(f) : oops({ message: 'جرّب مرة ثانية' }))}><img src={f.url} alt="" draggable="false" /></button>)}{l.length < SET.length && <span className="figs-w"><Spin /></span>}</div>;
+  if (!v) return <button className="figs none" onClick={() => go('looks')}><PiSmileyWinkBold />اصنع شخصيتك وأرسلها ملصقات</button>;
+  return <div className="figs">{l.map((f) => <button key={f.url} aria-label={f.k[1] || 'ملصق شخصيتك'} onClick={() => (f.blob ? onPick(f) : oops({ message: 'حاول مرة أخرى' }))}><img src={f.url} alt="" draggable="false" /></button>)}{l.length < SET.length && <span className="figs-w"><Spin /></span>}</div>;
 }

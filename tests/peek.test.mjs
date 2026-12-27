@@ -6,13 +6,13 @@ before(async () => { S = await startServer({ SIGNUPS_PER_HOUR: '500' }); owner =
 after(async () => { await S.stop(); S.wipe(); });
 
 test('a picture of a chat stands in it for both, once a minute', async () => {
-  for (let i = 0; i < 3; i++) await b.ok(b.post(`/api/chats/${conv}/shot`, {})); assert.deepEqual(await lines(a), ['📸 نورة صوّرت الشاشة']); assert.deepEqual(await lines(b), ['📸 نورة صوّرت الشاشة']);
+  for (let i = 0; i < 3; i++) await b.ok(b.post(`/api/chats/${conv}/shot`, {})); assert.deepEqual(await lines(a), ['📸 نورة التقطت صورة للشاشة']); assert.deepEqual(await lines(b), ['📸 نورة التقطت صورة للشاشة']);
   await a.ok(a.post(`/api/chats/${conv}/shot`, { film: true })); eq((await lines(b)).at(-1), '🎥 سعود يسجّل الشاشة'); eq((await a.get('/api/chats')).list[0].unread, 0, 'a line of the app is not an unread message');
   assert.ok([403, 404].includes((await c.post(`/api/chats/${conv}/shot`, {})).status)); eq((await lines(a)).length, 2);
 });
 test('a picture of a snap: only once it is open, and its sender sees it', async () => {
   const f = await a.upload(jpeg()); await a.ok(a.post('/api/snaps', { media: f.id, users: [b.id] })); const id = (await b.get('/api/chats/' + conv)).list.at(-1).id; eq((await b.post(`/api/snaps/${id}/shot`, {})).status, 400); await b.ok(b.post(`/api/snaps/${id}/open`));
-  await a.ok(a.post(`/api/snaps/${id}/shot`, {})); await b.ok(b.post(`/api/snaps/${id}/shot`, {})); await b.ok(b.post(`/api/snaps/${id}/shot`, {})); const l = (await a.get('/api/chats/' + conv)).list; eq(l.find((m) => m.id === id).snap.opened[0].shot, true); eq(l.filter((m) => /اللقطة/.test(m.body)).map((m) => m.body).join(), '📸 نورة صوّرت اللقطة');
+  await a.ok(a.post(`/api/snaps/${id}/shot`, {})); await b.ok(b.post(`/api/snaps/${id}/shot`, {})); await b.ok(b.post(`/api/snaps/${id}/shot`, {})); const l = (await a.get('/api/chats/' + conv)).list; eq(l.find((m) => m.id === id).snap.opened[0].shot, true); eq(l.filter((m) => /للقطة/.test(m.body)).map((m) => m.body).join(), '📸 نورة التقطت صورة للقطة');
   assert.ok([403, 404].includes((await c.post(`/api/snaps/${id}/shot`, {})).status));
 });
 test('friends’ blinks show it in the list of who watched, public ones do not', async () => {

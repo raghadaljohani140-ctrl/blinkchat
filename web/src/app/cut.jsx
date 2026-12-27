@@ -8,7 +8,7 @@ import { send, videoInfo } from '../shared/picture.js';
 import { bytes } from './lens.js';
 
 export const canCut = !!native?.vid, MOST = 180, heavy = (b) => b.size > 40 * 1048576; // three minutes at the most go out; how heavy the file is does not matter, the phone writes it anew
-const N = 768 * 1024, ask = async (a, o) => { const r = (await native.vid(a, o)) || {}; if (r.err) throw new Error('ما قدرنا نجهز الفيديو. جرّب مرة ثانية.'); return r; };
+const N = 768 * 1024, ask = async (a, o) => { const r = (await native.vid(a, o)) || {}; if (r.err) throw new Error('تعذّر تجهيز الفيديو. حاول مرة أخرى.'); return r; };
 // an iPhone in Lockdown Mode has no FileReader, so the letters are made here
 const b64 = async (b) => { const a = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(s); };
 let has = null; // the video that the phone has got, or is getting
@@ -16,7 +16,7 @@ const EXT = [[/quicktime/, 'mov'], [/mpeg|mp3/, 'mp3'], [/wav/, 'wav'], [/^audio
 export function hand(blob, said) { // said: how much of it the phone has got, from 0 to 1
   if (has?.blob !== blob) { const h = { blob, part: 0 }; h.done = give(blob, false, (x) => { h.part = x; h.said?.(x); }).catch((e) => { if (has === h) has = null; throw e; }); has = h; } if (said) { has.said = said; said(has.part); } return has.done;
 }
-async function take(size) { const parts = []; for (let i = 0, got = 0; got < size; i++) { const b = bytes((await ask('part', { i })).data || ''); if (!b.length) throw new Error('ما قدرنا نجهز الفيديو. جرّب مرة ثانية.'); got += b.length; parts.push(b); } return parts; }
+async function take(size) { const parts = []; for (let i = 0, got = 0; got < size; i++) { const b = bytes((await ask('part', { i })).data || ''); if (!b.length) throw new Error('تعذّر تجهيز الفيديو. حاول مرة أخرى.'); got += b.length; parts.push(b); } return parts; }
 export const letGo = () => { if (has) { has = null; native.vid('drop'); } };
 // tune: { blob, at }: a sound that is mixed into the video, under its own voice or in place of it
 export async function cut(blob, { from, to, speed, mute, rate }, tune, said) { // rate: how many bytes a second it may have (the app from v 6 on)
@@ -27,11 +27,11 @@ export async function cut(blob, { from, to, speed, mute, rate }, tune, said) { /
 export const canKeep = canCut && native.v >= 6; export async function keep(blob) { await hand(blob); await ask('keep'); }
 // a film for the phone's own photos with its colours and what was drawn on it: both become part of the pictures (the app from v 7 on)
 export const canDye = canCut && native.v >= 7; export async function keepDyed(blob, secs, { dye, over }, said) { await hand(blob, said); await ask('cut', { from: 0, to: secs + 1, speed: 1, mute: false, rate: 1.6e6, ...(dye && { dye }), ...(over && { over: await b64(over) }) }); await ask('keep', { made: true }); }
-export async function voiceOf(blob) { await hand(blob); const r = await ask('voice'); if (!r.size) throw new Error('هذا الفيديو بدون صوت'); return { blob: new Blob(await take(r.size), { type: 'audio/mp4' }), secs: r.secs }; }
+export async function voiceOf(blob) { await hand(blob); const r = await ask('voice'); if (!r.size) throw new Error('هذا الفيديو دون صوت'); return { blob: new Blob(await take(r.size), { type: 'audio/mp4' }), secs: r.secs }; }
 // A video of the phone's photos. What the page cannot read the phone often can; a browser can only send it as it is
 const whole = { from: 0, to: MOST, speed: 1, mute: false };
 export async function readFilm(f) {
-  if (f.size > (canCut ? 3072 : 135) * 1048576) throw new Error(canCut ? 'الفيديو ثقيل جدًا. قصّه من ألبوم الصور أول.' : 'الفيديو ثقيل على المتصفح. جرّبه من تطبيق الآيفون.');
+  if (f.size > (canCut ? 3072 : 135) * 1048576) throw new Error(canCut ? 'الفيديو كبير جدًا. قصّه من ألبوم الصور أولًا.' : 'الفيديو كبير على المتصفح. جرّبه من تطبيق الآيفون.');
   let i; try { i = await videoInfo(f, canCut ? 7000 : undefined); } catch (e) { if (!canCut) throw e; return cut(f, whole); } if (!canCut && i.secs > MOST + 1) throw new Error('الفيديو طويل (الحد 3 دقائق)'); return { blob: f, ...i };
 }
 export async function sendFilm(f, o) { let x = await readFilm(f); if (canCut && (heavy(x.blob) || x.secs > MOST + 1)) x = await cut(x.blob, whole); return send(x.blob, 'video', { ...x, ...o }); }

@@ -108,5 +108,5 @@ export function draw(c, g, h, { font = 'TypeFun, Letters', hint = false } = {}) 
   c.lineCap = 'butt'; c.lineJoin = 'round'; const q = g.glass, y = BOARD - 16 - (q.h - 16) * g.level, slide = g.at === 'idle' && g.round ? (1 - ease(g.t / 0.4)) * -760 : g.at === 'good' && g.t > 0.82 ? ((g.t - 0.82) / 0.33) ** 2 * 760 : 0; // the next glass comes from the left, the full one goes to the right
   board(c, h); pool(c, g); glass(c, g, X + slide); if (g.at !== 'good') stream(c, g, g.level > 0.01 ? y : BOARD - 18); drops(c, g, y); tap(c, g.open, g.clock); if (hint && g.at === 'idle' && !g.round) finger(c, g.clock);
   const pop = g.at === 'good' ? 1 + 0.35 * Math.max(0, 1 - g.t * 5) : 1; word(c, String(g.score), 540, 190, 170, '#fff', `Latin, ${font}`, pop);
-  if (g.at === 'good') word(c, g.best ? 'مضبوط!' : 'حلو!', 540, 770, g.best ? 170 : 150, g.best ? '#4ade80' : '#fff', font, ease(g.t * 5)); if (g.at === 'lost') word(c, { over: 'فاض!', short: 'ناقص!', much: 'زاد!' }[g.why], 540, 770, 180, '#ff6a13', font, ease(g.t * 4));
+  if (g.at === 'good') word(c, g.best ? 'مثالي!' : 'رائع!', 540, 770, g.best ? 170 : 150, g.best ? '#4ade80' : '#fff', font, ease(g.t * 5)); if (g.at === 'lost') word(c, { over: 'فاض!', short: 'ناقص!', much: 'زاد عن الحد!' }[g.why], 540, 770, 180, '#ff6a13', font, ease(g.t * 4));
 }

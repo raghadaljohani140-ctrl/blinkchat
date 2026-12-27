@@ -105,8 +105,8 @@ function receive(req, file, max) {
   return new Promise((ok, no) => {
     const out = fs.createWriteStream(file, { mode: 0o600 }); let n = 0, over = false;
     const stop = (e) => { out.destroy(); no(e); };
-    if (Number(req.headers['content-length'] || 0) > max) { req.resume(); return stop(new Fail(413, 'too_big', `الملف كبير (الحد ${Math.round(max / 1048576)} ميجا)`)); }
-    req.on('data', (c) => { n += c.length; if (n > max && !over) { over = true; req.unpipe(out); req.resume(); stop(new Fail(413, 'too_big', `الملف كبير (الحد ${Math.round(max / 1048576)} ميجا)`)); } });
+    if (Number(req.headers['content-length'] || 0) > max) { req.resume(); return stop(new Fail(413, 'too_big', `الملف كبير (الحد ${Math.round(max / 1048576)} ميجابايت)`)); }
+    req.on('data', (c) => { n += c.length; if (n > max && !over) { over = true; req.unpipe(out); req.resume(); stop(new Fail(413, 'too_big', `الملف كبير (الحد ${Math.round(max / 1048576)} ميجابايت)`)); } });
     req.on('aborted', () => stop(new Fail(400, 'aborted', 'انقطع الرفع')));
     req.on('error', stop); out.on('error', no); out.on('finish', () => ok(n));
     req.pipe(out);
@@ -116,14 +116,14 @@ function receive(req, file, max) {
 export async function upload(ctx) {
   const kind = ctx.query.kind;
   if (!LIMIT[kind]) bad('نوع الملف غير مدعوم');
-  if (roomLeft() <= 0) fail(507, 'disk_full', 'مساحة السيرفر ممتلئة. بلّغنا وبنحلها.');
-  if (hit(`up|${ctx.me}`, 300, 3600)) fail(429, 'slow_down', 'رفعت ملفات كثيرة. جرّب بعد شوي.');
+  if (roomLeft() <= 0) fail(507, 'disk_full', 'مساحة الخادم ممتلئة. أبلغنا وسنحلها.');
+  if (hit(`up|${ctx.me}`, 300, 3600)) fail(429, 'slow_down', 'رفعت ملفات كثيرة. حاول بعد قليل.');
   const sent = val('SELECT COALESCE(SUM(size),0) FROM media WHERE owner=? AND created_at>?', ctx.me, now() - DAY), left = perDay(ctx.user) - sent;
-  if (left <= 0 || Number(ctx.req.headers['content-length'] || 0) > left) fail(429, 'day_full', 'وصلت حد الرفع اليومي. جرّب بكرة.');
+  if (left <= 0 || Number(ctx.req.headers['content-length'] || 0) > left) fail(429, 'day_full', 'وصلت إلى حد الرفع اليومي. حاول غدًا.');
   const id = rid(18), tmp = path.join(TMP, id);
   try {
     const size = await receive(ctx.req, tmp, Math.min(LIMIT[kind], left));
-    if (size < 32) bad('الملف فاضي');
+    if (size < 32) bad('الملف فارغ');
     const head = Buffer.alloc(16); const f = await fsp.open(tmp, 'r'); await f.read(head, 0, 16, 0); await f.close();
     const t = sniff(head); let mime = t?.[1], w = null, h = null, bytes = size;
     if (kind === 'image') {
@@ -185,7 +185,7 @@ export function info(id) {
 export function take(ctx, id, kinds, { optional = false } = {}) {
   if (!id && optional) return null;
   const m = typeof id === 'string' && one('SELECT * FROM media WHERE id=?', id);
-  if (!m || m.owner !== ctx.me) bad('ارفع الملف مرة ثانية');
+  if (!m || m.owner !== ctx.me) bad('ارفع الملف مرة أخرى');
   if (!kinds.includes(m.kind)) bad('نوع الملف غير مناسب');
   return m;
 }
@@ -229,9 +229,9 @@ export async function serve(ctx, thumb, far) {
   const keyed = ctx.me && keyOk(ctx.query.k, m.id, ctx.me);
   const open = refs.some((r) => SHARED.has(r.scope));
   if (!open) {
-    const guest = !ctx.user && refs.some((r) => guests[r.scope]?.(r.ref)); if (!ctx.user && !guest) fail(401, 'signin', 'سجّل دخولك أول');
+    const guest = !ctx.user && refs.some((r) => guests[r.scope]?.(r.ref)); if (!ctx.user && !guest) fail(401, 'signin', 'سجّل دخولك أولًا');
     const ok = guest || keyed || (m.owner === ctx.me && !refs.some((r) => r.scope === 'msg' || (r.scope === 'lamma' && !rules.lamma(ctx.user, r.ref, m)))) || refs.some((r) => rules[r.scope]?.(ctx.user, r.ref, m));
-    if (!ok) denied('ما تقدر تشوف هذا الملف');
+    if (!ok) denied('لا يمكنك مشاهدة هذا الملف');
   }
   const file = fileOf(m.id, thumb), gone = m.away && !thumb; let size;
   if (gone && far) { res.writeHead(302, { Location: store.link(m.id, !!keyed) || `/media/${m.id}`, 'Cache-Control': keyed ? 'no-store' : 'private, max-age=3000' }); res.end(); return undefined; }

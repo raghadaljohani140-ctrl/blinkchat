@@ -15,7 +15,7 @@ export function game(seed = 1) {
   };
   return g;
 }
-const SAID = (s) => (s < 0.19 ? 'صاروخ!' : s < 0.26 ? 'سريع!' : s < 0.36 ? 'حلو' : s < 0.6 ? 'بطيء' : 'نمت؟');
+const SAID = (s) => (s < 0.19 ? 'صاروخ!' : s < 0.26 ? 'سريع!' : s < 0.36 ? 'جيد' : s < 0.6 ? 'بطيء' : 'نمت؟');
 export function draw(c, g, h, { font = 'TypeFun, Letters', hint = false } = {}) {
   c.lineJoin = 'round'; box(c, 506, 1200, 68, h, 0, '#8b7aa0'); box(c, 350, 440, 380, 790, 90, '#3b2054', OUT + 3); box(c, 372, 462, 336, 746, 72, '#4d2f69', 0); const on = g.at === 'lost' && g.why === 'early' ? 'red' : g.at === 'lost' ? '' : g.on === 'said' ? 'green' : g.on;
   for (const [y, col, k] of [[620, RED, 'red'], [1010, GREEN, 'green']]) { const lit = on === k; if (lit) { c.save(); c.globalAlpha = 0.34; disc(c, 540, y, 196 + Math.sin(g.clock * 9) * 6, col, 0); c.restore(); } disc(c, 540, y, 142, lit ? col : '#2a1838', OUT + 3); if (lit) { c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(490, y - 72, 40, 22, -0.6, 0, 7); c.fill(); smile(c, 540, y + 4, 0.94, k === 'red' ? (g.at === 'lost' ? 'out' : '') : 'glad', Math.sin(g.clock * 2)); } }

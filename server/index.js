@@ -50,10 +50,10 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 // a shared link shows a name and picture in WhatsApp; only things that are public anyway
 function preview(p) {
   const d = door(p), base = cfg.siteUrl; if (!d) return null;
-  if (d.kind === 'user') return { title: `${d.user.name} على BLINKCHAT`, text: d.text || `أضف ${d.user.username} في بلينك شات`, img: d.user.avatar && `${base}/media/${d.user.avatar}` };
+  if (d.kind === 'user') return { title: `${d.user.name} على BLINKCHAT`, text: d.text || `أضف ${d.user.username} على بلينك شات`, img: d.user.avatar && `${base}/media/${d.user.avatar}` };
   if (d.kind === 'lamma') return { title: `لمّة «${d.lamma.name}»`, text: d.text, img: d.user.avatar && `${base}/media/${d.user.avatar}` };
   if (d.kind === 'place') return { title: `${d.place.name} · BLINK PLACES`, text: d.text, img: d.place.cover && `${base}/media/${d.place.cover}` };
-  return { title: `${d.user.name} على BLINKCHAT`, text: d.text || 'شوف البلينكس', img: d.pic && base + d.pic };
+  return { title: `${d.user.name} على BLINKCHAT`, text: d.text || 'شاهد البلينكس', img: d.pic && base + d.pic };
 }
 // the iPhone asks here which links open in the app instead of the browser. «web=1» stays in the browser. Known once the Team ID is in the panel
 const links = () => { const t = S().apple.teamId; return t ? JSON.stringify({ applinks: { details: [{ appIDs: [`${t}.${cfg.apnsTopic}`], components: [{ '/': '*', '?': { web: '1' }, exclude: true }, { '/': '/u/*' }, { '/': '/s/*' }, { '/': '/p/*' }] }] } }) : null; };
@@ -77,9 +77,9 @@ setHooks({ session: readSession, can, fallback: site });
 
 // Commands for whoever has the server in hand; they run beside the live app (see server.sh)
 const cmd = process.argv[2];
-if (cmd === 'setup-code') { const c = setupCode(); console.log(c ? `رمز الإعداد: ${c}` : 'حساب المالك موجود، ما تحتاج رمز.'); process.exit(0); }
+if (cmd === 'setup-code') { const c = setupCode(); console.log(c ? `رمز الإعداد: ${c}` : 'حساب المالك موجود، لا تحتاج إلى رمز.'); process.exit(0); }
 if (cmd === 'owner-code') { // the owner forgot the password or lost the phone with the authenticator app
-  const o = owner(); if (!o) { console.log('ما فيه حساب مالك إلى الآن.'); process.exit(1); }
+  const o = owner(); if (!o) { console.log('لا يوجد حساب مالك حتى الآن.'); process.exit(1); }
   run('UPDATE users SET totp=NULL, totp_on=0 WHERE id=?', o.id); console.log(`owner ${o.username}\ncode ${makeCode(o.id, 'reset', null, 60)}`); process.exit(0);
 }
 if (cmd === 'backup') { console.log(`backups/${(await makeBackup(load().keep.backups)).name}`); process.exit(0); }

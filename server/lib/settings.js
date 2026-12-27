@@ -4,7 +4,7 @@ import { json, now } from './util.js';
 
 export const DEFAULTS = {
   flags: { signup: true, explore: true, stories: true, snaps: true, chat: true, calls: true, map: true, places: true, ads: true, comments: true, games: true, lamma: true, lambar: true, faces: false, play: false, library: false }, // lambar: «لمّة» has the last place in the bar below, and the map the second word above the chats; off: the other way round. play: the games on the camera; as long as it is off only the team sees them. faces: the face filters wait until they are as good as people are used to. library: the app's own sounds (server/sounds) are offered; the owner wants only what he and people bring
-  maintenance: { on: false, message: 'نشتغل على تحديث سريع ونرجع لك.' },
+  maintenance: { on: false, message: 'نعمل على تحديث سريع وسنعود إليك.' },
   names: { min: 4, max: 24 },
   signup: { minAge: 13 },
   review: { places: true, merchants: true, ads: true },
@@ -24,7 +24,7 @@ export const DEFAULTS = {
   store: { on: false, url: '', bucket: '', id: '', key: '' }, // where the heavy files live: lib/store.js
   apple: { key: '', keyId: '', teamId: '' },
   keep: { snapHours: 24, snapDays: 30, backups: 7 },
-  hello: { on: true, pic: '', text: 'هلا {الاسم} 👋\nمعك فريق بلينك. أي سؤال أو مشكلة اكتبها هنا ونرد عليك.\n\nابدأ بهذي الثلاث:\n1. افتح اللقطة اللي تحت، وشوفها وهي تختفي.\n2. أضف أصدقاءك من زر الأصدقاء فوق.\n3. افتح «الخريطة» وشوف العروض القريبة منك.' }, // what a new account finds in its chats: lib/host.js
+  hello: { on: true, pic: '', text: 'أهلًا {الاسم} 👋\nمعك فريق بلينك. اكتب هنا أي سؤال أو مشكلة ونرد عليك.\n\nابدأ بهذه الثلاث:\n1. افتح اللقطة في الأسفل، وشاهدها وهي تختفي.\n2. أضف أصدقاءك من زر الأصدقاء في الأعلى.\n3. افتح «الخريطة» وشاهد العروض القريبة منك.' }, // what a new account finds in its chats: lib/host.js
   robot: { on: true, key: '', cap: 5, extra: '', own: null, off: null }, // who answers first when somebody writes to the team: lib/robot.js. cap: dollars in a month
   filter: { on: true, words: '' },
 };

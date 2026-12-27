@@ -9,7 +9,7 @@ export function game(seed = 1) {
   const next = () => { const top = g.tower.at(-1), n = g.tower.length, s = n % 2 ? 1 : -1; g.now = { w: top.w, x: 540 - s * 700, v: s * Math.min(1500, 640 + n * 26) * (0.94 + r() * 0.12), first: true }; };
   g.tap = () => {
     if (g.at === 'idle') { if (g.t < 0.12) return; g.at = 'play'; g.t = 0; } if (g.at !== 'play' || !g.now) return; const top = g.tower.at(-1), a = g.now, off = a.x - top.x;
-    if (Math.abs(off) <= EXACT) { g.row++; const w = Math.min(470, top.w + (g.row > 2 ? 26 : 0)); g.tower.push({ x: top.x, w, glow: 1 }); g.score++; g.word = { s: g.row > 2 ? 'أسطوري!' : 'مضبوط!', t: 0, col: GREEN }; g.pop = 1; g.news.push('exact' + Math.min(7, g.row)); next(); return; }
+    if (Math.abs(off) <= EXACT) { g.row++; const w = Math.min(470, top.w + (g.row > 2 ? 26 : 0)); g.tower.push({ x: top.x, w, glow: 1 }); g.score++; g.word = { s: g.row > 2 ? 'أسطوري!' : 'مثالي!', t: 0, col: GREEN }; g.pop = 1; g.news.push('exact' + Math.min(7, g.row)); next(); return; }
     const w = top.w - Math.abs(off), y = -g.tower.length * HIGH; if (w < 14) { g.falls.push({ x: a.x, w: a.w, y, vy: 0, a: 0, va: Math.sign(off) * 1.6, vx: Math.sign(off) * 120, n: g.tower.length }); g.now = null; g.at = 'lost'; g.t = 0; g.news.push('over'); return; }
     const x = top.x + off / 2, cut = Math.abs(off); g.falls.push({ x: x + Math.sign(off) * (w / 2 + cut / 2), w: cut, y, vy: 0, a: 0, va: Math.sign(off) * 2.4, vx: Math.sign(off) * 170, n: g.tower.length }); g.tower.push({ x, w }); g.score++; g.row = 0; g.pop = 1; g.news.push('drop'); next();
   };
@@ -29,5 +29,5 @@ export function draw(c, g, h, { font = 'TypeFun, Letters', hint = false } = {}) 
   c.fillStyle = '#ffb27a'; c.fillRect(0, 0, 1080, h); c.fillStyle = INK; c.fillRect(0, -6, 1080, 11); for (let i = 0; i < 9; i++) disc(c, 60 + i * 122, 60 + (i % 3) * 34, 16, '#ff9a55', 0, 8);
   g.tower.forEach((b, i) => { if (-i * HIGH + g.up < h && -i * HIGH + g.up > -1700) storey(c, b.x, -i * HIGH, b.w, i, b.glow); }); const top = g.tower.at(-1), ty = -(g.tower.length - 1) * HIGH; if (g.now) storey(c, g.now.x, -g.tower.length * HIGH - (g.at === 'idle' ? 18 : 0), g.now.w, g.tower.length);
   for (const f of g.falls) { c.save(); c.translate(f.x, f.y - HIGH / 2); c.rotate(f.a); storey(c, 0, HIGH / 2, f.w, f.n); c.restore(); } if (g.at === 'lost') smile(c, top.x, ty - HIGH - 96, 0.8, 'sad'); bits(c, g); c.restore();
-  tally(c, g.score, font, g.pop); if (g.word) word(c, g.word.s, 540, 560, 130, g.word.col, font, ease(g.word.t * 7)); if (g.at === 'lost') word(c, 'طاح!', 540, 560, 180, ORANGE, font, ease(g.t * 4)); if (hint && g.at === 'idle') finger(c, 790, 1130, g.clock);
+  tally(c, g.score, font, g.pop); if (g.word) word(c, g.word.s, 540, 560, 130, g.word.col, font, ease(g.word.t * 7)); if (g.at === 'lost') word(c, 'سقط!', 540, 560, 180, ORANGE, font, ease(g.t * 4)); if (hint && g.at === 'idle') finger(c, 790, 1130, g.clock);
 }

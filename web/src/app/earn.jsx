@@ -8,8 +8,8 @@ import { cx, date, full, keep, plural, sar } from '../shared/util.js';
 import { bus, useMe } from './state.js';
 import { go } from './nav.jsx';
 
-const STATE = { pending: ['قيد التحويل', 'gold'], paid: ['تم التحويل', 'ok'], rejected: ['ما تم', 'bad'], cancelled: ['ملغي', ''] }, Tag = ({ s }) => <em className={cx('tag', STATE[s][1])}>{STATE[s][0]}</em>;
-const word = (n) => plural(n, 'نجمة', 'نجمتين', 'نجوم', 'نجمة').replace(/^\d+ /, ''), digits = (v) => v.replace(/[٠-٩]/g, (x) => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\D/g, '').slice(0, 12);
+const STATE = { pending: ['قيد التحويل', 'gold'], paid: ['تم التحويل', 'ok'], rejected: ['لم يتم', 'bad'], cancelled: ['ملغى', ''] }, Tag = ({ s }) => <em className={cx('tag', STATE[s][1])}>{STATE[s][0]}</em>;
+const word = (n) => plural(n, 'نجمة', 'نجمتان', 'نجوم', 'نجمة').replace(/^\d+ /, ''), digits = (v) => v.replace(/[٠-٩]/g, (x) => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\D/g, '').slice(0, 12);
 // a number that runs up from what it was to what it is
 function useRun(to, from) {
   const [v, set] = useState(from); useEffect(() => { if (v === to || matchMedia('(prefers-reduced-motion: reduce)').matches) { set(to); return undefined; } const t0 = performance.now(), a = v; let id; const f = (t) => { const k = Math.min(1, Math.max(0, t - t0) / 1200); set(Math.round(a + (to - a) * (1 - (1 - k) ** 3))); if (k < 1) id = requestAnimationFrame(f); }; id = requestAnimationFrame(f); return () => cancelAnimationFrame(id); }, [to]); return v;
@@ -32,7 +32,7 @@ function Have({ d, out }) {
 function Out({ d, close, done }) { // so many of them, and what that is in riyals
   const unit = d.worth / 100, [n, setN] = useState(''), [who, setW] = useState(d.last?.holder || ''), [no, setI] = useState(d.last?.iban || ''), k = Number(n) - (Number(n) % unit), sum = k / d.worth, ok = k >= d.least && k <= d.stars && who.trim().length > 4 && no.replace(/\s/g, '').length >= 24;
   return <><h3>تحويل النجوم</h3><Field label="كم نجمة؟"><div className="starin"><In value={n && full(n)} onText={(v) => setN(digits(v))} className="in ltr" inputMode="numeric" autoComplete="off" /><button onClick={() => setN(String(d.stars - (d.stars % unit)))}>الكل</button></div></Field>
-    <p className={cx('starsum', k > d.stars && 'bad')}>{k > d.stars ? `عندك ${full(d.stars)} ${word(d.stars)}` : k > 0 && k < d.least ? `أقل عدد ${full(d.least)} نجمة` : <b>{sar(sum)}</b>}</p>
+    <p className={cx('starsum', k > d.stars && 'bad')}>{k > d.stars ? `لديك ${full(d.stars)} ${word(d.stars)}` : k > 0 && k < d.least ? `أقل عدد ${full(d.least)} نجمة` : <b>{sar(sum)}</b>}</p>
     <Field label="اسم صاحب الحساب"><In value={who} onText={setW} maxLength={80} autoComplete="name" /></Field><Field label="الآيبان"><In value={no} onText={(v) => setI(v.toUpperCase())} className="in ltr" autoCapitalize="characters" autoCorrect="off" autoComplete="off" maxLength={34} /></Field>
-    <p className="note">بطلب التحويل توافق على <button className="link" onClick={() => { close(); go('settings', { page: 'rewards' }); }}>شروط نجوم بلينك</button>.</p><Btn cls="wide" disabled={!ok} onClick={async () => { if (await tryIt(() => api('/api/earn/out', { stars: k, holder: who, iban: no }), 'وصل طلبك')) done(); }}>{ok ? `تحويل ${sar(sum)}` : 'تحويل'}</Btn></>;
+    <p className="note">بطلب التحويل توافق على <button className="link" onClick={() => { close(); go('settings', { page: 'rewards' }); }}>شروط نجوم بلينك</button>.</p><Btn cls="wide" disabled={!ok} onClick={async () => { if (await tryIt(() => api('/api/earn/out', { stars: k, holder: who, iban: no }), 'وصلنا طلبك')) done(); }}>{ok ? `تحويل ${sar(sum)}` : 'تحويل'}</Btn></>;
 }

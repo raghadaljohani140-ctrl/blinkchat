@@ -24,7 +24,7 @@ export function checkEndpoint(url) {
     if (cfg.pushAnyHost) return u.href;
     if (u.protocol === 'https:' && !u.port && url.length < 1200 && HOSTS.some((h) => h.test(u.hostname))) return u.href;
   } catch { /* refused below */ }
-  return bad('جهازك ما يدعم التنبيهات');
+  return bad('جهازك لا يدعم الإشعارات');
 }
 const mac = (k, ...d) => { const h = crypto.createHmac('sha256', k); d.forEach((x) => h.update(x)); return h.digest(); };
 export function encrypt(payload, p256dh, auth) {
@@ -71,7 +71,7 @@ const waiting = (u) => val(`SELECT (SELECT COUNT(*) FROM members x WHERE x.user=
 export async function pushTest(user) {
   const out = [];
   for (const s of all('SELECT * FROM push_subs WHERE user=? ORDER BY created_at DESC', user)) {
-    const app = s.endpoint.startsWith('apns:'), ok = await deliver(s, { title: 'BLINKCHAT', body: 'التنبيهات شغالة على جهازك', link: '/', tag: 'test' });
+    const app = s.endpoint.startsWith('apns:'), ok = await deliver(s, { title: 'BLINKCHAT', body: 'الإشعارات تعمل على جهازك', link: '/', tag: 'test' });
     out.push(`${app ? 'iPhone app' : `browser (${new URL(s.endpoint).hostname})`}: ${ok ? 'sent' : `not sent, ${(app && lastApns) || 'see: blinkchat logs'}`}`);
   }
   return out;

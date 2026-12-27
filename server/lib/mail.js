@@ -33,12 +33,12 @@ export function letter({ title, peek, name, before = [], code, life, after = [],
 }
 export async function sendMail(to, subject, parts) {
   const m = S().mail;
-  if (!mailOn()) return { ok: false, message: 'الإيميل غير مفعّل' };
+  if (!mailOn()) return { ok: false, message: 'البريد الإلكتروني غير مفعّل' };
   try {
     const r = await fetch(cfg.brevo, { method: 'POST', signal: AbortSignal.timeout(15e3), headers: { 'api-key': m.key, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ sender: { email: m.from, name: m.name || 'BLINKCHAT' }, to: [{ email: to }], subject, htmlContent: letter(parts) }) });
     if (r.ok) return { ok: true };
     const t = await r.text(); log('mail', r.status, t.slice(0, 200));
-    return { ok: false, message: `مزود الإيميل رفض الطلب (${r.status})` };
-  } catch (e) { log('mail failed', String(e?.message || e)); return { ok: false, message: 'ما قدرنا نوصل لمزود الإيميل' }; }
+    return { ok: false, message: `رفض مزود البريد الطلب (${r.status})` };
+  } catch (e) { log('mail failed', String(e?.message || e)); return { ok: false, message: 'تعذّر الوصول إلى مزود البريد' }; }
 }

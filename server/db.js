@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { cfg } from './config.js';
+import { HELLO, renewed, UPKEEP } from './lib/renew.js';
 
 fs.mkdirSync(cfg.dataDir, { recursive: true, mode: 0o700 });
 export const dbFile = path.join(cfg.dataDir, 'blinkchat.db');
@@ -256,6 +257,12 @@ once('ten: every view', () => run(`INSERT INTO ten_views(day,user,n) SELECT day,
 // until the night of 25 December 2026 a clip sent to «بلينك» lasted a day; since then it stays until it is deleted. What is still there of the clips from before stays as well
 once('blink: it stays', () => run("UPDATE stories SET expires_at=NULL WHERE audience='public' AND state='live' AND expires_at<=created_at+?", 2 * 86400000));
 db.exec('CREATE INDEX IF NOT EXISTS stories_wide ON stories(created_at) WHERE wide=1'); // the trend (lib/pool.js)
+// from the night of 27 December 2026 on the app writes proper Arabic: so does what it had written itself before (lib/renew.js)
+once('words: proper Arabic', () => {
+  for (const r of all("SELECT id,body FROM messages WHERE deleted=0 AND (kind='system' OR (kind='text' AND body LIKE 'هلا % 👋%'))")) { const b = renewed(r.body); if (b) run('UPDATE messages SET body=? WHERE id=?', b, r.id); }
+  for (const r of all('SELECT id,title,body FROM notes')) { const t = renewed(r.title), b = r.body && renewed(r.body); if (t || b) run('UPDATE notes SET title=?, body=? WHERE id=?', t || r.title, b || r.body, r.id); }
+  for (const [k, f, [was, now]] of [['hello', 'text', HELLO], ['maintenance', 'message', UPKEEP]]) { const r = one('SELECT value FROM settings WHERE key=?', k); if (!r) continue; const v = JSON.parse(r.value); if (v?.[f] === was) run('UPDATE settings SET value=? WHERE key=?', JSON.stringify({ ...v, [f]: now }), k); }
+});
 // looked through every minute (lib/chat.js, expire) and every hour: without these the whole table of messages, or of friends, would be read each time
 db.exec("CREATE INDEX IF NOT EXISTS messages_snap ON messages(created_at) WHERE kind='snap' AND media IS NOT NULL; CREATE INDEX IF NOT EXISTS friends_run ON friends(streak_day) WHERE streak>0; CREATE INDEX IF NOT EXISTS friends_asked ON friends(asked_by, created_at); CREATE INDEX IF NOT EXISTS story_views_user ON story_views(user, story); CREATE INDEX IF NOT EXISTS media_away ON media(away) WHERE away=1;")
 // the rewards (lib/earn.js), all money in halalas. phones: which accounts were signed in on one and the same phone; earn_views: the views that count for whoever made the clip;

@@ -42,12 +42,12 @@ function fields(c, m, cur) {
   f.type = oneOf(b.type, AD_TYPES); f.title = text(b.title, 60, { min: 3, name: 'عنوان الإعلان' }); f.body = text(b.body, 300, { name: 'نص الإعلان', lines: true }); f.category = oneOf(b.category, AD_CATS, 'other');
   f.cta = text(b.cta, 20) || (b.url ? 'اعرف أكثر' : ''); f.url = webUrl(b.url);
   const p = b.place ? one('SELECT id FROM places WHERE id=? AND owner=?', int(b.place, 1, 1e12), c.me) : null; f.place = p?.id ?? null;
-  if (f.type === 'places' && !f.place) bad('اختر المكان اللي تروّج له');
+  if (f.type === 'places' && !f.place) bad('اختر المكان الذي تروّج له');
   f.cities = JSON.stringify([...new Set((Array.isArray(b.cities) ? b.cities : []).map((x) => text(x, 40)))].filter(Boolean).slice(0, 30));
   f.gender = oneOf(b.gender, ['all', 'm', 'f'], 'all'); f.age_min = int(b.ageMin, 18, 50, 18); f.age_max = int(b.ageMax, f.age_min, 50, 50); f.interests = JSON.stringify((Array.isArray(b.interests) ? b.interests : []).filter((x) => INTERESTS.includes(x)));
   f.budget_kind = oneOf(b.budgetKind, ['daily', 'total'], 'daily'); f.budget = money(num(b.budget, 0, 1e6));
   const d = dayOf(); f.starts = strDay(b.starts) ?? d; f.ends = strDay(b.ends) ?? bad('حدد تاريخ الانتهاء');
-  if (!cur && f.starts < d) f.starts = d; if (f.ends < f.starts || f.ends < d) bad('تاريخ الانتهاء لازم يكون بعد البداية'); if (f.ends - f.starts > 180) bad('أطول مدة 180 يوم');
+  if (!cur && f.starts < d) f.starts = d; if (f.ends < f.starts || f.ends < d) bad('تاريخ الانتهاء يجب أن يكون بعد البداية'); if (f.ends - f.starts > 180) bad('أطول مدة 180 يومًا');
   if (dayBudget(f) < r.minDaily) bad(`أقل ميزانية ${r.minDaily} ريال في اليوم`);
   const x = b.media && b.media !== cur?.media ? media.take(c, b.media, ['image', 'video']) : null; if (!x && !cur?.media) bad('أضف صورة أو فيديو للإعلان');
   if (x) { f.media = x.id; f.kind = x.kind; }
@@ -78,7 +78,7 @@ GET('/api/my/ads/:id', (c) => {
 });
 PATCH('/api/my/ads/:id', (c) => {
   needActive(c); const a = own(c);
-  if ('paused' in c.body) { if (!['active', 'paused'].includes(a.state)) bad('هذا الإعلان ما ينوقف في حالته الحالية'); run('UPDATE ads SET state=? WHERE id=?', c.body.paused ? 'paused' : 'active', a.id); return { ad: mineView(own(c)) }; }
+  if ('paused' in c.body) { if (!['active', 'paused'].includes(a.state)) bad('لا يمكن إيقاف هذا الإعلان في حالته الحالية'); run('UPDATE ads SET state=? WHERE id=?', c.body.paused ? 'paused' : 'active', a.id); return { ad: mineView(own(c)) }; }
   if (a.state === 'ended') bad('الإعلان منتهي. انسخه وابدأ من جديد.');
   const f = fields(c, null, a), k = Object.keys(f), again = ['title', 'body', 'url', 'cta', 'media', 'type'].some((x) => x in f && f[x] !== a[x]);
   run(`UPDATE ads SET ${k.map((x) => x + '=?').join(', ')} WHERE id=?`, ...k.map((x) => f[x]), a.id); if (f.media) media.relink(f.media, 'ad', a.id);
@@ -93,7 +93,7 @@ const PLANS = { monthly: 30, half: 182, yearly: 365 };
 export const planDays = (p) => PLANS[p];
 const payView = (p) => ({ id: p.id, kind: p.kind, plan: p.plan, amount: p.amount, code: p.code, state: p.state, reply: p.reply, at: p.created_at, for: p.for_user ? card(user(p.for_user)) : undefined });
 export function request(c, kind, amount, extra = {}) {
-  if (val("SELECT COUNT(*) FROM payments WHERE user=? AND state='pending'", c.me) >= 5) bad('عندك طلبات معلقة. انتظر اعتمادها أو ألغها.');
+  if (val("SELECT COUNT(*) FROM payments WHERE user=? AND state='pending'", c.me) >= 5) bad('لديك طلبات معلقة. انتظر اعتمادها أو ألغها.');
   const code = 'BC' + rid(6).replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6).padEnd(6, '7');
   const id = run('INSERT INTO payments(user,kind,plan,for_user,amount,code,note,created_at) VALUES(?,?,?,?,?,?,?,?)', c.me, kind, extra.plan || null, extra.for || null, money(amount), code, text(c.body.note, 200), now()).lastInsertRowid;
   const o = owner(); if (o) emit(o.id, 'admin', { what: 'payment' });
@@ -113,7 +113,7 @@ POST('/api/plus', { limit: [10, 86400] }, (c) => {
 POST('/api/plus/pass/:id', (c) => {
   if (!isPlus(c.user)) fail(402, 'plus', 'بطاقات التجربة لمشتركي PLUS'); const u = user(int(c.params.id, 1, 1e12)); if (!u || u.state !== 'active' || u.id === c.me) notFound('الحساب غير موجود');
   if (!areFriends(c.me, u.id)) bad('البطاقات لأصدقائك فقط'); if (isPlus(u)) bad('صديقك مشترك في PLUS'); if (one('SELECT 1 FROM plus_passes WHERE taker=?', u.id)) bad('صديقك أخذ بطاقة تجربة من قبل');
-  if (val('SELECT COUNT(*) FROM plus_passes WHERE giver=? AND created_at>?', c.me, now() - 30 * 864e5) >= S().plus.passes) bad('خلصت بطاقاتك لهذا الشهر');
+  if (val('SELECT COUNT(*) FROM plus_passes WHERE giver=? AND created_at>?', c.me, now() - 30 * 864e5) >= S().plus.passes) bad('نفدت بطاقاتك لهذا الشهر');
   run('INSERT INTO plus_passes(giver,taker,created_at) VALUES(?,?,?)', c.me, u.id, now()); run('UPDATE users SET plus_until=? WHERE id=?', now() + 7 * 864e5, u.id);
   note(u.id, 'system', { actor: c.me, title: 'أهداك تجربة PLUS لمدة 7 أيام', link: '/plus' }); emit(u.id, 'me', {});
   return { ok: true };

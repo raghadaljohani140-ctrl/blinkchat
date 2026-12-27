@@ -13,7 +13,7 @@ after(async () => { for (const x of [owner, a, b]) x?.close(); await S.stop(); S
 
 test('whoever signs up finds a few words and a first snap waiting', async () => {
   const { list } = await a.get('/api/chats'); eq(list.length, 1); const t = list[0]; eq(t.user.name, 'فريق بلينك'); eq(t.user.verified, true); eq(t.user.host, true); eq(t.friend, false); eq(t.unread, 2); eq(t.snaps, 1); eq((await a.get('/api/me')).user.score, 0); eq(t.last.kind, 'snap');
-  const d = await a.get('/api/chats/' + t.id); eq(d.list.length, 2); assert.match(d.list[0].body, /^هلا سارة 👋\n/); assert.ok(!d.list[0].body.includes('{')); assert.match((await talk(b)).list[0].body, /^هلا \$& 👋\n/); const s = d.list[1]; eq(s.snap.isNew, true);
+  const d = await a.get('/api/chats/' + t.id); eq(d.list.length, 2); assert.match(d.list[0].body, /^أهلًا سارة 👋\n/); assert.ok(!d.list[0].body.includes('{')); assert.match((await talk(b)).list[0].body, /^أهلًا \$& 👋\n/); const s = d.list[1]; eq(s.snap.isNew, true);
   const o = await a.ok(a.post(`/api/snaps/${s.id}/open`)); eq(o.snap.media.w, 1080); const pic = await a.raw('GET', `/media/${o.snap.media.id}?k=${encodeURIComponent(o.snap.k)}`); eq(pic.status, 200); eq(pic.headers.get('content-type'), 'image/jpeg');
   eq((await a.raw('GET', `/media/${o.snap.media.id}`)).status, 403); eq((await b.raw('GET', `/media/${o.snap.media.id}?k=${encodeURIComponent(o.snap.k)}`)).status, 403); eq((await a.post(`/api/snaps/${s.id}/open`)).status, 200); eq((await a.post(`/api/snaps/${s.id}/open`)).status, 410);
   eq((await team(owner)).user.name, 'فريق بلينك'); eq(ask("SELECT COUNT(DISTINCT media) n FROM messages WHERE kind='snap'").n, 1); // one file for everybody

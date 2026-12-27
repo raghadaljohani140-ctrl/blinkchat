@@ -15,7 +15,7 @@ import { blocked, owner, prefs, user } from './people.js';
 import { dm, member, post } from './chat.js';
 import { aiOn, answered, decide, thanks } from './robot.js';
 
-const NAME = 'فريق بلينك', PIC = path.join(ROOT, 'server/host/hello.jpg'), GOT = 'وصلت رسالتك لفريق بلينك. نقرأها ونرد عليك هنا.';
+const NAME = 'فريق بلينك', PIC = path.join(ROOT, 'server/host/hello.jpg'), GOT = 'وصلت رسالتك إلى فريق بلينك. نقرؤها ونرد عليك هنا.';
 let id = 0, sum = '';
 export const host = () => (id ||= one("SELECT id FROM users WHERE account='host' LIMIT 1")?.id || 0);
 export function hostUp() { // made once, and only after the owner has taken the name he wants
@@ -65,7 +65,7 @@ async function think(u, conv, k, b) {
     const h = host(), t = one('SELECT * FROM tickets WHERE id=?', k); if (!t || t.state !== 'open') return; if (aiOn()) { const d = () => emit(u.id, 'typing', { conv, user: h }); d(); dots = setInterval(d, 4000); }
     const rows = all("SELECT sender,kind,body,media,meta FROM messages WHERE conv=? AND deleted=0 AND kind IN ('text','image','sticker') AND created_at>? ORDER BY id DESC LIMIT 16", conv, now() - 2 * DAY).reverse(), turns = rows.map((x) => ({ me: x.sender === h, text: x.body || '', pics: x.kind === 'image' && x.media ? [x.media] : [] }));
     let i = turns.length; while (i && !turns[i - 1].me) i--; const said = turns.slice(i).map((x) => x.text).filter(Boolean).join('\n');
-    const r = await decide({ u, turns, said, often: answered(u.id, conv, h), signal: b.stop.signal, state: t.told ? 'حالة المحادثة: محوّلة للفريق وتنتظر ردهم. إذا كلامه إضافة على نفس الموضوع خل reply نصًا فاضيًا، وإذا سؤال جديد تعرف جوابه جاوبه.' : '' });
+    const r = await decide({ u, turns, said, often: answered(u.id, conv, h), signal: b.stop.signal, state: t.told ? 'حالة المحادثة: محوّلة إلى الفريق وتنتظر ردهم. إذا كان كلامه إضافة على الموضوع نفسه فاجعل reply نصًا فارغًا، وإذا كان سؤالًا جديدًا تعرف جوابه فأجبه.' : '' });
     if (!b.stop.signal.aborted) settle(u, conv, k, r);
   } catch (e) { if (!b.stop.signal.aborted) { log('robot', e?.stack || e); settle(u, conv, k, null); } } finally { clearInterval(dots); if (busy.get(u.id) === b) busy.delete(u.id); }
 }
@@ -74,12 +74,12 @@ function settle(u, conv, k, r, live) { // r: what the robot has to say; nothing 
   const wait = t.told > 0, need = !r || r.hand; run('UPDATE tickets SET auto=COALESCE(?,auto), note=?, urgent=MAX(urgent,?), told=?, state=?, handled_at=? WHERE id=?', r?.reply || null, r?.note || t.note, r?.urgent ? 1 : 0, wait ? t.told : need ? now() : 0, wait || need ? 'open' : r.done ? 'closed' : 'auto', wait || need ? null : now(), k);
   if (!r && !wait && !live && !one('SELECT 1 FROM messages WHERE conv=? AND sender=? AND body=? AND created_at>?', conv, host(), GOT, now() - DAY)) say(conv, GOT, { silent: true });
   const o = owner(); if (!o || (wait && !(r?.urgent && !t.urgent)) || !need) { if (o) emit(o.id, 'admin', { what: 'ticket' }); return; }
-  emit(o.id, 'admin', { what: 'ticket' }); if (o.id !== u.id) note(o.id, 'system', { title: r?.urgent ? `عاجل: ${u.name} يحتاج الفريق` : `${u.name} كتب لفريق بلينك`, body: (r?.note || t.body).slice(0, 140), link: '/admin/tickets' });
+  emit(o.id, 'admin', { what: 'ticket' }); if (o.id !== u.id) note(o.id, 'system', { title: r?.urgent ? `عاجل: ${u.name} يحتاج إلى الفريق` : `كتب ${u.name} إلى فريق بلينك`, body: (r?.note || t.body).slice(0, 140), link: '/admin/tickets' });
 }
 // the form of «الدعم والمساعدة»: it is always for the team, and the robot says at once what it can
 const FORM = { bug: 'الإبلاغ عن خطأ', idea: 'اقتراح', streak: 'فقدت سلسلة اللقطات', safety: 'السلامة والخصوصية', payment: 'مشكلة في الدفع', account: 'الحساب', other: 'رسالة' };
 export async function form(u, k) {
-  if (!S().robot.on) return; const t = one('SELECT * FROM tickets WHERE id=?', k); let r; try { r = await decide({ u, turns: [{ me: false, text: `[من نموذج «${FORM[t.kind] || FORM.other}»]\n${t.body}`, pics: t.media ? [t.media] : [] }], said: t.body, state: 'هذي رسالة من نموذج الدعم، مو من المحادثة. وصلت للفريق وبيقرؤونها، ويرد عليه الفريق في صفحة «الدعم والمساعدة». طمّنه بجملة، وإذا فيه خطوة تفيده الحين اكتبها. لا تسأله أسئلة.' }); } catch (e) { log('robot', e?.stack || e); }
+  if (!S().robot.on) return; const t = one('SELECT * FROM tickets WHERE id=?', k); let r; try { r = await decide({ u, turns: [{ me: false, text: `[من نموذج «${FORM[t.kind] || FORM.other}»]\n${t.body}`, pics: t.media ? [t.media] : [] }], said: t.body, state: 'هذه رسالة من نموذج الدعم، وليست من المحادثة. وصلت إلى الفريق وسيقرؤها، ويرد عليه الفريق في صفحة «الدعم والمساعدة». طمئنه بجملة، وإذا كانت هناك خطوة تفيده الآن فاكتبها. لا تسأله أسئلة.' }); } catch (e) { log('robot', e?.stack || e); }
   if (!r?.reply || !one("SELECT 1 FROM tickets WHERE id=? AND state='open'", k)) return; run('UPDATE tickets SET auto=?, note=?, urgent=? WHERE id=?', r.reply, r.note || '', r.urgent ? 1 : 0, k); count('robot', 1, dayOf()); note(u.id, 'system', { title: 'رد آلي من الدعم', body: r.reply.slice(0, 200), link: '/settings/support' });
 }
 // what was left lying when the server stopped, and what was settled days ago

@@ -16,5 +16,5 @@ export function AtRow({ q, first = [], not, onPick }) { // first: who is offered
   const { friends } = usePeople(), [more, setMore] = useState([]), k = plain(q), fits = (u) => !k || u.username.toLowerCase().startsWith(k) || plain(u.name).split(/\s+/).some((w) => w.startsWith(k));
   useEffect(() => { setMore([]); if (k.length < 2) return undefined; let on = true; const t = setTimeout(() => api('/api/people/search?q=' + encodeURIComponent(q)).then((r) => on && setMore(r.list)).catch(() => {}), 260); return () => { on = false; clearTimeout(t); }; }, [k]);
   const l = [...new Map([...first.filter(fits), ...friends.filter(fits), ...more].filter((u) => u.id !== not && u.username).map((u) => [u.id, u])).values()].slice(0, 20); if (!l.length) return null;
-  return <div className="atrow" role="listbox" aria-label="منشن">{l.map((u) => <button key={u.id} type="button" role="option" aria-selected="false" aria-label={u.name} {...keyed(() => onPick(u))}><Avatar u={u} s={46} /><small>{u.name}</small></button>)}</div>;
+  return <div className="atrow" role="listbox" aria-label="إشارة">{l.map((u) => <button key={u.id} type="button" role="option" aria-selected="false" aria-label={u.name} {...keyed(() => onPick(u))}><Avatar u={u} s={46} /><small>{u.name}</small></button>)}</div>;
 }

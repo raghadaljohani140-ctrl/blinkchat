@@ -28,7 +28,7 @@ export function hit(key, max, secs) {
 }
 export function limit(key, max, secs, message) {
   const wait = hit(key, max, secs);
-  if (wait) fail(429, 'slow_down', message || `محاولات كثيرة. جرّب بعد ${wait > 90 ? Math.ceil(wait / 60) + ' دقيقة' : wait + ' ثانية'}.`, { wait });
+  if (wait) fail(429, 'slow_down', message || `محاولات كثيرة. حاول بعد ${wait > 90 ? Math.ceil(wait / 60) + ' دقيقة' : wait + ' ثانية'}.`, { wait });
 }
 export const forget = (key) => windows.delete(key);
 setInterval(() => { const t = now(); for (const [k, w] of windows) if (w.until <= t) windows.delete(k); }, 60e3).unref();
@@ -90,8 +90,8 @@ function ownPage(req) {
 let hooks = { session: () => null, can: () => false, fallback: null };
 export const setHooks = (h) => { hooks = { ...hooks, ...h }; };
 
-const OFF = { play: 'الألعاب موقفة مؤقتًا', signup: 'التسجيل موقف مؤقتًا', explore: 'صفحة «بلينك» موقفة مؤقتًا', stories: 'البلينكسات موقفة مؤقتًا', snaps: 'اللقطات موقفة مؤقتًا', chat: 'المحادثات موقفة مؤقتًا', calls: 'المكالمات موقفة مؤقتًا',
-  map: 'الخريطة موقفة مؤقتًا', places: 'الأماكن موقفة مؤقتًا', ads: 'الإعلانات موقفة مؤقتًا', comments: 'التعليقات موقفة مؤقتًا', games: 'الألعاب موقفة مؤقتًا' };
+const OFF = { play: 'الألعاب متوقفة مؤقتًا', signup: 'التسجيل متوقف مؤقتًا', explore: 'صفحة «بلينك» متوقفة مؤقتًا', stories: 'البلينكسات متوقفة مؤقتًا', snaps: 'اللقطات متوقفة مؤقتًا', chat: 'المحادثات متوقفة مؤقتًا', calls: 'المكالمات متوقفة مؤقتًا',
+  map: 'الخريطة متوقفة مؤقتًا', places: 'الأماكن متوقفة مؤقتًا', ads: 'الإعلانات متوقفة مؤقتًا', comments: 'التعليقات متوقفة مؤقتًا', games: 'الألعاب متوقفة مؤقتًا' };
 
 async function handle(req, res) {
   const t0 = performance.now();
@@ -111,13 +111,13 @@ async function handle(req, res) {
     r.names.forEach((n, i) => { try { ctx.params[n] = decodeURIComponent(m[i + 1]); } catch { fail(400, 'bad_input', 'رابط غير صحيح'); } });
     const s = hooks.session(ctx);
     ctx.session = s?.session || null; ctx.user = s?.user || null; ctx.me = ctx.user?.id || 0;
-    if (o.auth !== false && !ctx.user) fail(401, 'signin', 'سجّل دخولك أول');
+    if (o.auth !== false && !ctx.user) fail(401, 'signin', 'سجّل دخولك أولًا');
     if (o.admin) {
       if (!ctx.user?.admin_role) fail(403, 'denied', 'هذه الصفحة للإدارة فقط');
       if (o.fresh !== false && ctx.session.admin_until < now()) fail(403, 'admin_signin', 'أكّد كلمة المرور للدخول إلى لوحة الإدارة');
-      if (o.admin !== 'any' && !hooks.can(ctx.user, o.admin)) fail(403, 'denied', 'ما عندك صلاحية لهذا القسم');
+      if (o.admin !== 'any' && !hooks.can(ctx.user, o.admin)) fail(403, 'denied', 'لا تملك صلاحية لهذا القسم');
     } else if (S().maintenance.on && !o.always && !ctx.user?.admin_role) fail(503, 'maintenance', S().maintenance.message);
-    if (o.flag && !S().flags[o.flag] && !ctx.user?.admin_role) fail(503, 'off', OFF[o.flag] || 'الميزة موقفة مؤقتًا');
+    if (o.flag && !S().flags[o.flag] && !ctx.user?.admin_role) fail(503, 'off', OFF[o.flag] || 'الميزة متوقفة مؤقتًا');
     if (o.limit) limit(`${r.method}${r.path}|${ctx.me || ctx.ip}`, o.limit[0], o.limit[1]);
     else if (method !== 'GET') limit(`w|${ctx.me || ctx.ip}`, 240, 60);
     if (method !== 'GET' && !o.raw) {
@@ -134,7 +134,7 @@ async function handle(req, res) {
     } else {
       stats.errors++; stats.lastErrors.unshift({ at: now(), path: `${req.method} ${r ? r.path : path}`, message: String(e?.message || e).slice(0, 200) }); stats.lastErrors.length = Math.min(20, stats.lastErrors.length);
       log('ERROR', req.method, r ? r.path : path, e?.stack || e);
-      if (!res.headersSent) send(res, 500, { error: 'server', message: 'صار خطأ عندنا. جرّب مرة ثانية.' }); else res.destroy();
+      if (!res.headersSent) send(res, 500, { error: 'server', message: 'حدث خطأ لدينا. حاول مرة أخرى.' }); else res.destroy();
     }
   } finally {
     if (!r?.opts.stream) { stats.times.push(performance.now() - t0); if (stats.times.length > 300) stats.times.shift(); }

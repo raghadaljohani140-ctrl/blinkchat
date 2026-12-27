@@ -26,7 +26,7 @@ import * as dune from './games/dune.js';
 
 // en, p: what stands on the circle (Dot in row.jsx); on: its rules and its drawing; those with face in them are played with the face
 export const PLAYS = [
-  { k: 'pour', en: 'TAP', p: 38, name: 'لا يفيض', on: pour }, { k: 'race', en: 'RACE', p: 32, name: 'السباق', on: race }, { k: 'dune', en: 'DUNE', p: 14, name: 'التطعيس', on: dune }, { k: 'goal', en: 'GOAL', p: 33, name: 'البلنتي', on: goal }, { k: 'kick', en: 'KICK', p: 28, name: 'التنطيط', on: kick },
+  { k: 'pour', en: 'TAP', p: 38, name: 'لا يفيض', on: pour }, { k: 'race', en: 'RACE', p: 32, name: 'السباق', on: race }, { k: 'dune', en: 'DUNE', p: 14, name: 'سباق الكثبان', on: dune }, { k: 'goal', en: 'GOAL', p: 33, name: 'ضربات الجزاء', on: goal }, { k: 'kick', en: 'KICK', p: 28, name: 'تنطيط الكرة', on: kick },
   { k: 'hoop', en: 'HOOP', p: 31, name: 'السلة', on: hoop }, { k: 'slice', en: 'SLICE', p: 36, name: 'القطّاعة', on: slice }, { k: 'tower', en: 'STACK', p: 25, name: 'البرج', on: tower },
   { k: 'pop', en: 'POP', p: 7, name: 'البالونات', on: pop }, { k: 'memo', en: 'MEMO', p: 20, name: 'الذاكرة', on: memo }, { k: 'light', en: 'GO', p: 26, name: 'الإشارة', on: light }, { k: 'blink', en: 'BLINK', p: 23, name: 'لا ترمش', on: blink },
 ], playOf = (k) => PLAYS.find((p) => p.k === k) || null;
@@ -94,14 +94,14 @@ export function Play({ k, turn, dare, active, kit, eye, mirror, onLive, onAgain,
     return () => { cancelAnimationFrame(id); sfx.pour(false, 0); sfx.motor(0); el.removeEventListener('pointermove', move); el.removeEventListener('pointerdown', down); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); window.removeEventListener('blur', away); document.removeEventListener('visibilitychange', away); now.current.onLive(false); };
   }, [k, turn, active]);
   useEffect(() => () => { stage.g = null; sfx.hush(); }, []);
-  const vs = dare && end && (end.n > dare.n ? `غلبت ${dare.name}` : end.n === dare.n ? `تعادلت مع ${dare.name}` : `${dare.name} غلبك`), send = app.use((s) => !!s.config?.flags.play);
-  return <><canvas ref={cv} className="playing" aria-label={P.name} />{end && <><div className={cx('pl-best', k !== 'pour' && 'mid')} role="status">{vs ? <><b dir="ltr">{end.n} : {dare.n}</b><span>{vs}</span></> : <><PiCrownSimpleFill /><b>{end.best}</b>{end.record && <span>رقم جديد!</span>}</>}</div>
-    <div className="pl-end"><Btn cls="gold small" icon={<PiArrowClockwiseBold />} onClick={onAgain}>مرة ثانية</Btn>{dare ? <Btn cls="small" icon={<PiChatCircleBold />} onClick={() => { onDone?.(); go('chat', { id: dare.conv }); }}>المحادثة</Btn> : send && end.n > 0 && <Btn cls="small" icon={<PiSwordBold />} onClick={() => challenge(P, end.n)}>تحدَّ صديق</Btn>}</div></>}</>;
+  const vs = dare && end && (end.n > dare.n ? `غلبت ${dare.name}` : end.n === dare.n ? `تعادلت مع ${dare.name}` : `غلبك ${dare.name}`), send = app.use((s) => !!s.config?.flags.play);
+  return <><canvas ref={cv} className="playing" aria-label={P.name} />{end && <><div className={cx('pl-best', k !== 'pour' && 'mid')} role="status">{vs ? <><b dir="ltr">{end.n} : {dare.n}</b><span>{vs}</span></> : <><PiCrownSimpleFill /><b>{end.best}</b>{end.record && <span>رقم قياسي جديد!</span>}</>}</div>
+    <div className="pl-end"><Btn cls="gold small" icon={<PiArrowClockwiseBold />} onClick={onAgain}>مرة أخرى</Btn>{dare ? <Btn cls="small" icon={<PiChatCircleBold />} onClick={() => { onDone?.(); go('chat', { id: dare.conv }); }}>المحادثة</Btn> : send && end.n > 0 && <Btn cls="small" icon={<PiSwordBold />} onClick={() => challenge(P, end.n)}>تحدَّ صديق</Btn>}</div></>}</>;
 }
 
 const challenge = (P, n) => sheet((close) => <Whom P={P} n={n} close={close} />, { tall: true });
 function Whom({ P, n, close }) {
-  const [v, set] = useState([]), send = () => tryIt(async () => { const r = await api(`/api/play/${P.k}/dare`, { n, ...split(v) }); close(); toast(`انرسل لـ ${r.sent}`); });
+  const [v, set] = useState([]), send = () => tryIt(async () => { const r = await api(`/api/play/${P.k}/dare`, { n, ...split(v) }); close(); toast(`أُرسل إلى ${r.sent}`); });
   return <div className="sharebox"><h3>تحدَّ صديق</h3><div className="sharelist"><PeoplePick value={v} onChange={set} /></div>{v.length > 0 && <div className="sharefoot"><Btn cls="wide" icon={<Arrow />} onClick={send}>إرسال ({v.length})</Btn></div>}</div>;
 }
 

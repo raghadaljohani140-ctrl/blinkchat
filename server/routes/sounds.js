@@ -29,7 +29,7 @@ POST('/api/sounds/:id/save', { limit: [120, 600] }, (c) => {
   const s = find(c.params.id, c.me, c.user), had = one('SELECT 1 FROM sound_saves WHERE sound=? AND user=?', s.id, c.me); if (had) run('DELETE FROM sound_saves WHERE sound=? AND user=?', s.id, c.me); else run('INSERT INTO sound_saves(sound,user,at) VALUES(?,?,?)', s.id, c.me, now()); return { saved: !had };
 });
 PATCH('/api/sounds/:id', (c) => { const s = find(c.params.id, c.me, c.user), b = c.body; if (s.owner !== c.me) denied(); if ('title' in b) { const t = text(b.title, 60, { min: 1, name: 'اسم الصوت', open: true }); run('UPDATE sounds SET title=?, search=? WHERE id=?', t, fold(t), s.id); }
-  if ('open' in b) { if (b.open && !c.user.open) fail(403, 'closed', 'فعّل الملف العام أول، عشان يقدر الناس يستخدمون صوتك'); free(s.id, !!b.open); } return { sound: soundView(one('SELECT * FROM sounds WHERE id=?', s.id), c.me) }; });
+  if ('open' in b) { if (b.open && !c.user.open) fail(403, 'closed', 'فعّل الملف العام أولًا، ليستطيع الناس استخدام صوتك'); free(s.id, !!b.open); } return { sound: soundView(one('SELECT * FROM sounds WHERE id=?', s.id), c.me) }; });
 DEL('/api/sounds/:id', (c) => { const s = find(c.params.id, c.me, c.user); if (s.owner !== c.me) denied(); dropSound(s); return { ok: true }; });
 
 // ---- the panel: sounds the owner has the right to, and everybody's under one roof

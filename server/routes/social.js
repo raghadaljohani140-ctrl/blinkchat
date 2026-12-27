@@ -65,15 +65,15 @@ function befriend(a, b) {
   const [x, y] = pair(a, b);
   run("UPDATE friends SET state='accepted', accepted_at=? WHERE a=? AND b=?", now(), x, y);
   const conv = dm(a, b);
-  post(conv, a, { kind: 'system', body: 'صرتوا أصدقاء في بلينك شات', silent: true });
+  post(conv, a, { kind: 'system', body: 'أصبحتما صديقين على بلينك شات', silent: true });
   emit([a, b], 'friends', {});
   return conv;
 }
 // «إضافة» is one button for everybody, as in Snapchat. An open account I follow from then on, and it is told: once they add me back we are friends. A closed one is
 // only asked. Whoever is under 18 is asked which of the two they mean (sure: a friend), for behind an open account is a grown-up, who could write to them as a friend
 export function friendRequest(from, to, sure) {
-  if (from === to) bad('هذا حسابك'); if (to === host()) bad('فريق بلينك معك دايم في محادثاتك');
-  if (blocked(from, to)) fail(403, 'blocked', 'ما تقدر تضيف هذا الحساب');
+  if (from === to) bad('هذا حسابك'); if (to === host()) bad('فريق بلينك معك دائمًا في محادثاتك');
+  if (blocked(from, to)) fail(403, 'blocked', 'لا يمكنك إضافة هذا الحساب');
   const f = friendRow(from, to), open = !!user(to).open;
   if (f?.state === 'accepted') return { state: 'friends' };
   if (f && f.asked_by !== from) return { state: 'friends', conv: accept(from, to) };
@@ -83,7 +83,7 @@ export function friendRequest(from, to, sure) {
   if (!f) {
     const [a, b] = pair(from, to);
     run('INSERT INTO friends(a,b,asked_by,created_at) VALUES(?,?,?,?)', a, b, from, now());
-    note(to, 'friend', { actor: from, title: open ? 'أضافك' : 'أرسل لك طلب صداقة', link: '/friends?got' });
+    note(to, 'friend', { actor: from, title: open ? 'أضافك' : 'أرسل إليك طلب صداقة', link: '/friends?got' });
     emit(to, 'friends', {});
   }
   return { state: 'sent' };
@@ -117,18 +117,18 @@ DEL('/api/friends/:id', (c) => {
 });
 export const bestMax = (u) => (isPlus(u) ? 20 : 8);
 POST('/api/friends/:id/best', (c) => {
-  const id = int(c.params.id, 1, 1e12), f = friendRow(c.me, id); if (f?.state !== 'accepted') bad('لازم تكونون أصدقاء');
+  const id = int(c.params.id, 1, 1e12), f = friendRow(c.me, id); if (f?.state !== 'accepted') bad('يجب أن تكونا صديقين');
   const col = c.me < id ? 'best_a' : 'best_b', on = c.body.on ? 1 : 0;
   if (on && !f[col] && val('SELECT COUNT(*) FROM friends WHERE (a=?1 AND best_a=1) OR (b=?1 AND best_b=1)', c.me) >= bestMax(c.user))
-    fail(402, 'plus', isPlus(c.user) ? 'وصلت الحد: 20 من أعز الأصدقاء' : 'الحد 8 من أعز الأصدقاء، ومع PLUS يصير 20');
+    fail(402, 'plus', isPlus(c.user) ? 'وصلت الحد: 20 من أعز الأصدقاء' : 'الحد 8 من أعز الأصدقاء، ويصبح 20 مع PLUS');
   run(`UPDATE friends SET ${col}=? WHERE a=? AND b=?`, on, f.a, f.b);
   return { rel: rel(c.me, id) };
 });
 POST('/api/friends/:id/streak', (c) => {
   const id = int(c.params.id, 1, 1e12), f = friendRow(c.me, id), back = lostRun(f);
-  if (!back) bad('ما فيه سلسلة تنرجع مع هذا الصديق');
+  if (!back) bad('لا توجد سلسلة يمكن استعادتها مع هذا الصديق');
   if (!isPlus(c.user)) fail(402, 'plus', 'استعادة السلسلة ضمن BLINKCHAT PLUS');
-  if (one("SELECT 1 FROM audit WHERE admin=? AND action='me.streak' AND created_at>?", c.me, now() - 30 * DAY)) bad('استعدت سلسلة هذا الشهر. تقدر مرة كل 30 يوم.');
+  if (one("SELECT 1 FROM audit WHERE admin=? AND action='me.streak' AND created_at>?", c.me, now() - 30 * DAY)) bad('استعدت سلسلة هذا الشهر. يمكنك ذلك مرة كل 30 يومًا.');
   tx(() => {
     run('UPDATE friends SET streak=?, streak_day=?, lost=0, lost_at=NULL WHERE a=? AND b=?', back, dayOf(), f.a, f.b);
     run("INSERT INTO audit(admin,action,target,created_at) VALUES(?,'me.streak',?,?)", c.me, String(id), now());
@@ -138,10 +138,10 @@ POST('/api/friends/:id/streak', (c) => {
 });
 
 // ---- following and blocking
-function follow(me, id) { if (run('INSERT OR IGNORE INTO follows(user,target,created_at) VALUES(?,?,?)', me, id, now()).changes) note(id, 'follow', { actor: me, title: 'بدأ يتابعك', link: `/u/${user(me).username}` }); }
+function follow(me, id) { if (run('INSERT OR IGNORE INTO follows(user,target,created_at) VALUES(?,?,?)', me, id, now()).changes) note(id, 'follow', { actor: me, title: 'بدأ متابعتك', link: `/u/${user(me).username}` }); }
 POST('/api/follow/:id', { limit: [120, 600] }, (c) => {
-  const u = target(c); if (u.id === c.me) bad('هذا حسابك'); if (blocked(c.me, u.id)) fail(403, 'blocked', 'ما تقدر تتابع هذا الحساب');
-  if (!u.open) fail(403, 'closed', 'هذا الحساب خاص، أضفه كصديق');
+  const u = target(c); if (u.id === c.me) bad('هذا حسابك'); if (blocked(c.me, u.id)) fail(403, 'blocked', 'لا يمكنك متابعة هذا الحساب');
+  if (!u.open) fail(403, 'closed', 'هذا الحساب خاص، أضفه صديقًا');
   follow(c.me, u.id);
   return { rel: rel(c.me, u.id) };
 });
@@ -154,7 +154,7 @@ GET('/api/follows', (c) => {
 GET('/api/blocks', (c) => ({ list: all('SELECT u.* FROM blocks b JOIN users u ON u.id=b.target WHERE b.user=? ORDER BY b.created_at DESC', c.me).map(card) }));
 POST('/api/blocks/:id', (c) => {
   const id = int(c.params.id, 1, 1e12), u = user(id); if (!u || id === c.me) notFound();
-  if (u.admin_role === 'owner') bad('ما تقدر تحظر إدارة التطبيق');
+  if (u.admin_role === 'owner') bad('لا يمكنك حظر إدارة التطبيق');
   const [a, b] = pair(c.me, id);
   tx(() => {
     run('INSERT OR IGNORE INTO blocks(user,target,created_at) VALUES(?,?,?)', c.me, id, now());
@@ -172,19 +172,19 @@ POST('/api/notes/read', (c) => { run('UPDATE notes SET read_at=? WHERE user=? AN
 DEL('/api/notes', (c) => { run('DELETE FROM notes WHERE user=?', c.me); return { ok: true }; });
 POST('/api/push', (c) => {
   if (c.body.apns !== undefined) { // the iPhone app: Apple's token instead of a browser subscription
-    const t = String(c.body.apns).toLowerCase(); if (!/^[0-9a-f]{64,200}$/.test(t)) bad('جهازك ما يدعم التنبيهات');
+    const t = String(c.body.apns).toLowerCase(); if (!/^[0-9a-f]{64,200}$/.test(t)) bad('جهازك لا يدعم الإشعارات');
     run("INSERT INTO push_subs(endpoint,user,session,p256dh,auth,created_at) VALUES(?,?,?,'',?,?) ON CONFLICT(endpoint) DO UPDATE SET user=excluded.user, session=excluded.session, auth=excluded.auth", 'apns:' + t, c.me, c.session.id, 'v' + int(c.body.v, 0, 999, 2), now()); return { ok: true }; // with the version of the app: from 3 on it rings for calls and shows how much is waiting
   }
   const s = c.body.sub || {}, endpoint = checkEndpoint(s.endpoint), k = s.keys || {};
-  if (Buffer.from(String(k.p256dh || ''), 'base64url').length !== 65 || Buffer.from(String(k.auth || ''), 'base64url').length !== 16) bad('جهازك ما يدعم التنبيهات');
+  if (Buffer.from(String(k.p256dh || ''), 'base64url').length !== 65 || Buffer.from(String(k.auth || ''), 'base64url').length !== 16) bad('جهازك لا يدعم الإشعارات');
   run('INSERT INTO push_subs(endpoint,user,session,p256dh,auth,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET user=excluded.user, session=excluded.session, p256dh=excluded.p256dh, auth=excluded.auth', endpoint, c.me, c.session.id, k.p256dh, k.auth, now());
   return { ok: true };
 });
 DEL('/api/push', (c) => { run('DELETE FROM push_subs WHERE user=? AND (endpoint=? OR session=?)', c.me, String(c.body.endpoint || ''), c.session.id); return { ok: true }; });
 POST('/api/push/test', { limit: [6, 600] }, async (c) => {
-  const n = await push(c.me, { title: 'BLINKCHAT', body: 'التنبيهات شغالة على جهازك', link: '/', tag: 'test' }, { every: true });
-  if (!n && lastApns && one("SELECT 1 FROM push_subs WHERE user=? AND endpoint LIKE 'apns:%'", c.me)) fail(400, 'push', lastApns === 'NoKey' ? 'إشعارات الآيفون تحتاج مفتاح أبل من لوحة الإدارة ← إعدادات التطبيق.' : `أبل رفضت التنبيه: ${lastApns}`);
-  if (!n) fail(400, 'push', 'ما وصل التنبيه. فعّل التنبيهات من جديد.');
+  const n = await push(c.me, { title: 'BLINKCHAT', body: 'الإشعارات تعمل على جهازك', link: '/', tag: 'test' }, { every: true });
+  if (!n && lastApns && one("SELECT 1 FROM push_subs WHERE user=? AND endpoint LIKE 'apns:%'", c.me)) fail(400, 'push', lastApns === 'NoKey' ? 'إشعارات الآيفون تحتاج إلى مفتاح أبل من لوحة الإدارة ← إعدادات التطبيق.' : `رفضت أبل الإشعار: ${lastApns}`);
+  if (!n) fail(400, 'push', 'لم يصل الإشعار. فعّل الإشعارات من جديد.');
   return { ok: true };
 });
 
