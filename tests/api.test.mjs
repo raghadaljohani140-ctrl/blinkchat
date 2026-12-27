@@ -70,6 +70,10 @@ test('photos lose their location data; files open only for the right people', as
   await a.ok(a.post(`/api/chats/${conv}/messages`, { kind: 'video', media: v.id })); const r = await b.raw('GET', `/media/${v.id}`, undefined, { range: 'bytes=0-1' }); eq(r.status, 206); eq(r.headers.get('content-length'), '2'); eq((await b.raw('GET', `/media/${v.id}`, undefined, { range: 'bytes=99999999-' })).status, 416);
 });
 let snapId;
+test('a sticker is a sign, or a picture of the sender: their own only, seen by both, and the list calls it by its name', async () => {
+  const up = await a.upload(jpeg({ exif: false })); eq((await b.post(`/api/chats/${conv}/messages`, { kind: 'sticker', media: up.id })).status, 400); eq((await a.post(`/api/chats/${conv}/messages`, { kind: 'sticker' })).status, 400); const m = (await a.ok(a.post(`/api/chats/${conv}/messages`, { kind: 'sticker', media: up.id }))).msg; eq(m.kind, 'sticker'); eq(m.media.id, up.id);
+  const l = (await b.ok(b.get('/api/chats'))).list.find((x) => x.id === conv); assert.match(JSON.stringify(l.last), /أرسل ملصق/); eq((await b.raw('GET', `/media/${up.id}`)).status, 200); eq((await c.raw('GET', `/media/${up.id}`)).status, 403); eq((await a.ok(a.post(`/api/chats/${conv}/messages`, { kind: 'sticker', body: '😂' }))).msg.body, '😂');
+});
 test('snaps open once plus one replay, then never again; streaks count days', async () => {
   const f = await a.upload(jpeg()); eq((await a.post('/api/snaps', { media: f.id, users: [b.id], mode: 'keep' })).error, 'plus'); eq((await a.ok(a.post('/api/snaps', { media: f.id, users: [b.id, c.id], fx: 'warm' }))).sent, 1);
   const s = (await b.get(`/api/chats/${conv}`)).list.at(-1); snapId = s.id; eq(s.kind, 'snap'); eq(s.snap.isNew, true); { const row = (await b.get('/api/chats')).list.find((x) => x.id === conv); eq(row.snaps, 1); eq(row.fresh.length === 1 && row.fresh[0] === s.id, true, 'the list says which one is new, so that it opens from there'); } eq(s.media, undefined); eq((await b.raw('GET', `/media/${f.id}`)).status, 403); eq((await b.get('/api/chats')).list[0].snaps, 1);

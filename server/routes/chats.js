@@ -49,7 +49,7 @@ function compose(c, conv, b) {
   const out = { kind, cid: typeof b.cid === 'string' ? b.cid.slice(0, 40) : null };
   if (b.reply) { const r = one('SELECT id FROM messages WHERE id=? AND conv=?', int(b.reply, 1, 1e15), conv.id); out.replyTo = r?.id || null; }
   if (kind === 'text') out.body = text(b.body, 4000, { min: 1, name: 'الرسالة', lines: true });
-  else if (kind === 'sticker') out.body = text(b.body, 16, { min: 1, name: 'الملصق' });
+  else if (kind === 'sticker') { if (b.media) { const m = media.take(c, b.media, ['image']); if (m.size > 9e5) bad('الملصق كبير'); out.mediaId = m.id; } else out.body = text(b.body, 16, { min: 1, name: 'الملصق' }); } // a sign, or somebody's own figure
   else if (['image', 'video', 'voice'].includes(kind)) { const m = media.take(c, b.media, [kind === 'voice' ? 'audio' : kind]); out.mediaId = m.id; out.body = text(b.body, 500, { lines: true }); if (kind === 'voice') out.meta = { wave: (Array.isArray(b.wave) ? b.wave : []).slice(0, 48).map((x) => Math.round(Math.min(1, Math.max(0, Number(x) || 0)) * 100) / 100) }; }
   else if (kind === 'place') { const p = one("SELECT id,name,category,cover,city FROM places WHERE id=? AND state='live'", int(b.ref, 1, 1e12)); if (!p) notFound('المكان غير موجود'); out.meta = { id: p.id, name: p.name, category: p.category, cover: p.cover, city: p.city }; }
   else if (kind === 'ad') { const a = one("SELECT id,title,media,kind FROM ads WHERE id=? AND state IN ('active','ended')", int(b.ref, 1, 1e12)); if (!a) notFound('الإعلان غير موجود'); out.meta = { id: a.id, title: a.title, media: a.media, video: a.kind === 'video' }; run('UPDATE ads SET shares=shares+1 WHERE id=?', a.id); }
