@@ -5,7 +5,7 @@ import { PiCameraBold, PiClockBold, PiCopyBold, PiDotsThreeBold, PiDownloadSimpl
 import { api, del, put as patch } from '../shared/api.js';
 import { Arrow, Avatar, Back, Btn, Chips, Empty, Eyes, IconBtn, Name, Qr, Row, Seg, Spin, ask, oops, pick, recall, remember, sheet, toast, tryIt } from '../shared/ui.jsx';
 import { DAY, HOUR, MIN, buzz, clock, copy, cx, date, plural } from '../shared/util.js';
-import { app, bus, lammaNews, loadLammas, me, playNote } from './state.js';
+import { app, bus, lamBar, lammaNews, loadLammas, me, playNote } from './state.js';
 import { back, go, leave as slip } from './nav.jsx';
 import { Shot, TabHead, Thumb, Under, share, wide } from './bits.jsx';
 import { PeoplePick, split } from './share.jsx';
@@ -30,11 +30,11 @@ const Faces = ({ list, n, s = 30 }) => <span className="lamf">{list.slice(0, 5).
 
 bus.on('lamma', (e) => { if (e.what === 'open' && !document.querySelector('.layer:not(.bye) .lam')) setTimeout(() => { const l = app.get().lammas?.find((x) => x.id === e.id); if (l?.n) toast(`انفتحت لمّة «${l.name}»`); }, 900); }); // somewhere else in the app at its hour
 
-// ---- the second word of the chats section
-export const TalkSeg = () => { const at = app.use((s) => s.talk), news = app.use((s) => lammaNews(s.lammas)); return <Seg cls="quiet pairw" value={at} onChange={(v) => app.set({ talk: v })} items={[{ v: 'chats', label: 'المحادثات' }, { v: 'lamma', label: 'لمّة', dot: news && at !== 'lamma' }]} />; };
-export function Lammas({ here }) {
+// ---- the two words above the chats, and the page of the gatherings. alone: it is a section of its own
+export const TalkSeg = () => { const at = app.use((s) => s.talk), news = app.use((s) => lammaNews(s.lammas)), two = app.use(lamBar) ? { v: 'map', label: 'الخريطة' } : { v: 'lamma', label: 'لمّة', dot: news && at !== 'lamma' }; return <Seg cls="quiet pairw" value={at === two.v ? at : 'chats'} onChange={(v) => app.set({ talk: v })} items={[{ v: 'chats', label: 'المحادثات' }, two]} />; };
+export function Lammas({ here, alone }) {
   const l = app.use((s) => s.lammas), calls = (l || []).filter((x) => !x.in), shut = (l || []).filter((x) => x.in && !x.opened), open = (l || []).filter((x) => x.in && x.opened); useEffect(() => { if (here) loadLammas(); }, [here]);
-  return <><TabHead key="lamma" title={<TalkSeg />} news={loadLammas} /><div className="body pad lams">{!l ? <div className="center"><Spin big /></div> : !l.length ? <div className="lam0"><Eyes /><h2>كاميرا وحدة لكل اللي معك</h2><Btn cls="wide" icon={<PiPlusBold />} onClick={() => { newLamma(); }}>لمّة جديدة</Btn><Btn cls="soft wide" icon={<PiHashBold />} onClick={() => { byCode(); }}>ادخل برمز</Btn></div>
+  return <><TabHead key="lamma" title={alone ? 'لمّة' : <TalkSeg />} news={loadLammas} /><div className="body pad lams">{!l ? <div className="center"><Spin big /></div> : !l.length ? <div className="lam0"><Eyes /><h2>كاميرا وحدة لكل اللي معك</h2><Btn cls="wide" icon={<PiPlusBold />} onClick={() => { newLamma(); }}>لمّة جديدة</Btn><Btn cls="soft wide" icon={<PiHashBold />} onClick={() => { byCode(); }}>ادخل برمز</Btn></div>
     : <><div className="two"><Btn icon={<PiPlusBold />} onClick={() => { newLamma(); }}>لمّة جديدة</Btn><Btn cls="soft" icon={<PiHashBold />} onClick={() => { byCode(); }}>ادخل برمز</Btn></div>{calls.map((x) => <Call key={x.id} l={x} />)}{shut.map((x) => <Shut key={x.id} l={x} />)}{open.length > 0 && <div className="lamo">{open.map((x) => <Opened key={x.id} l={x} />)}</div>}</>}</div></>;
 }
 const tap = (fn) => ({ role: 'button', tabIndex: 0, onClick: fn, onKeyDown: (e) => e.key === 'Enter' && fn() });

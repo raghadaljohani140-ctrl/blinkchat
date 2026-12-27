@@ -20,8 +20,8 @@ const seconds = (n) => (n === 1 ? 'ثانية' : n === 2 ? 'ثانيتين' : `$
 const cards = () => { const r = one("SELECT * FROM prize_rounds WHERE state='on' AND starts<=?1 AND ends>?1 ORDER BY id DESC LIMIT 1", now()); if (!r) return 'ما فيه جوائز حاليًا.'; const l = all('SELECT kind, amount, COUNT(*) AS n FROM prize_cards WHERE round=? GROUP BY kind, amount ORDER BY amount DESC', r.id).map((c) => `${{ gold: 'ذهبية', silver: 'فضية', bronze: 'برونزية' }[c.kind]} ${Number(c.amount / 100).toLocaleString('en-US')} ريال${c.n > 1 ? ` (${c.n} بطايق)` : ''}`); return `فيه بطايق مخبية بين مقاطع «بلينك»: ${l.join('، ')}. انشر فيديو له موضوع على «بلينك» مثل العادة، وإذا وقعت بطاقة عليه يلبس مقطعك إطارها ويوصلك إشعار. الدخول مجاني، وينحسب أول مقطع لك في اليوم، ولعمر 18 وأكبر. اضغط على اسم الجائزة تحت المقطع الفايز وتلقى القوانين${cfg.siteUrl ? `، أو افتح ${cfg.siteUrl.replace(/^https?:\/\//, '')}/prizes` : ''}.`; };
 const riches = () => { const { worth, min } = S().earn, k = (n) => Number(n).toLocaleString('en-US'); return one("SELECT 1 FROM earners WHERE state='in'") ? `«نجوم بلينك» يفتحها فريق بلينك لحسابات يختارها، وما لها طلب ولا تسجيل. إذا انفتحت لك يوصلك تنبيه وتلقاها في ملفك: نجومك تنزل أول كل شهر على مشاهدات مقاطعك في «بلينك»، وكل ${k(worth)} نجمة بريال، وتحوّلها لحسابك البنكي إذا وصلت ${k(worth * min)} نجمة. عدد النجوم يعتمد على مشاهداتك ودخل التطبيق في الشهر، وما فيه مبلغ مضمون.` : 'ما فيه ربح من المقاطع حاليًا.'; };
 export function facts(every = false) {
-  const r = S().robot, own = Array.isArray(r.own) ? r.own : [], off = new Set(Array.isArray(r.off) ? r.off : []), mine = new Map(own.map((x) => [x.k, x]));
-  const l = [...own.filter((x) => !FACTS.some((f) => f.k === x.k)).map((x) => ({ ...x, own: true })), ...FACTS.filter((f) => !f.flag || S().flags[f.flag]).map((f) => (mine.has(f.k) ? { ...f, ...mine.get(f.k), changed: true } : f))].map((x) => ({ ...x, a: x.a.replace('{شرط بلينك}', terms).replace('{نجوم بلينك}', riches).replace('{بلينكات الشهر}', cards).trim(), off: off.has(x.k) }));
+  const r = S().robot, bar = S().flags.lamma && S().flags.lambar, own = Array.isArray(r.own) ? r.own : [], off = new Set(Array.isArray(r.off) ? r.off : []), mine = new Map(own.map((x) => [x.k, x]));
+  const l = [...own.filter((x) => !FACTS.some((f) => f.k === x.k)).map((x) => ({ ...x, own: true })), ...FACTS.filter((f) => !f.flag || S().flags[f.flag]).map((f) => (mine.has(f.k) ? { ...f, ...mine.get(f.k), changed: true } : f))].map((x) => ({ ...x, a: x.a.replace('{شرط بلينك}', terms).replace('{نجوم بلينك}', riches).replace('{بلينكات الشهر}', cards).replace('{وين لمّة}', bar ? 'اضغط «لمّة» آخر أيقونة يسار في الشريط السفلي' : 'من قسم المحادثات اختر «لمّة» من فوق').replace('{وين الخريطة}', bar ? 'من المحادثات اختر «الخريطة» من فوق' : 'آخر أيقونة يسار في الشريط السفلي').trim(), off: off.has(x.k) }));
   return every ? l : l.filter((x) => !x.off);
 }
 
@@ -46,7 +46,7 @@ export const numbers = () => ({ replies: sum('robot'), smart: sum('ai'), usd: Ma
 export const aiOn = () => { const r = S().robot; return !!(r.on && r.key && spent() < r.cap); };
 let trouble = null, last = 0, told = 0;
 
-const RULES = `أنت «المساعد الآلي» في فريق بلينك، وترد على مستخدمي تطبيق بلينك شات (BLINKCHAT) من داخل التطبيق. بلينك شات تطبيق تواصل سعودي: لقطات تختفي بعد المشاهدة، وقصص اسمها «بلينكسات»، ومحادثات ومكالمات، وخريطة، وقسم «حولك» فيه محلات وعروض.
+const RULES = `أنت «المساعد الآلي» في فريق بلينك، وترد على مستخدمي تطبيق بلينك شات (BLINKCHAT) من داخل التطبيق. بلينك شات تطبيق تواصل سعودي: لقطات تختفي بعد المشاهدة، وقصص اسمها «بلينكسات»، ومحادثات ومكالمات، وخريطة فيها محلات وعروض، و«لمّة»: كاميرا وحدة للجمعة.
 
 طريقتك:
 - تكلم باللهجة السعودية البسيطة، بأدب، من جملة إلى أربع جمل قصيرة. وإذا كتب لك بلغة ثانية رد بلغته.

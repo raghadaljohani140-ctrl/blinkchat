@@ -3,10 +3,10 @@ import { PiAddressBookBold, PiMagnifyingGlassBold, PiQrCodeBold, PiShareNetworkB
 import { api, del, put } from '../shared/api.js';
 import { Avatar, Btn, Chips, Empty, IconBtn, Name, Spin, Talk, ask, pick, sheet, toast, tryIt, useHold } from '../shared/ui.jsx';
 import { ago, cx } from '../shared/util.js';
-import { app, loadChats, loadReqs, useMe } from './state.js';
+import { app, lamBar, loadChats, loadReqs, useMe } from './state.js';
 import { go } from './nav.jsx';
 import { TabHead, share } from './bits.jsx';
-import { NearOffer } from './around.jsx';
+import { Around, NearOffer } from './around.jsx';
 import { BookBar, canBook } from './contacts.jsx';
 import { PeoplePick, split } from './share.jsx';
 import { myQr } from './profile.jsx';
@@ -38,8 +38,10 @@ function Pals({ few }) {
   if (few) return <button className="pals few" onClick={() => pick([canBook && { icon: <PiAddressBookBold />, label: 'من جهات الاتصال', do: () => go('contacts') }, { icon: <PiShareNetworkBold />, label: 'أرسل رابطك', do: send }, { icon: <PiQrCodeBold />, label: 'رمزي', do: code }, { icon: <PiMagnifyingGlassBold />, label: 'ابحث باليوزر', do: () => go('friends', { tab: 'add' }) }], 'أضف أصدقاءك')}>{face}<span><b>باقي أصدقائك وينهم؟</b><small>أرسل لهم رابطك ويضيفونك</small></span><PiCaretLeftBold /></button>;
   return <section className="pals">{face}<div><b>بلينك أحلى مع أصدقائك</b><small>أرسل لهم رابطك، أو خلهم يصورون رمزك ويضيفونك.</small></div>{canBook && <Btn cls="wide" icon={<PiAddressBookBold />} onClick={() => go('contacts')}>من جهات الاتصال</Btn>}<div className="two"><Btn icon={<PiShareNetworkBold />} onClick={send}>أرسل رابطك</Btn><Btn cls="soft" icon={<PiQrCodeBold />} onClick={code}>رمزي</Btn></div></section>;
 }
-// two pages behind two words: the chats and nothing else, and «لمّة», a camera for a gathering (lamma.jsx)
-export const Chats = ({ here }) => { const at = app.use((s) => (s.config?.flags.lamma ? s.talk : 'chats')); return at === 'lamma' ? <Lammas here={here} /> : <Talks here={here} />; };
+// two pages behind two words: the chats and nothing else, and the map of what is around. The gatherings (lamma.jsx) have the last place in the bar. The owner can have those two
+// the other way round (state.js, lamBar), and without gatherings the map is in the bar
+export const Chats = ({ here, live }) => { const swap = app.use(lamBar), at = app.use((s) => (s.config?.flags.lamma ? s.talk : 'chats')); return swap && at === 'map' ? <Around here={here} live={live} words={<TalkSeg />} /> : !swap && at === 'lamma' ? <Lammas here={here} /> : <Talks here={here} />; };
+export const Last = ({ here, live }) => (app.use(lamBar) ? <Lammas here={here} alone /> : <Around here={here} live={live} />);
 function Talks({ here }) {
   const { chats, reqs, pals } = app.use(), [f, set] = useState('all'), news = (c) => c.unread || c.snaps, list = (chats || []).filter((c) => (f === 'new' ? news(c) : f === 'groups' ? c.kind === 'group' : true));
   return <><TabHead key="chats" title={app.get().config?.flags.lamma ? <TalkSeg /> : 'المحادثات'} news={() => Promise.all([loadChats(), loadReqs()])} /><div className="body pad chats">{pals > 0 && <BookBar here={here} />}<NearOffer here={here} /><Chips value={f} onChange={set} items={[{ v: 'all', label: 'الكل' }, { v: 'new', label: 'غير مقروء', n: (chats || []).filter(news).length }, { v: 'groups', label: 'المجموعات' }]} />

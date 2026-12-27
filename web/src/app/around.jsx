@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PiCopyBold, PiMagnifyingGlassBold, PiMapPinBold, PiNavigationArrowBold, PiPlusBold, PiShareNetworkBold, PiStorefrontBold, PiXBold } from 'react-icons/pi';
+import { PiCopyBold, PiMegaphoneBold, PiMagnifyingGlassBold, PiMapPinBold, PiNavigationArrowBold, PiPlusBold, PiShareNetworkBold, PiStorefrontBold, PiXBold } from 'react-icons/pi';
 import { api } from '../shared/api.js';
 import { Btn, Chips, IconBtn, Seg, Spin, oops, sheet, toast, useLoad } from '../shared/ui.jsx';
 import { OFFER_KINDS, copy, cx, date, dist, fromDay, keep, ymd } from '../shared/util.js';
@@ -31,12 +31,12 @@ export function NearOffer({ here }) {
 
 // ---- «Around you»: the offers on a map, by day and by kind; beside it the page of ads
 let part = 'map'; // what was open the last time
-export function Around({ here, live }) {
-  const [v, set] = useState(part), seen = useRef(false); if (here) seen.current = true; const head = (first) => <Seg cls="quiet around-seg" value={v} onChange={(x) => { part = x; set(x); }} items={[{ v: 'map', label: first }, { v: 'ads', label: 'الإعلانات' }]} />;
+export function Around({ here, live, words }) { // words: it lies behind a word above the chats, and the page of ads is a button on the map
+  const [v, set] = useState(part), seen = useRef(false); if (here) seen.current = true; if (words) return <OffersMap on={seen.current} live={live} head={words} ads />; const head = (first) => <Seg cls="quiet around-seg" value={v} onChange={(x) => { part = x; set(x); }} items={[{ v: 'map', label: first }, { v: 'ads', label: 'الإعلانات' }]} />;
   return v === 'ads' ? <Ads here={here} title={head('العروض')} /> : <OffersMap on={seen.current} live={live} head={head('عروض حولك')} />;
 }
 const NONE = [], TOP = 178, KM = 111;
-function OffersMap({ on, live, head }) { // on: the page has been looked at; before that it asks for nothing
+function OffersMap({ on, live, head, ads }) { // on: the page has been looked at; before that it asks for nothing
   const cfg = useConfig(), wd = weekday(today()), [day, setDay] = useState(wd), [kind, setKind] = useState(''), { geo, get } = useGeo(on && live, true), [sel, setSel] = useState(0), [more, setMore] = useState(null), map = useRef(), row = useRef(), view = useRef(null), hand = useRef(false), first = useRef(true);
   const url = `/api/offers?take=200${geo ? `&lat=${geo.lat.toFixed(4)}&lng=${geo.lng.toFixed(4)}` : ''}${day === wd ? '' : '&day=' + day}${kind ? '&kind=' + kind : ''}`, q = useLoad('around' + url, () => api(url), { skip: !on, every: live && 120e3 }), full = q.d?.full;
   const list = useMemo(() => { const l = q.d?.list || NONE; if (more?.url !== url) return l; const has = new Set(l.map((o) => o.id)); return [...l, ...more.list.filter((o) => !has.has(o.id))]; }, [q.d, more, url]), cur = list.find((o) => o.id === sel) || list[0], again = useRef(q); again.current = q;
@@ -63,7 +63,7 @@ function OffersMap({ on, live, head }) { // on: the page has been looked at; bef
   return <div className="around">{on ? <StreetMap ref={map} tiles={cfg.map.tiles} credit={cfg.map.credit} center={geo || cfg.map} zoom={geo ? 14 : cfg.map.zoom} pad={[TOP, 40]} pins={pins} onMove={move} /> : <div className="map" />}<i className="clockbg" /><i className="arfade" />
     <header className="arhead"><IconBtn label="بحث" onClick={() => go('search')}><PiMagnifyingGlassBold /></IconBtn>{head}<IconBtn label="أضف عرضك" cls="add" onClick={() => addOffer()}><PiPlusBold /></IconBtn></header>
     <div className="week" role="radiogroup" aria-label="اليوم">{WEEK.map((k) => <button key={k} role="radio" aria-checked={day === k} aria-label={DAYS[k]} className={cx(day === k && 'on', k === wd && 'now')} onClick={() => setDay(k)}>{DAYS[k].slice(2)}</button>)}</div>
-    <section className="arsheet"><IconBtn label="موقعي" cls="arme" onClick={locate}><PiNavigationArrowBold /></IconBtn><Chips value={kind} onChange={setKind} items={[{ v: '', label: 'الكل' }, ...Object.entries(OFFER_KINDS).map(([v, label]) => ({ v, label }))]} />
+    <section className="arsheet"><IconBtn label="موقعي" cls="arme" onClick={locate}><PiNavigationArrowBold /></IconBtn>{ads && <button className="arads" onClick={() => go('adlist')}><PiMegaphoneBold />الإعلانات</button>}<Chips value={kind} onChange={setKind} items={[{ v: '', label: 'الكل' }, ...Object.entries(OFFER_KINDS).map(([v, label]) => ({ v, label }))]} />
       {list.length ? <div className="arrow" ref={row} onScroll={() => settle(110)} onTouchStart={() => clearTimeout(still.current)} onTouchMove={drawn} onWheel={drawn} onTouchEnd={() => settle(160)} onTouchCancel={() => settle(160)}>{list.map((o) => <Line key={o.id} o={o} onClick={() => openOffer(o)} />)}</div>
         : <div className="arnone">{q.d ? <><b>{day === wd ? 'ما فيه عروض شغالة الحين' : `ما فيه عروض يوم ${DAYS[day]}`}</b><small>{kind ? 'جرّب نوع ثاني أو يوم ثاني.' : 'جرّب يوم ثاني، أو أضف عرض محلك من زر +'}</small></> : q.e ? <><b>{q.e.message}</b><Btn cls="small soft" onClick={() => q.reload()}>إعادة المحاولة</Btn></> : <Spin big />}</div>}</section></div>;
 }
