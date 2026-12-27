@@ -1,5 +1,5 @@
 // Keeps the app's own files on the phone so it opens at once, and shows notifications. Photos, messages and answers from the server are never kept here.
-const CACHE = 'blink-708937aa75', SHELL = ["/","/app-KP2QWAAL.js","/app-3JZUQAI6.css","/brand/wordmark.svg?v=43b1f8be","/brand/wordmark-dark.svg?v=43b1f8be","/brand/icon.svg?v=43b1f8be","/brand/b-mark.svg?v=43b1f8be","/brand/b-mark-plum.svg?v=43b1f8be","/art/cover.jpg"];
+const CACHE = 'blink-843f44d085', SHELL = ["/","/app-7AKMJESP.js","/app-A6F4L5UU.css","/brand/wordmark.svg?v=43b1f8be","/brand/wordmark-dark.svg?v=43b1f8be","/brand/icon.svg?v=43b1f8be","/brand/b-mark.svg?v=43b1f8be","/brand/b-mark-plum.svg?v=43b1f8be","/art/cover.jpg"];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
