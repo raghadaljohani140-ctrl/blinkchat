@@ -14,7 +14,7 @@
   --gold: #ff6a13; --gold-ink: #a03a00; --goldfill: #ff6a13; --on-gold: #2a0f3a; --cream: #ebddfb; --pink: #ebddfb; --soft: #f5effc; --field: #fff;
   --ok: #14703a; --okbg: #d9f2d9; --bad: #c4143c; --badbg: #ffe2e9; --goldbg: #ffe5d3;
   --shadow: 0 10px 22px -10px rgba(42, 15, 58, .3); --lift: 0 14px 30px -8px rgba(42, 15, 58, .4); --glow: 0 10px 22px -7px rgba(255, 106, 19, .62); --r: 28px; --bub: 39% 39% 39% 10%;
-  --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --navb: max(calc(var(--sab) - 12px), 12px); --tabs: calc(64px + var(--navb) + 10px); color-scheme: light;
+  --sat0: env(safe-area-inset-top, 0px); --callh: 0px; --sat: calc(var(--sat0) + var(--callh)); --sab: env(safe-area-inset-bottom, 0px); --navb: max(calc(var(--sab) - 12px), 12px); --tabs: calc(64px + var(--navb) + 10px); color-scheme: light;
 }
 /* the colours a member of PLUS may choose instead of the orange */
 [data-accent=gold] { --brand2: #e0a100; --fill: #ffc233; --gold: #e0a100; --goldfill: #ffc233; --glow: 0 10px 22px -7px rgba(224, 161, 0, .6); }

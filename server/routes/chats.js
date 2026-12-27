@@ -240,6 +240,7 @@ POST('/api/calls/:id', { always: true, limit: [600, 60] }, (c) => {
   if (what === 'accept') { if (c.me !== x.to) denied(); x.live = now(); x.dev[c.me] = c.session.id; clearTimeout(x.timer); clearTimeout(x.bell); emit(other, 'call', { call: c.params.id, what }); emit(c.me, 'call', { call: c.params.id, what: 'taken', by: c.session.id.slice(0, 8) }); return { ok: true, me: c.session.id.slice(0, 8) }; }
   if (what === 'reject' || what === 'end') { endCall(c.params.id, what, c.me); return { ok: true }; }
   const data = JSON.stringify(c.body.data ?? null); if (data.length > 60000) bad('الطلب كبير');
+  if (what === 'state' && c.body.data?.cam === true) x.video = true; // it has become a video call
   emit(other, 'call', { call: c.params.id, what, data: JSON.parse(data) }); return { ok: true };
 });
 media.allow('group', (u, ref) => !!member(ref, u.id));
