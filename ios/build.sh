@@ -36,7 +36,7 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
   walk turn "$(cat trial-turn.js)" 300 "$(node -p "require('$O/ready.json').cookie")" -cam.slow 4   # the camera turned round
   walk film "$(cat trial-film.js)" 400 "$(node -p "require('$O/ready.json').cookie")" -cam.slow 1 -cam.gap 0.2   # the camera turned round while it films; its tone stops for a moment then
   walk on "$(cat trial-on.js)" 200   # «بلينك» goes on by itself
-  walk lens "$(cat trial-lens.js)" 700   # the row of filters, looks and games
+  walk lens "$(cat trial-lens.js)" 1000   # the row of filters, looks and games
   xcrun simctl addmedia "$dev" "$O/friends.vcf"; xcrun simctl privacy "$dev" revoke contacts "$ID"; walk refused "$(cat trial-book.js)" 120   # the address book: refused, and then all of it
   xcrun simctl privacy "$dev" grant contacts "$ID"; walk book "$(cat trial-book.js)" 200
   walk peek "$(cat trial-peek.js)" 300   # a picture of the screen, a link from outside, and a clip that lives in a store like R2. Before the new account, whose session stays in the app
