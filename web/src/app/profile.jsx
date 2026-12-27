@@ -8,7 +8,7 @@ import { EN } from '../shared/lang.js';
 import { choose, sendImage } from '../shared/picture.js';
 import { app, bus, loadChats, loadReqs, setMe, useMe } from './state.js';
 import { HOME as WEAR, PLACES } from './wear.js';
-import { Alive } from './alive.jsx';
+import { Alive, thingOf } from './alive.jsx';
 import { back, go } from './nav.jsx';
 import { StarStrip, openStars } from './earn.jsx';
 import { PrizeStrip, Won } from './prize.jsx';
@@ -40,7 +40,7 @@ const Sums = ({ list }) => <p className="ustats">{list.filter(Boolean).map((x, i
 function Top({ u, k, start, end, ring, onPic, onName, onCover, plus, eye, onFig, live }) { // eye: on my own page, whether others see how many follow me, and the button that turns it
   const T = onName ? 'button' : 'div'; return <div className={cx('uhead', u.figure && 'has-fig', u.figure && !u.cover && spotOf(u) > 0 && 'spot-on')} style={{ backgroundImage: `url(${coverOf(u)})` }}>{onCover && <button className="covedit" aria-label="تغيير الغلاف" onClick={onCover} />}
     <div className="utop"><span><IconBtn label="رجوع" onClick={back}><Back /></IconBtn>{start}</span><span>{end}</span></div>
-    {u.figure && <Alive key={u.figure} u={u} onTap={onFig} live={live} />}
+    {u.figure && <Alive key={u.figure} u={u} thing={thingOf(PLACES.includes(spotOf(u)) ? spotOf(u) : 0, u.cover)} onTap={onFig} live={live} />}
     <div className="uwho"><div className="uav"><Avatar u={u} s={86} ring={ring} online={u.online} label={plus && 'تغيير الصورة'} onClick={onPic} />{plus && <button className="plusb" aria-label="إضافة بلينكس" onClick={plus}><PiPlusBold /></button>}</div>
       <T className="unm" aria-label={onName ? 'تعديل الملف' : undefined} onClick={onName}><h1><Name u={u} /></h1><small><span className="ltr">{u.username}</span>{k !== undefined && <> · <bdi dir={EN ? 'ltr' : 'rtl'} className={cx(eye && !eye.on && 'unseen')}>{fans(k)}</bdi></>}</small></T>
       {eye && <button className="ueye" aria-label={eye.on ? 'إخفاء عدد المتابعين' : 'إظهار عدد المتابعين'} onClick={eye.flip}>{eye.on ? <PiEyeSlashBold /> : <PiEyeBold />}<span>{eye.on ? 'إخفاء' : 'إظهار'}</span></button>}</div></div>;

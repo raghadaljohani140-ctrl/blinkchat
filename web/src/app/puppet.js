@@ -11,7 +11,7 @@ float down(float y, float l) { float s = S * SIT - B, a = HIP + s, b = KNEE - l;
 vec2 lean(vec2 q) { q.x -= W * clamp((1040. - q.y) / 900., 0., 1.); return q; }
 // where an arm ends and the body begins, eight times down the side, 30 apart from 440 on
 float side(float g[8], float y) { float t = (y - 440.) / 30., v = mix(188., g[0], clamp((y - 340.) / 100., 0., 1.)); for (int i = 0; i < 7; i++) v = mix(v, mix(g[i], g[i + 1], clamp(t - float(i), 0., 1.)), step(float(i), t)); return v; }
-float arm(vec2 q, float s_) { if (U < .5 || q.y < 336. || q.y > Y) return 0.; float x = s_ < 0. ? q.x : 512. - q.x, soft = mix(15., 1.6, smoothstep(430., 480., q.y)); return 1. - smoothstep(-soft, soft, x - (s_ < 0. ? side(G1, q.y) : side(G2, q.y))); }
+float arm(vec2 q, float s_) { if (U < .5 || q.y < 336. || q.y > Y) return 0.; float x = s_ < 0. ? q.x : 512. - q.x, soft = mix(15., 1.6, smoothstep(398., 442., q.y)); return 1. - smoothstep(-soft, soft, x - (s_ < 0. ? side(G1, q.y) : side(G2, q.y))); }
 vec2 look(vec2 q) { // the trunk and the head are turned a little to one side: what is in the middle goes further than the edges
   float h = 1. - smoothstep(288., 345., q.y), m = 1. - smoothstep(560., 760., q.y); vec2 n = vec2(256., 318.), d = q - n; float c = cos(H * h), s = sin(H * h); q = n + vec2(c * d.x + s * d.y, c * d.y - s * d.x);
   q.x = 256. + (q.x - 256.) / (1. - .075 * abs(NB) * (1. - h)); q.x -= mix(NB * 13. * m * bell((q.x - 256.) / 96.), NH * 21. * bell((q.x - 256.) / 86.) + NB * 3., h);
@@ -24,11 +24,11 @@ void main() {
   vec2 q = lean(p); float side = smoothstep(-1., 1., (q.x - 256.) / mix(7., 70., D)), l = mix(L1, L2, side); vec4 c;
   if (D < .5) { q.y = down(q.y, l); float f = smoothstep(640., 800., q.y); q.x -= (side * 2. - 1.) * 9. * S * f; c = at(look(q)); }
   else { vec2 r = q; r.x = 256. + (q.x - 256.) / (1. + .13 * S * bell((q.y - 806.) / 150.)); r.y = down(q.y, l * .16); r.x += sin(r.y * .011 - 6.) * (L2 - L1) * .22 * smoothstep(700., 980., r.y); vec4 cloth = at(look(r)) * step(r.y, 991.); vec2 g = q; g.y += l; vec4 shoe = at(g) * step(989., g.y); c = over(cloth, shoe); }
-  vec2 z = q; z.y = D < .5 ? q.y : down(q.y, 0.); c *= 1. - max(arm(z, -1.), arm(z, 1.)) * smoothstep(354., 390., z.y); // the shoulder itself stays with the body
+  vec2 z = q; z.y = D < .5 ? q.y : down(q.y, 0.); vec2 up = 48. * clamp(vec2(-A1, -A2) * 3., 0., 1.); c *= 1. - max(arm(z, -1.) * smoothstep(354. + up.x, 390. + up.x, z.y), arm(z, 1.) * smoothstep(354. + up.y, 390. + up.y, z.y)); // the shoulder itself stays with the body, and what an arm that is stretched out covers
   c = over(limb(-1.), over(limb(1.), c)); gl_FragColor = c;
 }`;
 const NAMES = ['S', 'B', 'W', 'NB', 'NH', 'L1', 'L2', 'A1', 'A2', 'K1', 'K2', 'H', 'E'], REST = { S: 0, B: 0, W: 0, NB: 0, NH: 0, L1: 0, L2: 0, A1: 0, A2: 0, K1: 1, K2: 1, H: 0, E: 0 };
-export const BOX = [-34, 0, 580, 1080]; // the part of the plane that is seen: arms and hair may leave the picture's own frame
+export const BOX = [-104, 0, 720, 1080]; // the part of the plane that is seen: an arm that is stretched out leaves the picture's own frame. As far on one side as on the other
 
 /** What is to be known of this picture: between arm and body there is nothing (then the arms can move), between the legs too (or it is a long garment), and where the eyes are. */
 export function measure(pic) {
