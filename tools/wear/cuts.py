@@ -19,7 +19,12 @@ def fill(C,ok,reach): # colours from the nearest place that is trusted
 def part(C,A,m,soft=.55,trust=1.1): # one label: soft at its edge, its colours from inside
     k=blur(m,soft*Z); k=step(k,.22,.78); al=np.minimum(A,k); ok=ero(m&(A>.96),trust); 
     if ok.sum()<50: ok=m&(A>.9)
-    near=dil(m,3); F=fill(C,ok,8); F=np.where(near[...,None],F,C); F2=np.dstack([blur(F[...,e],.5*Z) for e in range(3)]); w=np.clip(nd.distance_transform_edt(m)/(trust*Z+.01),0,1)[...,None]; return np.where(ok[...,None],C,F*w+F2*(1-w)).astype(np.float32),al.astype(np.float32)
+    C=nogreen(C,A,m); near=dil(m,3); F=fill(C,ok,8); F=np.where(near[...,None],F,C); F2=np.dstack([blur(F[...,e],.5*Z) for e in range(3)]); w=np.clip(nd.distance_transform_edt(m)/(trust*Z+.01),0,1)[...,None]; return np.where(ok[...,None],C,F*w+F2*(1-w)).astype(np.float32),al.astype(np.float32)
+def nogreen(C,A,m,deep=4.2): # the green sheet shines a little way into every edge: there the colour keeps its light, but no more green than the cloth further in has
+    ok=ero(m&(A>.96),deep)
+    if ok.sum()<200: return C
+    i,d=None,None; d,i=nd.distance_transform_edt(~ok,return_indices=True); q=(m|dil(m,2))&~ok&(d<14*Z); S=np.dstack([blur(np.where(ok,C[...,e],0),1.6*Z) for e in range(3)])/np.maximum(blur(ok.astype(np.float32),1.6*Z),1e-3)[...,None]; R=S[i[0],i[1]]
+    L=np.array([.299,.587,.114],np.float32); k=np.clip((C@L)/np.maximum(R@L,1),0,1.6); over=(C[...,1]-.5*(C[...,0]+C[...,2]))-(R[...,1]-.5*(R[...,0]+R[...,2]))*k; over=np.where(q,np.clip(over,0,None),0); C=C.copy(); C[...,1]-=over; C+=over[...,None]*.25*np.array([1,0,1],np.float32); w=step(over,12,42)[...,None]; C=C*(1-w)+R*np.minimum(k,1)[...,None]*w; return np.clip(C,0,255)
 def parted(B,A,marks): # the picture's own edges decide between the marked places
     m=np.zeros((H2,W2),np.int32); 
     for v,q in marks.items(): m[q]=v
@@ -50,14 +55,15 @@ def arms_of(A,side): # below the armpits a strip of the green stands between arm
     for i in range(1,n):
         if st[i,4]>400 and st[i,1]<=411*Z and (st[i,0]+st[i,2]<(256-24)*Z or st[i,0]>(256+24)*Z): o|=l==i
     return dil(o,1.2) if o.sum()>4000 else (np.abs(X1-256)>side)&(Y1<660)
-def takeapart(p,s,i,hem=None,foot=None,lid=None,side=100,skin=True,extra=None,knee=692,bare=False,shorts=None,only=None,neck=True):
+def takeapart(p,s,i,hem=None,foot=None,lid=None,side=100,skin=True,extra=None,knee=692,bare=False,shorts=None,only=None,neck=True,cuff=None):
     """hem: where what is worn above ends; foot: where the shoes begin; lid: what lies above it is head or scarf"""
     B,A=fig(p,s,i,Z); sk=SKIN(B)&(A>.9); full=A>.95; marks={}; chin=line(jaw(s),X1); arm=arms_of(A,side)
     if lid is None: hd=headmask(s)|((Y1<chin)&(np.abs(X1-256)<58)); headzone=ero(hd,2); nohead=~dil(hd,1.5)&(Y1>225)
     else: l=line(lid,X1); headzone=Y1<l-2.5; nohead=Y1>l+2.5
-    marks[1]=headzone&(A>.5); hz=hands(s); zone=((np.abs(X1-256)<62)&(Y1<330) if neck else np.zeros_like(arm))|(arm if bare else hz&(Y1<640))|((Y1>knee) if skin=='legs' else (Y1>line(foot,X1)+1.5)&(Y1<line(foot,X1)+(60 if skin=='toes' else 9 if skin=='ankles' else 18)) if skin in ('ankles','toes','boots') else np.zeros_like(arm)); sk=sk&~((Y1>640)&~only(B)) if only else sk; m=ero(sk&zone,1.2)&nohead; marks[2]=m if skin else np.zeros_like(m)
+    marks[1]=headzone&(A>.5); hz=hands(s); zone=(poly(neck) if isinstance(neck,list) else (np.abs(X1-256)<62)&(Y1<330) if neck else np.zeros_like(arm))|((arm|((np.abs(X1-256)>86)&(Y1>350)&(Y1<=414))) if bare else hz&(Y1<640))|((Y1>knee) if skin=='legs' else (Y1>line(foot,X1)+1.5)&(Y1<line(foot,X1)+(60 if skin=='toes' else 9 if skin=='ankles' else 18)) if skin in ('ankles','toes','boots') else np.zeros_like(arm)); sk=sk&~((Y1>640)&~only(B)) if only else sk; sk=sk&~((np.abs(X1-256)>80)&(Y1<line(cuff,X1)+.8)) if cuff else sk; m=ero(sk&zone,1.2)&nohead; marks[2]=m if skin else np.zeros_like(m)
     cloth=full&~dil(sk&zone,1.6)&nohead if skin else full&nohead; h=line(hem,X1) if hem else np.full_like(X1,2000); f=line(foot,X1) if foot else np.full_like(X1,2000)
     marks[3]=ero(cloth,.6)&((Y1<np.minimum(h,f)-3.2)|arm); marks[4]=ero(cloth,.6)&(Y1>h+3.2)&(Y1<f-3.2)&~arm; marks[5]=ero(cloth,.6)&(Y1>f+3.2)
+    if isinstance(neck,list): P=poly(neck); near_=(np.abs(X1-256)<62)&(Y1>244)&(Y1<334); marks[2]=marks[2]|(ero(P,1.1)&near_&(A>.9)); marks[3]=(marks[3]&~dil(P,.4))|(near_&~dil(P,1.1)&(A>.95)); marks[1]=marks[1]&~marks[3]
     if shorts: j=line(shorts,X1); marks[2]=(marks[2]&~((Y1>600)&(Y1<j+3.2)))|((Y1>j+3.2)&(Y1<knee+16)&full); marks[4]=(marks[4]&~((Y1>j-3.2)&(Y1<knee+22)))|((Y1>j-24)&(Y1<j-3.2)&full&~arm)
     if extra: extra(marks,B,A)
     M=tidy(parted(B,A,marks),A,s); return B,A,M
