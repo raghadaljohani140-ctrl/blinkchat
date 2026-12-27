@@ -43,11 +43,15 @@ def reach(it): # drawn out sideways, row by row, until no skin is left outside
     D=cv2.remap(D,M,np.tile(np.arange(H,dtype=np.float32)[:,None],(1,W)),cv2.INTER_CUBIC,borderMode=cv2.BORDER_CONSTANT); D[np.abs(np.tile(X,(H,1)))>330]=0; al=np.clip(D[...,3:],0,255); D=np.dstack([np.clip(D[...,:3]/np.maximum(al/255,1e-3),0,255),al]); m=al[...,0]>3; ys=np.where(m.any(1))[0]; xs=np.where(m.any(0))[0]; D=D[ys[0]:ys[-1]+1,xs[0]:xs[-1]+1]; it.update(x=int(xs[0]),y=int(ys[0]),w=D.shape[1],h=D.shape[0]); Image.fromarray(D.astype(np.uint8),'RGBA').save(f_,quality=88,alpha_quality=92,method=4)
 for i,(b,cx,ly,s_) in enumerate([((18,120,470,357),258,228,1.0),((542,120,453,330),769,228,1.02),((1052,119,457,321),1281,228,1.02),((206,544,511,363),463,653,.93),((831,546,489,364),1078,653,.95)]):
     P,(x0,y0)=grab(*b,src='beard1.png'); P=clean(haironly(P,skin=(125,160,228),dark=(26,36,54),lo=.3,hi=.66)); e=round(112/s_); P,pad=longer(P,cx-x0,168/s_,round(64/s_),e,ly-y0); put('m','beard',P,s_,cx-x0+pad,ly-y0+e,600,AT['m']['mouth']); reach(items[-1])
+from hers import onskin,beard11,BEARD11,TASH11,BROWL11,BROWR11
+put('m','beard',beard11(),1.18,763.5,630,600,AT['m']['mouth'],sy=1.12); reach(items[-1])
 for b,s_,ay in [((70,79,654,199),.39,0),((811,69,660,212),.4,0),((64,400,668,136),.36,0),((834,416,629,155),.42,0),((55,659,686,283),.4,0),((815,689,662,147),.36,0)]:
     P,_=grab(*b,src='tash1.png'); P=clean(P); h,w=P.shape[:2]; top=np.where((P[:,w//2-6:w//2+6,3]>128).any(1))[0][0]; put('m','tash',P,s_,w/2,top,600,816)
+put('m','tash',onskin('wm11',[TASH11]),1.16,764,630,600,AT['m']['mouth'],sy=1.12)
 BR=[(957,503,105,29),(1101,501,116,32),(1245,498,117,34),(1398,497,117,36),(945,558,117,36),(1101,556,116,38),(1244,559,119,35),(1397,556,118,39)]; BF=[(952,642,108,23),(1103,639,111,26),(1245,639,113,25),(1400,639,114,25),(948,695,111,27),(1104,694,112,29),(1246,696,112,27),(1401,696,112,27)]
-def pair(sex,b,s,cx,gap,y): P,_=grab(*b); h,w=P.shape[:2]; f=P[...,3]>128; left=f[:, :w//3].sum(); right=f[:, -w//3:].sum(); P=P if left>=right else P[:,::-1]; g=round(gap/s); Q=np.zeros((h,2*w+g,4),np.float32); Q[:,w+g:]=P; Q[:,:w]=P[:,::-1]; put(sex,'brow',Q,s,w+g/2,h/2,cx,y)
+def pair(sex,b,s,cx,gap,y): P,_=grab(*b); P=clean(P); h,w=P.shape[:2]; f=P[...,3]>128; left=f[:, :w//3].sum(); right=f[:, -w//3:].sum(); P=P if left>=right else P[:,::-1]; g=round(gap/s); Q=np.zeros((h,2*w+g,4),np.float32); Q[:,w+g:]=P; Q[:,:w]=P[:,::-1]; put(sex,'brow',Q,s,w+g/2,h/2,cx,y)
 for b in BR: pair('m',b,1.95,600,100,AT['m']['brow'])
+Q_=onskin('wm11',[BROWL11]); R_=onskin('wm11',[BROWR11]); g_=np.zeros((Q_.shape[0],14,4),np.float32); put('m','brow',np.hstack([Q_[:,520:764],g_,R_[:,764:1010]]),1.3,244+7,362,600,AT['m']['brow'])
 for b in BF: pair('f',b,1.62,600,78,AT['f']['brow'])
 # glasses
 for sex in 'mf':
@@ -56,8 +60,11 @@ def main(b,src): P,(x0,y0)=grab(*b,src=src); return P,x0,y0
 P,_=grab(852,17,545,431,src='hair1.png'); P=clean(P); l,q,hl,yb,yt=opening(P); h,w=P.shape[:2]; cx_=(l+q)/2; yy,xx=np.mgrid[0:h,0:w]; cy_=(yy-hl)*1.3+392; P[...,3]*=(cy_>404)*(np.abs(xx-cx_)*1.3<303+np.clip(cy_-545,0,None)*.8); put('m','under',P,1.3,cx_,hl,600,392)
 # what is worn on the head: (box, larger by, the spot of the picture that comes to the middle, at which height)
 from worn import worn
-for nm,ax_,ay_,s__ in [('wm8',772,424,1.167)]: F_,B_=worn(nm,hair=False); put('m','back',B_,s__,ax_,ay_,600,AT['m']['eye']); nb=items[-1]['n']; put('m','hat',F_,s__,ax_,ay_,600,AT['m']['eye'],c=320); items[-1]['b']=nb
-for b,s_,ax,ay,by,c in [((538,29,472,461),2.36,768,168,404,300),((1024,30,495,464),2.25,1277,200,402,300),((25,574,469,315),1.32,259,805,400,300),((531,557,471,352),1.4,767,833,470,300),((1044,559,476,348),1.36,1282,843,440,300)]: P,x0,y0=main(b,'hats.png'); put('m','hat',P,s_,ax-x0,ay-y0,600,by,c=c)
+from hers import his
+def cloth(F_,B_,s__,ax_,ay_,by): put('m','back',B_,s__,ax_,ay_,600,by); nb=items[-1]['n']; put('m','hat',F_,s__,ax_,ay_,600,by,c=320); items[-1]['b']=nb
+cloth(*worn('wm8',hair=False),1.167,772,424,AT['m']['eye']); cloth(*his('wm9'),1.0925,772.6,425.4,608.4)
+for b,s_,ax,ay,by,c in [((1024,30,495,464),2.25,1277,200,402,300),((25,574,469,315),1.32,259,805,400,300),((531,557,471,352),1.4,767,833,470,300),((1044,559,476,348),1.36,1282,843,440,300)]: P,x0,y0=main(b,'hats.png'); put('m','hat',P,s_,ax-x0,ay-y0,600,by,c=c)
+cloth(*his('wm10'),1.1264,773,427.1,608.4); cloth(*his('wm11'),1.19,763.4,408,600)
 for b,(ox,oy,ow,oh) in [((25,6,489,502),(170,114,211,230)),((540,6,469,497),(669,115,207,225)),((1047,6,470,496),(1177,114,208,230)),((14,513,503,503),(167,626,220,235)),((541,517,472,500),(670,631,216,233)),((1038,517,485,498),(1175,629,219,235))]: P,x0,y0=main(b,'hijab.png'); put('f','hat',P,464/ow,ox+ow/2-x0,oy-y0,600,477,sy=508/oh,o=[600,731,244,266])
 def hers():
     I_=cv2.imread('moods-f.png').astype(np.float32); x0,x1,y0,y1=1018,1536,4,511; k=3.0; c=cv2.resize(I_[y0:y1,x0:x1],None,fx=k,fy=k,interpolation=cv2.INTER_CUBIC); g=cv2.GaussianBlur(c,(0,0),2.2); c=np.clip(c+(c-g)*.6,0,255); h,w=c.shape[:2]; pt=lambda l:np.int32([[(1015+x/2.2-x0)*k,(y/2.2-y0)*k] for x,y in l])
@@ -68,15 +75,25 @@ def hers():
     B=np.zeros((h,w),np.uint8); cv2.fillPoly(B,[np.vstack([pt([(230,560),(300,690),(390,826),(446,868),(446,905),(434,950),(410,985),(300,1030)]),pt([(832,1030),(720,985),(696,955),(676,905),(676,868),(724,831),(805,710),(880,560)])])],255); B=cv2.dilate(B,np.ones((25,25))); back=np.dstack([np.full((h,w),16.),np.full((h,w),20.),np.full((h,w),30.),cv2.GaussianBlur(B.astype(np.float32),(0,0),3)]).astype(np.float32); return front,back,(1270.2-x0)*k,(245.2-y0)*k,1.83/k
 from worn import worn
 def lower(P,r0,f_): q=P[r0:]; a_=q[...,3:]/255; q=np.dstack([q[...,:3]*a_,q[...,3:]]); q=cv2.resize(q,(q.shape[1],round(q.shape[0]*f_)),interpolation=cv2.INTER_CUBIC); a_=np.clip(q[...,3:],0,255); return np.vstack([P[:r0],np.dstack([np.clip(q[...,:3]/np.maximum(a_/255,1e-3),0,255),a_])]) # his pictures of her end a little early
-HAIRS=[('wf1',773,431.5,.916,1.16)]
-for n_,(nm,ax_,ay_,s__,f_) in enumerate(HAIRS): F_,B_=worn(nm); F_=lower(F_,850,f_); B_=lower(B_,850,f_); put('f','back',B_,s__,ax_,ay_,600,AT['f']['eye']); put('f','hair',F_,s__,ax_,ay_,600,AT['f']['eye'],c=330); items[-1]['b']=n_+1
+from hers import hers as drawn, his, crown, onskin, BEARD11, TASH11, BROWL11, BROWR11
+# name, middle of the irises, their distance, how much its lower part is drawn out (from row 850), where hair may stand behind the head, the arch on top (from, to, how high, how deep)
+HAIRS=[('wf1',772.7,427.2,237.4,1.18,None,None),('wf7',773.5,427.0,240.2,1.22,None,None),('wf6',773.0,428.9,241.3,1,[[(400,0),(1140,0),(1140,880),(400,880)]],None),('wf5',774.0,429.2,243.1,1,[[(400,0),(1140,0),(1140,880),(400,880)]],None),('wf2',522.4,644.6,260.7,1,None,None),('wf3',788.2,534.2,217.5,1,[[(420,0),(1160,0),(1160,470),(420,470)]],([(0,601),(20,590),(40,581),(60,575),(80,573),(120,576)],[(0,932),(20,948),(40,962),(60,973),(80,980),(120,985)],80,146,120)),('wf4',797.9,526.4,207.2,1.3,[[(0,0),(1536,0),(1536,440),(690,470),(690,1024),(0,1024)]],([(0,664),(15,640),(30,618),(45,600),(60,585),(75,572),(90,560)],[(0,882),(15,897),(30,909),(45,919),(60,928),(75,935),(90,941)],150,186,90))]
+for nm,ax_,ay_,sp_,f_,bk_,cr_ in HAIRS:
+    F_,B_=drawn(nm,backs=bk_)
+    if f_>1: F_=lower(F_,850,f_); B_=lower(B_,850,f_)
+    if cr_: F_,up_=crown(F_,*cr_); B_=np.vstack([np.zeros((up_,B_.shape[1],4),np.float32),B_]); ay_+=up_
+    F_[...,:3]=np.clip(F_[...,:3]*1.2,0,255); B_[...,:3]=np.clip(B_[...,:3]*1.2,0,255); s__=216.9/sp_; put('f','back',B_,s__,ax_,ay_,602,632.9); nb=items[-1]['n']; put('f','hair',F_,s__,ax_,ay_,602,632.9,c=330); items[-1]['b']=nb
 # moods: the features of six faces grown into the same head, so that everything else goes on fitting. e: where the eyes are, for their colour
 MOOD={'m':dict(k=2.03,mid=[(276.1,198),(774.6,201.9),(1267.3,201),(276.1,720.5),(772,714.8),(1267.7,714.6)],eyes=[[(210.7,198.3),(341.6,197.4)],[(709.3,201.9)],[(1203,201.5),(1331.6,200.6)],[(210.7,720.7),(341.6,720.3)],[(709.3,714.8),(834.8,714.8)],[(1203,714.8),(1332.5,714.4)]],r=23.5,half=[(388,110),(415,208),(450,250),(490,268),(530,276),(560,279),(620,274),(700,266),(780,252),(860,230),(920,202),(980,160),(1030,104),(1052,40)],
     lips=[[(201,287),(238,297),(276,300),(314,297),(352,285),(347,316),(326,348),(300,364),(276,369),(250,364),(226,348),(207,316)],[(704,297),(738,309),(774,311),(810,306),(843,290),(832,318),(804,333),(770,338),(735,328)],[(1213,338),(1236,314),(1268,304),(1300,314),(1325,338),(1296,331),(1268,336),(1242,331)],[(222,848),(248,833),(276,829),(306,833),(332,846),(306,860),(276,864),(248,860)],[(732,850),(744,824),(771,815),(799,824),(811,850),(800,880),(771,891),(742,880)],[(1236,832),(1246,808),(1269,802),(1292,808),(1302,832),(1292,858),(1269,867),(1246,858)]]),
-  'f':dict(k=1.83,mid=[(283,238.6),(773,243),(1270,245.2),(279.7,759.4),(771.4,754),(1271.7,753.3)],eyes=[[(223.4,239.3),(342.5,237.9)],[(712.9,244.2)],[(1209.8,245.2),(1330.3,245.2)],[(221,760.3),(338.4,758.5)],[(710.7,754),(832.1,754)],[(1213,752.6),(1330.3,754)]],r=22.5,half=[(462,120),(490,160),(520,184),(550,202),(585,216),(615,226),(660,222),(720,210),(790,190),(812,180),(859,150),(890,112),(912,78),(936,28)])}
+  'f':dict(k=1.83,mid=[(283,238.6),(773,243),(1270,245.2),(279.7,759.4),(771.4,754),(1271.7,753.3)],eyes=[[(223.4,239.3),(342.5,237.9)],[(712.9,244.2)],[(1209.8,245.2),(1330.3,245.2)],[(221,760.3),(338.4,758.5)],[(710.7,754),(832.1,754)],[(1213,752.6),(1330.3,754)]],r=22.5,half=[(462,120),(490,160),(520,184),(550,202),(585,216),(615,226),(660,220),(720,204),(790,178),(812,165),(859,132),(890,100),(912,72),(936,26)])}
+RIGHT={('f',0):[(455,50),(480,100),(500,112),(508,120),(514,150),(522,180),(532,200),(552,214),(585,216),(620,400)],('f',1):[(455,50),(480,100),(505,110),(522,116),(532,140),(540,172),(550,196),(570,214),(620,400)],('f',2):[(455,50),(480,100),(500,112),(512,126),(520,155),(530,185),(542,205),(585,216),(620,400)],('f',3):[(455,50),(480,100),(505,112),(522,118),(532,150),(540,180),(552,205),(585,216),(620,400)]} # her old hair stood on the forehead
+from hers import strands,paint,poly
+HERBROWS={0:((420,560,506,566),(628,784,506,566),538),4:((428,566,484,534),(630,774,484,534),511),5:((422,570,490,546),(638,808,490,546),519)}
 for sex in 'mf':
-    M=MOOD[sex]; B=np.array(Image.open(f'{OUT}/{sex}-base-1.webp').convert('RGBA')); it=next(i for i in items if i['s']==sex and i['k']=='base'); C=np.zeros((H,W,4),np.uint8); C[it['y']:it['y']+it['h'],it['x']:it['x']+it['w']]=B; base=C[...,[2,1,0]].copy(); solid=C[...,3]>250; fill=base.copy(); fill[~solid]=(150,180,240); ys=[p[0] for p in M['half']]; hw=[p[1] for p in M['half']]; Y,X=np.mgrid[0:H,0:W]; half=np.interp(Y[:,0],ys,hw,left=0,right=0)[:,None]; mask=((np.abs(X-600)<half)*255).astype(np.uint8); sheet_=cv2.imread(f'moods-{sex}.png')
+    M=MOOD[sex]; B=np.array(Image.open(f'{OUT}/{sex}-base-1.webp').convert('RGBA')); it=next(i for i in items if i['s']==sex and i['k']=='base'); C=np.zeros((H,W,4),np.uint8); C[it['y']:it['y']+it['h'],it['x']:it['x']+it['w']]=B; base=C[...,[2,1,0]].copy(); solid=C[...,3]>250; fill=base.copy(); fill[~solid]=(150,180,240); ys=[p[0] for p in M['half']]; hw=[p[1] for p in M['half']]; Y,X=np.mgrid[0:H,0:W]; half=np.interp(Y[:,0],ys,hw,left=0,right=0)[:,None]; mask0=((np.abs(X-600)<half)*255).astype(np.uint8); sheet_=cv2.imread(f'moods-{sex}.png')
     for n,((mx,my),eyes) in enumerate(zip(M['mid'],M['eyes'])):
+        mask=mask0.copy(); lim=RIGHT.get((sex,n)); mask=mask if lim is None else (mask*((X-600)<np.interp(Y[:,0],[p[0] for p in lim],[p[1] for p in lim])[:,None])).astype(np.uint8)
         k=M['k']; A=np.float32([[k,0,600-mx*k],[0,k,AT[sex]['eye']-my*k]]); w0=cv2.warpAffine(sheet_,A,(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE).astype(np.float32); g=cv2.GaussianBlur(w0,(0,0),1.5); w1=np.clip(w0+(w0-g)*.7,0,255).astype(np.uint8)
         yy,xx=np.where(mask>0); cx,cy=(xx.min()+xx.max())//2,(yy.min()+yy.max())//2
         if sex=='m': R=cv2.seamlessClone(w1.copy(),fill.copy(),mask.copy(),(int(cx),int(cy)),cv2.NORMAL_CLONE)
@@ -86,7 +103,11 @@ for sex in 'mf':
             m_=cv2.GaussianBlur(cv2.erode(mask,np.ones((17,17))).astype(np.float32)/255,(0,0),8)[...,None]; R=np.clip(b*(1-m_)+f*np.dstack(G)*m_,0,255).astype(np.uint8)
         R[~solid]=base[~solid]; full=np.dstack([R,C[...,3]]).astype(np.float32); e=[[round(600+(x-mx)*k),round(AT[sex]['eye']+(y-my)*k),round(M['r']*k)] for x,y in eyes]
         put(sex,'mood',full,1,0,0,0,0); items[-1]['e']=e
+        if sex=='f' and n in HERBROWS: # the brows of this face, for the maker too
+            l_,r_,yc=HERBROWS[n]; one=np.ones((H,W),np.float32); I_=R.astype(np.float32); t_,S_=strands(I_,I_,one,one*0,dark=60); M_=cv2.GaussianBlur(poly((H,W),[[(q[0],q[2]),(q[1],q[2]),(q[1],q[3]),(q[0],q[3])] for q in (l_,r_)]),(0,0),1.5); a_=t_*M_; Q_=np.dstack([np.clip(paint(I_,a_,S_),0,255),a_*255]).astype(np.float32); mid_=((l_[0]+l_[1])/2+(r_[0]+r_[1])/2)/2; put('f','brow',Q_[l_[2]-6:l_[3]+6],1,600,yc-l_[2]+6,600,AT['f']['brow'])
         if 'lips' in M: P=np.zeros((H,W),np.uint8); cv2.fillPoly(P,[np.int32([[600+(x-mx)*k,AT[sex]['eye']+(y-my)*k] for x,y in M['lips'][n]])],255,cv2.LINE_AA); P=cv2.GaussianBlur(cv2.erode(P,np.ones((3,3))),(0,0),2.2); q=full.copy(); q[...,3]=P; put(sex,'lips',q,1,0,0,0,0)
+FIRST={('m','hat'):[1,7,8,2,3,4,5,6],('m','beard'):[1,2,6,3,4,5],('m','brow'):[9,1,2,3,4,5,6,7,8],('f','brow'):[9,10,11,1,2,3,4,5,6,7,8],('m','tash'):[7,1,2,3,4,5,6]}
+items.sort(key=lambda i:(i['s'],i['k'],FIRST[(i['s'],i['k'])].index(i['n']) if (i['s'],i['k']) in FIRST else i['n']))
 json.dump(items,open('items.json','w')); print(len(items),sum(os.path.getsize(f'{OUT}/{x}') for x in os.listdir(OUT))>>10,'KB')
 def show(sex,parts,bg=(217,194,248)): # as the app will lay them
     D=Image.new('RGBA',(W,H),(0,0,0,0)); find=lambda k,n: next(i for i in items if i['s']==sex and i['k']==k and i['n']==n); L=[find(k,n) for k,n in parts]; top=max(i.get('c',0) for i in L); oval=next((i['o'] for i in L if 'o' in i),None); hat=any(i['k']=='hat' for i in L)
@@ -99,6 +120,6 @@ def show(sex,parts,bg=(217,194,248)): # as the app will lay them
         D.alpha_composite(Image.fromarray(g))
     G=Image.new('RGBA',(W,H),bg+(255,)); G.alpha_composite(D); return G.convert('RGB').resize((400,401),Image.LANCZOS)
 if __name__=='__main__':
-    def sheet_of(T,name): O=Image.new('RGB',(2000,((len(T)+4)//5)*401)); [O.paste(t,((i%5)*400,(i//5)*401)) for i,t in enumerate(T)]; O.save(name,quality=91)
-    sheet_of([show('m',[('base',1),('beard',i+1),('brow',4),('hair',i+1)]) for i in range(5)]+[show('m',[('base',1),('beard',[1,2,3,4,5][i]),('brow',4),('hair',[2,1,3,2,1][i]),('hat',[1,2,4,5,6][i])]) for i in range(5)]+[show('f',[('base',1),('brow',i*2+1),('hair',1)]) for i in range(3)]+[show('f',[('mood',1),('hair',1)]),show('f',[('mood',2),('hair',1)])],'check-n.jpg')
-    sheet_of([show('m',[('mood',i+1),('beard',[2,1,3,2,4,5][i]),('lips',i+1),('hair',i+1)]) for i in range(5)]+[show('f',[('mood',i+1),('hair',1)]) for i in range(5)],'check-e.jpg')
+    def sheet_of(T,name,n=5): O=Image.new('RGB',(n*400,((len(T)+n-1)//n)*401)); [O.paste(t,((i%n)*400,(i//n)*401)) for i,t in enumerate(T)]; O.save(name,quality=91)
+    sheet_of([show('f',[('base',1),('brow',i+1),('hair',i+1)]) for i in range(7)]+[show('f',[('mood',2),('hair',5)]),show('f',[('mood',1),('hair',6)]),show('f',[('mood',4),('hair',3)])],'check-f.jpg')
+    sheet_of([show('m',[('base',1),('beard',[2,6,1,6,3][i]),('brow',[4,9,3,9,5][i]),('tash',7) if i in(1,3) else ('brow',[4,9,3,9,5][i]),('hair',i+1),('hat',[1,2,7,8,2][i])]) for i in range(5)]+[show('m',[('base',1),('beard',6),('tash',7),('brow',9),('hair',i)]) for i in (1,2,6)]+[show('m',[('mood',1),('beard',6),('lips',1),('tash',7),('brow',9),('hair',2)]),show('m',[('base',1),('brow',4),('hair',1),('hat',2)])],'check-g.jpg')
