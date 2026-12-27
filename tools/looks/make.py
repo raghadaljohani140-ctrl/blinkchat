@@ -14,13 +14,14 @@ def put(sex,kind,P,s,ax,ay,bx,by,sy=None,c=0,o=None): # the spot (ax, ay) of the
     if sy: P=cv2.resize(P,None,fx=1,fy=sy/s,interpolation=cv2.INTER_CUBIC); ay=ay*sy/s
     Q=crisp(P,s) if s>1.01 else np.dstack([P[...,:3],P[...,3:]]) if s==1 else cv2.resize(P,None,fx=s,fy=s,interpolation=cv2.INTER_AREA); x=bx-ax*s; y=by-ay*s; a=Q[...,3]>3; ys=np.where(a.any(1))[0]; xs=np.where(a.any(0))[0]; Q=Q[ys[0]:ys[-1]+1,xs[0]:xs[-1]+1]; x+=xs[0]; y+=ys[0]; x,y=round(x),round(y); x0,y0,x1,y1=max(0,-x),max(0,-y),min(Q.shape[1],W-x),min(Q.shape[0],H-y); Q=Q[y0:y1,x0:x1]; x+=x0; y+=y0
     n=1+max([i['n'] for i in items if i['s']==sex and i['k']==kind],default=0); name=f'{sex}-{kind}-{n}'; Image.fromarray(np.clip(Q[...,[2,1,0,3]],0,255).astype(np.uint8),'RGBA').save(f'{OUT}/{name}.webp',quality=88,alpha_quality=92,method=4); items.append(dict(s=sex,k=kind,n=n,x=x,y=y,w=Q.shape[1],h=Q.shape[0],**({'c':c} if c else {}),**({'o':o} if o else {}))); return name
-P,(x0,y0)=grab(258,14,1022,1010,src='man.png'); put('m','base',P,1,765-x0,436-y0,600,AT['m']['eye'])
+from hers import rimless,his
+P,(x0,y0)=grab(258,14,1022,1010,src='man.png'); P=rimless(P); put('m','base',P,1,765-x0,436-y0,600,AT['m']['eye'])
 P,(x0,y0)=grab(0,103,1024,1433,src='woman.png')
 def shoulders(P,n=130,fall=.62): # her picture ends at the shoulders: their line goes on
     h,w=P.shape[:2]; Q=np.zeros((h,w+2*n,4),np.float32); Q[:,n:n+w]=P
     for d in range(1,n+1): k=round(d*fall); Q[k:,n-d]=P[:h-k,3]; Q[k:,n+w-1+d]=P[:h-k,w-4]
     return Q
-P=shoulders(P); put('f','base',P,.72,512-x0+130,598-y0,600,AT['f']['eye'])
+P=rimless(shoulders(P),4); put('f','base',P,.72,512-x0+130,598-y0,600,AT['f']['eye'])
 HM=[('hair1.png',(137,15,573,433)),('hair1.png',(852,17,545,431)),('hair1.png',(145,520,553,451)),('hair1.png',(844,518,572,453)),('hair2.png',(103,10,628,446)),('hair2.png',(843,8,612,448)),('hair2.png',(90,503,664,500)),('hair2.png',(920,434,487,546))]
 FIT={'m-hair-7':[1.42,0,0]}
 def f(name,d): return FIT.get(name,d)
@@ -33,13 +34,14 @@ EDGE=[(600,296),(660,294),(700,290),(740,284),(780,276),(810,269),(840,260),(870
 def reach(it): # drawn out sideways, row by row, until no skin is left outside
     f_=f"{OUT}/m-{it['k']}-{it['n']}.webp"; q=np.array(Image.open(f_).convert('RGBA')).astype(np.float32); D=np.zeros((H,W,4),np.float32); D[it['y']:it['y']+it['h'],it['x']:it['x']+it['w']]=q; a=D[...,3:]/255; D[...,:3]*=a; A=D[...,3]>90; T=np.interp(np.arange(H),[e[0] for e in EDGE],[e[1]+3 for e in EDGE],left=0,right=0); X=np.arange(W,dtype=np.float32)-600; M=np.tile(np.arange(W,dtype=np.float32),(H,1)); L=np.zeros(H); R=np.zeros(H)
     for y in range(600,1000): r=np.where(A[y])[0]; L[y],R[y]=(600-r[0],r[-1]-600) if len(r) else (0,0)
-    ys_=np.where(L[600:1000]>0)[0]+600; L[:ys_[0]]=L[ys_[0]+6]; R[:ys_[0]]=R[ys_[0]+6]; ks=np.ones(31)/31; L=np.convolve(L,ks,'same'); R=np.convolve(R,ks,'same'); IN=150.
+    ys_=np.where(L[600:1000]>0)[0]+600; L[:ys_[0]]=L[ys_[0]+6]; R[:ys_[0]]=R[ys_[0]+6]; ks=np.ones(31)/31; L=np.convolve(L,ks,'same'); R=np.convolve(R,ks,'same'); IN=150.; ramp=np.clip((np.arange(H)-it['y']-14)/90,0,1); ramp=ramp*ramp*(3-2*ramp); kg=np.exp(-.5*(np.arange(-40,41)/15.)**2); kg/=kg.sum(); goal={}
+    for side,C_ in ((-1,L),(1,R)): g_=np.where(T>C_,(T-C_)*np.clip((985-np.arange(H))/60,0,1)*ramp,0); goal[side]=np.convolve(g_,kg,'same')
     for y in range(600,975):
         fade=np.clip((975-y)/30,0,1)
         for side,C in ((-1,L[y]),(1,R[y])):
             t=T[y]; 
             if C<170 or t<=C: continue
-            t=C+(t-C)*fade*np.clip((y-it['y']-14)/90,0,1); v=np.where((X*side>IN),IN+(X*side-IN)*(C-IN)/(t-IN),X*side); M[y]=np.where(X*side>0,600+side*v,M[y])
+            t=C+goal[side][y]; v=np.where((X*side>IN),IN+(X*side-IN)*(C-IN)/(t-IN),X*side); M[y]=np.where(X*side>0,600+side*v,M[y])
     D=cv2.remap(D,M,np.tile(np.arange(H,dtype=np.float32)[:,None],(1,W)),cv2.INTER_CUBIC,borderMode=cv2.BORDER_CONSTANT); D[np.abs(np.tile(X,(H,1)))>330]=0; al=np.clip(D[...,3:],0,255); D=np.dstack([np.clip(D[...,:3]/np.maximum(al/255,1e-3),0,255),al]); m=al[...,0]>3; ys=np.where(m.any(1))[0]; xs=np.where(m.any(0))[0]; D=D[ys[0]:ys[-1]+1,xs[0]:xs[-1]+1]; it.update(x=int(xs[0]),y=int(ys[0]),w=D.shape[1],h=D.shape[0]); Image.fromarray(D.astype(np.uint8),'RGBA').save(f_,quality=88,alpha_quality=92,method=4)
 for i,(b,cx,ly,s_) in enumerate([((18,120,470,357),258,228,1.0),((542,120,453,330),769,228,1.02),((1052,119,457,321),1281,228,1.02),((206,544,511,363),463,653,.93),((831,546,489,364),1078,653,.95)]):
     P,(x0,y0)=grab(*b,src='beard1.png'); P=clean(haironly(P,skin=(125,160,228),dark=(26,36,54),lo=.3,hi=.66)); e=round(112/s_); P,pad=longer(P,cx-x0,168/s_,round(64/s_),e,ly-y0); put('m','beard',P,s_,cx-x0+pad,ly-y0+e,600,AT['m']['mouth']); reach(items[-1])
@@ -62,16 +64,16 @@ SHEETS['glass.png']=glasses()
 for sex in 'mf':
     for b in [(27,207,364,123),(415,202,337,135),(28,657,361,113),(407,627,351,146),(1153,630,367,140),(774,205,356,130),(777,643,356,130),(1159,178,359,165)]: P,_=grab(*b,only=False,src='glass.png'); h,w=P.shape[:2]; s_=(AT[sex]['wide']-(20 if sex=='m' else 0))/b[2]; put(sex,'glass',P,s_,w/2,h*.5,600,AT[sex]['eye']+(12 if sex=='m' else 10))
 def main(b,src): P,(x0,y0)=grab(*b,src=src); return P,x0,y0
-P,_=grab(852,17,545,431,src='hair1.png'); P=clean(P); l,q,hl,yb,yt=opening(P); h,w=P.shape[:2]; cx_=(l+q)/2; yy,xx=np.mgrid[0:h,0:w]; cy_=(yy-hl)*1.3+392; P[...,3]*=(cy_>404)*(np.abs(xx-cx_)*1.3<303+np.clip(cy_-545,0,None)*.8); put('m','under',P,1.3,cx_,hl,600,392)
+P,_=grab(852,17,545,431,src='hair1.png'); P=clean(P); l,q,hl,yb,yt=opening(P); h,w=P.shape[:2]; cx_=(l+q)/2; yy,xx=np.mgrid[0:h,0:w]; cy_=(yy-hl)*1.3+392; dx_=np.abs(xx-cx_)*1.3; lum_=P[...,:3].mean(-1); rough=np.clip((cv2.GaussianBlur(lum_,(0,0),1.2)-cv2.GaussianBlur(lum_,(0,0),7))/14,-1,1)*9; lim=np.interp(cy_[:,0],[330,370,392,408,424,440],[176,177,181,187,186,150]); edge_=np.clip((dx_-lim[:,None]+rough)/5,0,1); P[...,3]*=(cy_>330)*np.where(cy_<440,edge_,1)*(dx_<np.where(cy_<404,294,303+np.clip(cy_-545,0,None)*.8)); put('m','under',P,1.3,cx_,hl,600,392)
 # what is worn on the head: (box, larger by, the spot of the picture that comes to the middle, at which height)
 from worn import worn
 from hers import his
 def cloth(F_,B_,s__,ax_,ay_,by): put('m','back',B_,s__,ax_,ay_,600,by); nb=items[-1]['n']; put('m','hat',F_,s__,ax_,ay_,600,by,c=320); items[-1]['b']=nb
-cloth(*worn('wm8',hair=False),1.167,772,424,AT['m']['eye']); cloth(*his('wm9'),1.0925,772.6,425.4,608.4)
+cloth(*his('wm8'),1.167,772,424,AT['m']['eye']); cloth(*his('wm9'),1.0925,772.6,425.4,608.4)
 items.append(dict(s='m',k='hat',n=3,gone=1)) # the loose shemagh hung in the air beside the head; its number stays free
-for b,s_,ax,ay,by,c in [((25,574,469,315),1.32,259,805,400,300),((531,557,471,352),1.4,767,833,470,300),((1044,559,476,348),1.36,1282,843,440,300)]: P,x0,y0=main(b,'hats.png'); put('m','hat',P,s_,ax-x0,ay-y0,600,by,c=c)
+for b,s_,ax,ay,by,c in [((25,574,469,315),1.32,259,805,400,300),((531,557,471,352),1.4,767,833,470,300),((1044,559,476,348),1.36,1282,843,440,300)]: P,x0,y0=main(b,'hats.png'); P=rimless(P,2); put('m','hat',P,s_,ax-x0,ay-y0,600,by,c=c)
 cloth(*his('wm10'),1.1264,773,427.1,608.4); cloth(*his('wm11'),1.19,763.4,408,600)
-for b,(ox,oy,ow,oh) in [((25,6,489,502),(170,114,211,230)),((540,6,469,497),(669,115,207,225)),((1047,6,470,496),(1177,114,208,230)),((14,513,503,503),(167,626,220,235)),((541,517,472,500),(670,631,216,233)),((1038,517,485,498),(1175,629,219,235))]: P,x0,y0=main(b,'hijab.png'); put('f','hat',P,464/ow,ox+ow/2-x0,oy-y0,600,477,sy=508/oh,o=[600,731,244,266])
+for b,(ox,oy,ow,oh) in [((25,6,489,502),(170,114,211,230)),((540,6,469,497),(669,115,207,225)),((1047,6,470,496),(1177,114,208,230)),((14,513,503,503),(167,626,220,235)),((541,517,472,500),(670,631,216,233)),((1038,517,485,498),(1175,629,219,235))]: P,x0,y0=main(b,'hijab.png'); P=rimless(P,2); put('f','hat',P,464/ow,ox+ow/2-x0,oy-y0,600,477,sy=508/oh,o=[600,731,244,266])
 def hers():
     I_=cv2.imread('moods-f.png').astype(np.float32); x0,x1,y0,y1=1018,1536,4,511; k=3.0; c=cv2.resize(I_[y0:y1,x0:x1],None,fx=k,fy=k,interpolation=cv2.INTER_CUBIC); g=cv2.GaussianBlur(c,(0,0),2.2); c=np.clip(c+(c-g)*.6,0,255); h,w=c.shape[:2]; pt=lambda l:np.int32([[(1015+x/2.2-x0)*k,(y/2.2-y0)*k] for x,y in l])
     left=[(560,238),(500,236),(452,248),(415,266),(392,288),(372,328),(352,378),(332,418),(312,452),(292,497),(272,524),(255,540),(216,570),(219,612),(234,650),(258,678),(298,694),(308,706),(340,766),(390,826),(446,868),(446,905),(434,950),(410,985),(372,1010),(300,1026),(228,1046),(182,1080),(146,1130)]; right=[(622,236),(668,248),(705,266),(728,296),(752,346),(777,406),(797,451),(822,496),(840,530),(856,542),(886,578),(884,618),(868,655),(845,681),(815,687),(805,710),(775,771),(724,831),(676,868),(676,905),(696,955),(720,985),(760,1008),(832,1026),(902,1046),(954,1080),(992,1130)]

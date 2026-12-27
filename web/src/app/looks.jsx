@@ -10,7 +10,7 @@ import { back } from './nav.jsx';
 import { setMe, useMe } from './state.js';
 
 // A person out of drawn pieces: a head, and on it hair, a beard, glasses and what is worn on the head. Every piece lies ready at its place (looks.json, made by tools/looks); colours are put on here.
-const HOME = '/look/8/', W = 1200, H = 1204; // a new number when a piece changes
+const HOME = '/look/9/', W = 1200, H = 1204; // a new number when a piece changes
 const of = (s, k) => PIECES.filter((p) => p.s === s && p.k === k), one = (s, k, n) => PIECES.find((p) => p.s === s && p.k === k && p.n === n), src = (p) => `${HOME}${p.s}-${p.k}-${p.n}.webp`;
 export const HAIR = ['#15100e', '#2b1a12', '#43291b', '#6b4328', '#96683f', '#c99a5b', '#e6c98e', '#7c2f1c', '#b5552b', '#5b5a5e', '#9a999d', '#dcdadb'], SKIN = ['#ffdcc8', '#fabca1', '#eaa886', '#d6906c', '#b97655', '#955b3e', '#71442d', '#4e2e20'], IRIS = ['#241510', '#4a2817', '#6f4322', '#8a6a34', '#5d7340', '#3f7d9c', '#7d8a93'], CLOTH = ['#ffffff', '#e9dcc6', '#cfd6dd', '#8d99a6', '#23232a', '#2f3e5c', '#5b2a86', '#ff6a13', '#a92b3a', '#2f6b4f'], GROUND = ['#d9c2f8', '#f4ebff', '#ffd9bf', '#ff6a13', '#2a0f3a', '#bfe3d3', '#bcd9f5', '#f6d1de', '#ffe08a', '#ffffff'];
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), step = (x, a, b) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
