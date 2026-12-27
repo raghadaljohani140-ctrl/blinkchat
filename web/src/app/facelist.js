@@ -1,12 +1,13 @@
 // The looks for a face: how much of what beauty.js does each of them takes.
 // What people see: the face a little better, and make-up (beauty.js); nothing is laid over the face. How much of each, from 0 to 1. slim, big: how far the jaw and the eyes move, in widths of the face
 const SKIN = { smooth: 0.62, even: 0.38, light: 0.3, eyes: 0.35, under: 0.62 }, look = (k, en, p, name, more) => ({ k, en, p, name, look: { ...SKIN, ...more } }); // en, p: what stands on its circle (Dot in row.jsx)
-// The ones that are worn: a sheet from /fx/ lies on the head (mask.js). of: which of the pictures in /fx/3/dots.jpg stands on its circle
-const worn = (k, en, of, name, more) => ({ k, en, of, name, mask: k, look: { smooth: 0.45, even: 0.2, light: 0.15, eyes: 0.2, under: 0.35, ...more } });
+// The ones that are worn: a sheet from /fx/ lies on the head (mask.js). of: which of the pictures in /fx/4/dots.jpg stands on its circle
+const worn = (k, en, of, name, more, scene) => ({ k, en, of, name, mask: k, scene, look: { smooth: 0.45, even: 0.2, light: 0.15, eyes: 0.2, under: 0.35, ...more } });
 // The ones that are played: a question and an answer that is drawn by lot (scenes.js)
 const asks = (scene, en, of, name) => ({ k: scene, en, of, name, scene, look: { smooth: 0.45, even: 0.2, light: 0.15, eyes: 0.2, under: 0.35 } });
 export const LOOKS = [
   worn('shemagh', 'SHMAG', 0, 'شماغ'), worn('shayeb', 'SHAYB', 1, 'شايب', { smooth: 0.12, even: 0, light: 0, eyes: 0, under: 0 }), worn('lion', 'LION', 3, 'أسد', { smooth: 0.3, lens: [0.86, 0.56, 0.14], lens2: [0.5, 0.27, 0.05] }),
+  worn('queen', 'QUEEN', 21, 'ملكة', { light: 0.3, eyes: 0.35, shine: 0.4, lips: 0.3, rouge: [0.8, 0.36, 0.4] }, 'queen'), worn('hijab', 'HIJAB', 22, 'حجاب', { light: 0.25 }), worn('bunny', 'BUNNY', 23, 'أرنب', { light: 0.3, blush: 0.35, flush: [0.97, 0.5, 0.58] }, 'bunny'), worn('dog', 'DOG', 24, 'كلب', {}, 'dog'), worn('devil', 'DEVIL', 25, 'شيطون', { kohl: 0.35, line: 0.5 }, 'devil'), worn('angel', 'ANGEL', 26, 'ملاك', { light: 0.45, shine: 0.4 }, 'angel'),
   asks('nation', 'FLAG', 12, 'وش جنسيتك'), asks('song', 'SONG', 13, 'أغنيتك على شكلك'), asks('age', 'AGE', 14, 'كم عمرك'), asks('soul', 'SOUL', 15, 'وش شخصيتك'), asks('skill', 'SKILL', 16, 'وش مواهبك'), asks('tint', 'COLOR', 17, 'وش لونك'), asks('suit', 'STYLE', 18, 'وش يليق عليك'), asks('beauty', 'BEAUT', 19, 'اختبار جمالك'), asks('today', 'TODAY', 20, 'رسالتك اليوم'),
   look('plain', 'NAT', 0, 'طبيعي', { smooth: 0.55, even: 0.25, light: 0.22, eyes: 0.25, under: 0.45 }), look('soft', 'SOFT', 1, 'ناعم', { smooth: 0.78, even: 0.45, light: 0.35 }), look('glow', 'GLOW', 2, 'إشراقة', { smooth: 0.65, light: 0.6, eyes: 0.55, under: 0.7, warm: 0.7 }),
   look('man', 'MEN', 3, 'هيبة', { smooth: 0.5, light: 0.12, beard: 0.75, brow: 0.55, carve: 0.45 }), look('fresh', 'FRESH', 4, 'نضارة', { smooth: 0.7, even: 0.5, light: 0.52, eyes: 0.5, under: 0.75, shine: 0.55, lips: 0.24, rouge: [0.84, 0.42, 0.44], blush: 0.22 }), look('slim', 'SLIM', 5, 'رشاقة', { slim: 0.021, big: 0.06, carve: 0.3 }), look('carve', 'CARVE', 6, 'نحت', { carve: 0.95, shine: 0.75, slim: 0.01, brow: 0.3 }),

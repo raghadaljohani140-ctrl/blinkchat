@@ -19,7 +19,7 @@ def pack(name,pts,ref,wear=None,body=None,shade=None,paint=None,own=None,**more)
         C,A,I,ox,oy,k=x; d[kind]=dict(w=C.shape[1],h=C.shape[0],ox=ox,oy=oy,**k); d['sheets'].append(kind); n+=save(f'ship/{name}-{kind}.webp',C,A)
         if I is not None: d['sheets'].append('info'); i=cv2.resize(np.clip(I,0,1).astype(np.float32),(C.shape[1]//4,C.shape[0]//4),interpolation=cv2.INTER_AREA); Image.fromarray((i*255).round().astype(np.uint8)).save(f'ship/{name}-info.webp','WEBP',quality=90,method=6)
     if shade is not None: img,box=shade; d['shade']=box; d['sheets'].append('shade'); n+=flat(name,'shade',img)
-    if paint is not None: img,al,box=paint; d['paint']=box; d['sheets'].append('paint'); n+=flat(name,'paint',img,al)
+    if paint is not None: img,al,box=paint; al=al.astype(np.float32).copy(); e=np.minimum(np.minimum(np.arange(al.shape[0])[:,None],np.arange(al.shape[0])[::-1][:,None]),np.minimum(np.arange(al.shape[1])[None],np.arange(al.shape[1])[::-1][None])); al*=np.clip((e-2)/8,0,1); d['paint']=box; d['sheets'].append('paint'); n+=flat(name,'paint',img,al)
     json.dump(d,open(f'ship/{name}.json','w'),separators=(',',':')); print(name,'KB',n//1024,'ref',ref); return d
 def dot(name,C,A,cx,cy,size,ox=0,oy=0):
     """a square out of the sheet for the circle in the row"""

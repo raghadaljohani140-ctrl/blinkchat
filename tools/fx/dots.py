@@ -1,7 +1,7 @@
 # the small pictures on the circles of the row: what is worn, by itself; and for the questions a piece of the owner's own sketches
 import numpy as np,cv2,os
 from PIL import Image
-N=['shemagh','shayeb','falcon','lion','burqa','faris','cat','gold','henna','roses','frost','cyber']+['nation','song','age','soul','skill','tint','suit','beauty','today']; COLS,ROWS,S=6,8,120
+N=['shemagh','shayeb','falcon','lion','burqa','faris','cat','gold','henna','roses','frost','cyber']+['nation','song','age','soul','skill','tint','suit','beauty','today','queen','hijab','bunny','dog','devil','angel']; COLS,ROWS,S=6,8,120
 U='/mnt/user-data/uploads/'; A,B,F=U+'905ab5fa-image.png',U+'2dd8214c-image.png',U+'3877bcfb-image.png'
 FROM={'nation':(A,20,125,390),'age':(B,10,930,360),'soul':(B,436,505,360),'skill':(B,436,935,340),'tint':(B,826,505,370),'suit':(B,812,75,380),'beauty':(B,824,905,376),'today':(F,40,880,350)}
 G=[((255,196,140),(255,106,19)),((214,190,250),(110,60,170))]; o=Image.new('RGB',(S*COLS,S*ROWS),(59,32,84)); y,x=np.mgrid[0:S,0:S]/S

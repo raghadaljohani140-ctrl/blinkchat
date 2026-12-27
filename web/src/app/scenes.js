@@ -1,5 +1,6 @@
 // What is played with a face in front of the camera: a question stands over it, a frame goes over the face, and an answer jumps out. The answers are drawn by lot, for fun: nothing is read out of the face.
 // A scene says for every moment which plates stand where (stage.js draws them). Lengths are widths of the picture, like the points of the face
+import { HOME, picture } from './mask.js';
 import { canvas } from '../shared/picture.js';
 import { buzz } from '../shared/util.js';
 
@@ -66,6 +67,12 @@ const LOOKS = say('💎|جمالك استثنائي|ما له مثيل,👑|جم
 
 const two = (x, W, H, v, she) => { line(x, W, H * 0.4, [[v.s, 78], [she ? v.she : v.he, 74, '#fff']], 20); line(x, W, H * 0.72, [[v.sub, 38, 'rgba(255,255,255,.86)', TEXT]]); };
 const same = (a, b) => a === b;
+// ---- without a question: what goes with something that is worn
+const fly = (list, o, n = 7) => () => { const b = flight(list, n, 4); return { frame: (F, t) => around(F, t, b, o), again() {} }; };
+const shot = (name) => { let c; return () => { if (!c) { c = plate(8, 8); picture(HOME + name).then((i) => { c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext('2d').drawImage(i, 0, 0); c.turn = 1; c.here = true; }, () => { c = null; }); } return c; }; }, tongue = shot('dog-tongue.webp');
+// it comes out when the mouth is opened, and wags
+const lick = () => { let out = 0, was = 0; return { again() {}, frame(F, t) { const pic = tongue(), dt = clamp(t - was, 0, 0.1), [a, b] = [F.at(13), F.at(14)], gap = Math.hypot(a[0] - b[0], a[1] - b[1]) / F.w; was = t; out += (clamp((gap - 0.03) / 0.07) - out) * (1 - Math.exp(-dt * 13)); if (!pic?.here || out < 0.04) return []; const [l, r] = [F.at(61), F.at(291)], w = Math.hypot(l[0] - r[0], l[1] - r[1]) * 0.68, h = w * 1.41 * (0.3 + 0.7 * out), [x, y] = F.go([a[0] * 0.7 + b[0] * 0.3, a[1] * 0.7 + b[1] * 0.3], 0, (-h / 2) / F.w); return [{ pic, x, y, w, h, r: F.roll + Math.sin(t * 6) * 0.045 * out, a: clamp(out * 4) }]; } }; };
+
 export const SCENES = {
   nation: (she) => quiz({ ask: ['🌍', [['وش', 66, '#fff'], ['جنسيتك؟', 72, '#ffd21f']], 'خلّنا نشوف من وجهك'], same, pick: () => any(LANDS), draw: (x, W, H, v, done) => { line(x, W, done ? H * 0.4 : H / 2, [[v.flag, 104], [v.name + (she ? 'ة' : ''), 88, '#fff']], 26); if (done) line(x, W, H * 0.76, [['100٪', 40, '#39e58c', TEXT], ['للضحك بس', 38, 'rgba(255,255,255,.86)', TEXT], ['😎', 40]], 14); }, high: 250, boom: (v) => [v.flag, '🎉', v.flag, '✨'] }),
   song: () => { let v0 = null, hue = HUES[0]; const disc = plate(200, 200), top = plate(900, 330); let lastN = -1; const deck = (v, done) => card(top, (x, W) => { line(x, W, 74, [['🎵', 58], ['أغنيتك على شكلك', 58, '#fff']], 18); x.textAlign = 'right'; x.direction = 'rtl'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; const fit = (t, s, f, w) => { x.font = `${s}px ${f}`; const k = Math.min(1, w / x.measureText(t).width); x.font = `${s * k}px ${f}`; }; fit(v[0], 58, HEAD, 420); x.fillText(v[0], 650, 172); x.fillStyle = 'rgba(255,255,255,.72)'; fit(v[1], 40, TEXT, 420); x.fillText(v[1], 650, 232); x.fillStyle = 'rgba(255,255,255,.28)'; round(x, 210, 276, 440, 9, 4.5); x.fill(); x.beginPath(); x.arc(122, 214, 52, 0, 7); x.fillStyle = '#fff'; x.fill(); x.fillStyle = '#17171a'; x.beginPath(); if (done) { x.rect(104, 190, 12, 48); x.rect(128, 190, 12, 48); } else { x.moveTo(106, 188); x.lineTo(106, 240); x.lineTo(148, 214); } x.fill(); }, { r: 56 });
@@ -77,5 +84,6 @@ export const SCENES = {
   tint: () => quiz({ ask: ['🎨', 'وش لونك؟'], same, pick: () => any(TINTS), draw: (x, W, H, v, done) => (done ? two(x, W, H, v) : line(x, W, H / 2, [[v.s, 86], [v.he, 74, '#fff']], 20)), stuff: (v) => [v.s], many: 14, boom: (v) => [v.s] }),
   suit: (she) => quiz({ ask: ['✨', 'وش يليق عليك؟'], same, pick: () => any(SUITS), draw: (x, W, H, v, done) => (done ? two(x, W, H, v, she) : line(x, W, H / 2, [[v.s, 86], [v.he, 74, '#fff']], 20)), stuff: (v) => [v.s], many: 13, boom: (v) => [v.s, '✨'] }),
   beauty: () => quiz({ ask: ['😍', 'اختبار جمالك'], same, pick: () => any(LOOKS), spin: () => ({ n: 40 + Math.floor(Math.random() * 60) }), draw: (x, W, H, v, done) => (done ? two(x, W, H, v) : line(x, W, H / 2, [[`${v.n}٪`, 96, '#fff']])), stuff: (v) => [v.s, '✨'], boom: (v) => [v.s, '✨', '💖'] }),
+queen: fly(['✨', '💎', '✨'], { size: 0.1 }), angel: fly(['🪶', '✨'], { size: 0.13 }), devil: fly(['🔥'], { size: 0.12, rise: 0.4 }), bunny: fly(['🥕', '🤍'], { size: 0.12 }), dog: lick,
   today: () => quiz({ ask: ['💌', 'رسالتك اليوم'], same, wide: 840, pick: () => any(DAYS), draw: (x, W, H, v, done) => (done ? two(x, W, H, v) : line(x, W, H / 2, [['💌', 86], ['لحظة', 74, '#fff']], 20)), edge: '#a56bff', stuff: (v) => [v.s, '✨'], boom: (v) => [v.s, '✨'] }),
 };
