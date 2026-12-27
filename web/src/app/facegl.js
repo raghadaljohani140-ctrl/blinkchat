@@ -26,7 +26,7 @@ export function painter(cv) {
       else { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cam); gl.useProgram(base.p); gl.uniform1i(base.u.cam, 0); gl.uniform4fv(base.u.crop, crop); gl.bindVertexArray(full); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); }
       if (worn && faces.length) { put ||= wearer(gl, { program, shape, buf }); put(worn, cam, crop, cv.width, cv.height, vw, faces, performance.now() / 1000); }
     },
-    scene(list, turned) { stage ||= stager(gl, { program, shape, buf }); if (turned) stage.turn(cv.width, cv.height); stage.put(list, cv.width, cv.height); }, // what stands beside the faces (stage.js); turned: the picture as in a mirror, with words that can be read
+    scene(list, turned, grey) { stage ||= stager(gl, { program, shape, buf }); if (turned || grey) stage.turn(cv.width, cv.height, turned, grey); stage.put(list, cv.width, cv.height); }, // what stands beside the faces (stage.js); turned: the picture as in a mirror, with words that can be read
     end() { gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
 }
