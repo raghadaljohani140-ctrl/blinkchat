@@ -1,12 +1,12 @@
 // The looks for a face: how much of what beauty.js does each of them takes.
 // What people see: the face a little better, and make-up (beauty.js); nothing is laid over the face. How much of each, from 0 to 1. slim, big: how far the jaw and the eyes move, in widths of the face
 const SKIN = { smooth: 0.62, even: 0.38, light: 0.3, eyes: 0.35, under: 0.62 }, look = (k, en, p, name, more) => ({ k, en, p, name, look: { ...SKIN, ...more } }); // en, p: what stands on its circle (Dot in row.jsx)
-// The ones that are worn: a sheet from /fx/ lies on the head (mask.js). of: which of the pictures in /fx/6/dots.jpg stands on its circle
+// The ones that are worn: a sheet from /fx/ lies on the head (mask.js). of: which of the pictures in /fx/7/dots.jpg stands on its circle
 const worn = (k, en, of, name, more, scene) => ({ k, en, of, name, mask: k, scene, look: { smooth: 0.45, even: 0.2, light: 0.15, eyes: 0.2, under: 0.35, ...more } });
 // The ones that are played: a question and an answer that is drawn by lot (scenes.js)
 const asks = (scene, en, of, name, more) => ({ k: scene, en, of, name, scene, look: { smooth: 0.45, even: 0.2, light: 0.15, eyes: 0.2, under: 0.35, ...more } });
 export const LOOKS = [
-  worn('shemagh', 'SHMAG', 0, 'شماغ'), worn('falcon', 'FALCON', 2, 'صقر', { smooth: 0.2, even: 0, light: 0, lens: [0.9, 0.62, 0.12], lens2: [0.55, 0.3, 0.04] }, 'falcon'), worn('queen', 'QUEEN', 21, 'ملكة', { light: 0.3, eyes: 0.35, shine: 0.4, lips: 0.3, rouge: [0.8, 0.36, 0.4] }, 'queen'),
+  worn('shemagh', 'SHMAG', 0, 'شماغ'), worn('falcon', 'FALCON', 2, 'صقر', { smooth: 0.2, even: 0, light: 0, lens: [0.9, 0.62, 0.12], lens2: [0.55, 0.3, 0.04] }, 'falcon'), worn('king', 'KING', 39, 'ملك', { smooth: 0.35, light: 0.15 }, 'king'), worn('queen', 'QUEEN', 21, 'ملكة', { light: 0.3, eyes: 0.35, shine: 0.4, lips: 0.3, rouge: [0.8, 0.36, 0.4] }, 'queen'),
   asks('nation', 'FLAG', 12, 'وش جنسيتك'), worn('lion', 'LION', 3, 'أسد', { smooth: 0.3, lens: [0.86, 0.56, 0.14], lens2: [0.5, 0.27, 0.05] }), worn('burqa', 'BURQA', 4, 'برقع', { kohl: 0.8, line: 0.8, eyes: 0.4 }),
   worn('cat', 'CAT', 6, 'قطة', { light: 0.3, line: 0.8, wing: 1.9, blush: 0.25, lips: 0.3, rouge: [0.86, 0.36, 0.46] }, 'cat'), asks('song', 'SONG', 13, 'أغنيتك على شكلك'), worn('shayeb', 'SHAYB', 1, 'شايب', { smooth: 0.12, even: 0, light: 0, eyes: 0, under: 0 }), worn('faris', 'FARIS', 5, 'فارس', { smooth: 0.3, kohl: 0.35 }),
   worn('frost', 'SNOW', 10, 'ملكة الثلج', { light: 0.4, shine: 0.5, line: 0.6, shade: 0.4, dye: [0.62, 0.72, 0.9], glit: 0.5, lips: 0.35, rouge: [0.8, 0.42, 0.52], lens: [0.5, 0.72, 0.92], lens2: [0.3, 0.46, 0.66] }, 'frost'), asks('age', 'AGE', 14, 'كم عمرك'),

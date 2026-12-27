@@ -89,6 +89,8 @@ function Live({ active, took, story, tabbed, film, lam }) { // lam: the camera o
     tries.current.push(t); setLoad(0); setCk((k) => k + 1); setTimeout(() => { if (kept.on) tools(); }, 400);
   };
   useEffect(() => { if (!faced || !ok || load < 1 || !v.current || !cv.current) return undefined; try { face.current.on(cv.current, v.current, kept.kit); } catch (e) { broke(e); } return () => face.current.off(); }, [faced, ok, load, vk, ck]);
+  // «أغنيتك على شكلك» brings a sound along, out of our own library: it is under the picture once that is taken, and goes when the filter goes or when somebody takes it away
+  const [lot, setLot] = useState(0); useEffect(() => { if (!faced || fk !== 'song') return undefined; let gone = false; kept.songs ||= Promise.all(['song', 'arabic'].map((c) => api(`/api/sounds?cat=${c}`))).then((r) => r.flatMap((x) => x.list)).catch(() => { kept.songs = null; return []; }); kept.songs.then((l) => { const was = app.get().tune; if (!gone && l.length && (!was || was.lot)) app.set({ tune: { ...l[Math.floor(Math.random() * l.length)], at: 0, lot: true } }); }); return () => { gone = true; if (app.get().tune?.lot) app.set({ tune: null }); }; }, [faced, fk, lot]);
   useEffect(() => { face.current.set(faced ? faceOf(fk) : null, me.gender === 'f'); if (faced) store.set('face', fk); }, [faced, fk]); useEffect(() => { face.current.side(side); }, [side]); useEffect(() => () => face.current.end(), []);
 
   useEffect(() => shed, []); // nothing of it stays behind when the camera is left
@@ -125,7 +127,7 @@ function Live({ active, took, story, tabbed, film, lam }) { // lam: the camera o
   const gm = (e) => { if (!pts.current.has(e.pointerId)) return; pts.current.set(e.pointerId, [e.clientX, e.clientY]); if (g.current.two && pts.current.size === 2) zoomTo((g.current.z * gap()) / g.current.two); };
   const gu = (e) => {
     if (!pts.current.delete(e.pointerId) || pts.current.size) return; if (g.current.two) hold(false); if (g.current.two || e.type === 'pointercancel') return; const q = g.current, dx = e.clientX - q.x, dy = e.clientY - q.y; if (Math.hypot(dx, dy) > 14) return;
-    if (e.timeStamp - (q.last || 0) < 320) { q.last = 0; flip(); return; } q.last = e.timeStamp; if (faced && !rec.current) face.current.again(); if (lens.focus && ok) { const r = box.current.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; lens.focus(x / r.width, y / r.height); setSpot({ x, y, k: uid() }); }
+    if (e.timeStamp - (q.last || 0) < 320) { q.last = 0; flip(); return; } q.last = e.timeStamp; if (faced && !rec.current) { face.current.again(); if (fk === 'song') setLot((n) => n + 1); } if (lens.focus && ok) { const r = box.current.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; lens.focus(x / r.width, y / r.height); setSpot({ x, y, k: uid() }); }
   };
   const now = useRef({}); now.current = { down, up, finish, put }; useEffect(() => { if (!own || !on) return undefined; window.blinkCam = (e) => { if (e.t === 'calm') clear(0); else if (e.t === 'end') now.current.finish(); else if (e.t === 'down') now.current.down(); else if (e.t === 'up') now.current.up(); }; return () => { window.blinkCam = undefined; }; }, [own, on]); // the volume buttons, and a recording that iOS ended
   const gallery = async () => { const [f] = await choose('image/*,video/*'); if (!f) return; setBusy(true); try { await took(await fromFile(f), fx); } catch (e) { oops(e); } finally { setBusy(false); } };
