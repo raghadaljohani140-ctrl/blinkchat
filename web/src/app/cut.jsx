@@ -49,7 +49,8 @@ export async function readFilm(f) {
   if (f.size > (canCut ? 3072 : 135) * 1048576) throw new Error(canCut ? 'الفيديو كبير جدًا. قصّه من ألبوم الصور أولًا.' : 'الفيديو كبير على المتصفح. جرّبه من تطبيق الآيفون.');
   let i; try { i = await videoInfo(f, canCut ? 7000 : undefined); } catch (e) { if (!canCut) throw e; return cut(f, whole); } if (!canCut && i.secs > MOST + 1) throw new Error('الفيديو طويل (الحد 3 دقائق)'); return { blob: f, ...i };
 }
-export async function sendFilm(f, o) { let x = await readFilm(f); if (canCut && (heavy(x.blob) || x.secs > MOST + 1)) x = await cut(x.blob, whole); return send(x.blob, 'video', { ...x, ...o }); }
+/** still: told what it looks like as soon as that is known, part: how far it is, from 0 to 1 */
+export async function sendFilm(f, { still, part, ...o } = {}) { let x = await readFilm(f), at = 0; if (x.thumb) still?.(x.thumb); if (canCut && (heavy(x.blob) || x.secs > MOST + 1)) { at = 0.5; x = await cut(x.blob, whole, undefined, (p) => part?.(p * 0.35)); part?.(at); } return send(x.blob, 'video', { ...x, onProgress: (p) => part?.(at + p * (1 - at)), ...o }); }
 export const isCut = (h, secs) => h.from > 0.05 || h.to < secs - 0.05 || h.speed !== 1 || h.mute;
 
 // the video as a strip of stills with a handle at each end; it runs from the left, as videos do everywhere. v: the video that shows it
