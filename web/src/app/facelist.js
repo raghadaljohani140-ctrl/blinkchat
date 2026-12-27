@@ -2,9 +2,9 @@
 // What people see: the face a little better, and make-up (beauty.js); nothing is laid over the face. How much of each, from 0 to 1. slim, big: how far the jaw and the eyes move, in widths of the face
 const SKIN = { smooth: 0.62, even: 0.38, light: 0.3, eyes: 0.35, under: 0.62 }, look = (k, en, p, name, more) => ({ k, en, p, name, look: { ...SKIN, ...more } }); // en, p: what stands on its circle (Dot in row.jsx)
 // The ones that are worn: a sheet from /fx/ lies on the head (mask.js). of: which of the pictures in /fx/1/dots.jpg stands on its circle
-const worn = (k, en, of, name) => ({ k, en, of, name, mask: k, look: { smooth: 0.45, even: 0.2, light: 0.15, eyes: 0.2, under: 0.35 } });
+const worn = (k, en, of, name, more) => ({ k, en, of, name, mask: k, look: { smooth: 0.45, even: 0.2, light: 0.15, eyes: 0.2, under: 0.35, ...more } });
 export const LOOKS = [
-  worn('shemagh', 'SHMAG', 0, 'شماغ'),
+  worn('shemagh', 'SHMAG', 0, 'شماغ'), worn('shayeb', 'SHAYB', 1, 'شايب', { smooth: 0.12, even: 0, light: 0, eyes: 0, under: 0 }), worn('lion', 'LION', 3, 'أسد', { smooth: 0.3, lens: [0.86, 0.56, 0.14], lens2: [0.5, 0.27, 0.05] }),
   look('plain', 'NAT', 0, 'طبيعي', { smooth: 0.55, even: 0.25, light: 0.22, eyes: 0.25, under: 0.45 }), look('soft', 'SOFT', 1, 'ناعم', { smooth: 0.78, even: 0.45, light: 0.35 }), look('glow', 'GLOW', 2, 'إشراقة', { smooth: 0.65, light: 0.6, eyes: 0.55, under: 0.7, warm: 0.7 }),
   look('man', 'MEN', 3, 'هيبة', { smooth: 0.5, light: 0.12, beard: 0.75, brow: 0.55, carve: 0.45 }), look('fresh', 'FRESH', 4, 'نضارة', { smooth: 0.7, even: 0.5, light: 0.52, eyes: 0.5, under: 0.75, shine: 0.55, lips: 0.24, rouge: [0.84, 0.42, 0.44], blush: 0.22 }), look('slim', 'SLIM', 5, 'رشاقة', { slim: 0.021, big: 0.06, carve: 0.3 }), look('carve', 'CARVE', 6, 'نحت', { carve: 0.95, shine: 0.75, slim: 0.01, brow: 0.3 }),
   look('touch', 'LITE', 7, 'مكياج خفيف', { lips: 0.42, rouge: [0.74, 0.31, 0.34], blush: 0.4, line: 0.6 }), look('peach', 'PEACH', 8, 'خوخي', { light: 0.42, lips: 0.45, rouge: [0.86, 0.42, 0.33], blush: 0.5, flush: [0.98, 0.56, 0.42], shade: 0.4, dye: [0.86, 0.56, 0.42], line: 0.4, warm: 0.4 }), look('rose', 'ROSE', 9, 'وردي', { light: 0.4, lips: 0.5, rouge: [0.86, 0.35, 0.47], gloss: 0.5, blush: 0.44, flush: [0.97, 0.5, 0.58], shade: 0.45, dye: [0.82, 0.48, 0.54], line: 0.5 }),
