@@ -5,6 +5,7 @@ import { Area, Arrow, Avatar, B, Back, Btn, Chips, Empty, Face, Field, Group, Ic
 import { CITIES, INTERESTS, ago, bytes, cx, date, full, n, plural, ymd, zodiac } from '../shared/util.js';
 import { choose, sendImage } from '../shared/picture.js';
 import { app, bus, loadChats, loadReqs, setMe, useMe } from './state.js';
+import { HOME as WEAR, PLACES } from './wear.js';
 import { back, go } from './nav.jsx';
 import { StarStrip, openStars } from './earn.jsx';
 import { PrizeStrip, Won } from './prize.jsx';
@@ -19,7 +20,8 @@ import { Spark } from '../shared/charts.jsx';
 
 export const Crown = ({ s = 92 }) => <svg className="crown" width={s} height={s * 0.72} viewBox="0 0 150 108" aria-hidden="true"><defs><linearGradient id="cr1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffe6c2" /><stop offset="1" stopColor="#ffb27a" /></linearGradient></defs><path d="M20 84L10 36L46 56L75 14L104 56L140 36L130 84Z" fill="url(#cr1)" stroke="url(#cr1)" strokeWidth="7" strokeLinejoin="round" /><path d="M20 82H130L128 98C100 104 50 104 22 98Z" fill="#ff8f45" stroke="#ff8f45" strokeWidth="5" strokeLinejoin="round" />{[[10, 32, 8], [75, 10, 10], [140, 32, 8], [46, 52, 5], [104, 52, 5]].map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} fill="var(--lilac)" />)}<path d="M65 66L75 52L85 66L75 78Z" fill="#2a0f3a" stroke="#2a0f3a" strokeWidth="3" strokeLinejoin="round" /></svg>;
 export const saveMe = async (p, msg) => tryIt(async () => { const r = await put('/api/me', p); setMe(r.user); return r; }, msg);
-export const coverOf = (u) => (u?.cover ? media(u.cover) : '/art/cover.jpg');
+const spotOf = (u) => u?.spot ?? u?.looks?.place ?? 0; // where their figure stands: the ground of the page as long as they have no cover of their own
+export const coverOf = (u) => (u?.cover ? media(u.cover) : u?.figure && PLACES.includes(spotOf(u)) ? `${WEAR}back-${spotOf(u)}.webp` : '/art/cover.jpg');
 export async function changePhoto(k) { const [f] = await choose('image/*'); if (!f) return; await tryIt(async () => { const m = await sendImage(f, k === 'avatar' ? { square: true, max: 900 } : { max: 1600 }); const r = await put('/api/me', { [k]: m.id }); setMe(r.user); }, k === 'avatar' ? 'تغيرت صورتك' : 'تغير الغلاف'); }
 export const avatarMenu = (me) => pick([{ icon: <PiImagesBold />, label: 'اختر صورة', do: () => changePhoto('avatar') }, { icon: <PiSmileyBold />, label: 'شخصية BLINK AVATAR', sub: 'صمم شخصيتك', do: () => go('looks') }, me.avatar && { icon: <PiTrashBold />, label: 'إزالة الصورة', danger: true, do: () => saveMe({ avatar: null }) }], 'صورة الحساب');
 export const coverMenu = (me) => pick([{ icon: <PiImagesBold />, label: 'اختر صورة غلاف', do: () => changePhoto('cover') }, { icon: <PiCrownFill />, label: 'خلفيات مميزة', sub: 'ضمن BLINKCHAT PLUS', do: () => (me.plus ? covers() : oops({ code: 'plus', message: 'الخلفيات المميزة ضمن BLINKCHAT PLUS' })) }, me.cover && { icon: <PiTrashBold />, label: 'الغلاف الأساسي', do: () => saveMe({ cover: null }) }], 'غلاف الملف');
@@ -32,9 +34,10 @@ const Faces = ({ list, icon }) => (list?.length ? <span className="trio">{list.s
 // The head of a page, as Snapchat arranges its public profile: the cover from edge to edge, the buttons on top of it, and at its foot the picture, the name, and how many follow
 const many = (k, one, two, few, all) => (k >= 1000 ? `${n(k)} ${all}` : plural(k, one, two, few, all)), fans = (k) => many(k, 'متابع واحد', 'متابعين', 'متابعين', 'متابع'), seen = (k) => many(k, 'مشاهدة واحدة', 'مشاهدتين', 'مشاهدات', 'مشاهدة');
 const Sums = ({ list }) => <p className="ustats">{list.filter(Boolean).map((x, i) => <span key={x}>{i > 0 && ' · '}<bdi dir="rtl">{x}</bdi></span>)}</p>;
-function Top({ u, k, start, end, ring, onPic, onName, onCover, plus, eye }) { // eye: on my own page, whether others see how many follow me, and the button that turns it
-  const T = onName ? 'button' : 'div'; return <div className="uhead" style={{ backgroundImage: `url(${coverOf(u)})` }}>{onCover && <button className="covedit" aria-label="تغيير الغلاف" onClick={onCover} />}
+function Top({ u, k, start, end, ring, onPic, onName, onCover, plus, eye, onFig }) { // eye: on my own page, whether others see how many follow me, and the button that turns it
+  const T = onName ? 'button' : 'div'; return <div className={cx('uhead', u.figure && 'has-fig', u.figure && !u.cover && spotOf(u) > 0 && 'spot-on')} style={{ backgroundImage: `url(${coverOf(u)})` }}>{onCover && <button className="covedit" aria-label="تغيير الغلاف" onClick={onCover} />}
     <div className="utop"><span><IconBtn label="رجوع" onClick={back}><Back /></IconBtn>{start}</span><span>{end}</span></div>
+    {u.figure && (onFig ? <button className="ufig" aria-label="لبس شخصيتي" onClick={onFig}><img src={media(u.figure)} alt="" draggable="false" /></button> : <span className="ufig"><img src={media(u.figure)} alt="" draggable="false" /></span>)}
     <div className="uwho"><div className="uav"><Avatar u={u} s={86} ring={ring} online={u.online} label={plus && 'تغيير الصورة'} onClick={onPic} />{plus && <button className="plusb" aria-label="إضافة بلينكس" onClick={plus}><PiPlusBold /></button>}</div>
       <T className="unm" aria-label={onName ? 'تعديل الملف' : undefined} onClick={onName}><h1><Name u={u} /></h1><small><span className="ltr">{u.username}</span>{k !== undefined && <> · <bdi dir="rtl" className={cx(eye && !eye.on && 'unseen')}>{fans(k)}</bdi></>}</small></T>
       {eye && <button className="ueye" aria-label={eye.on ? 'إخفاء عدد المتابعين' : 'إظهار عدد المتابعين'} onClick={eye.flip}>{eye.on ? <PiEyeSlashBold /> : <PiEyeBold />}<span>{eye.on ? 'إخفاء' : 'إظهار'}</span></button>}</div></div>;
@@ -45,7 +48,7 @@ export function Me({ stars: toStars }) {
   const me = useMe(), { unread, reqs, faces } = app.use(), [tab, set] = useState('mine'), [part, setPart] = useState('blinks'), st = useLoad('mystories', () => api('/api/stories/of/' + me.id)); useEffect(() => bus.on('story', () => st.reload()), []); useEffect(() => { if (toStars && me.stars !== undefined) openStars(); }, []); const all = [...(st.d?.live || []), ...(st.d?.kept || [])], tales = stories(all), c = me.counts, z = zodiac(me.birth);
   const status = async () => { const v = await ask('حالتي', '', { field: true, value: me.status, max: 80, ok: 'حفظ' }); if (v !== undefined) saveMe({ status: v }, 'تحدثت حالتك'); }, may = me.open || !minor(me), shown = me.prefs.privacy.count !== false, eye = { on: shown, flip: () => tryIt(async () => setMe((await put('/api/me/prefs', { privacy: { count: !shown } })).user), shown ? 'انخفى العدد عن الناس' : 'صار العدد ظاهر للناس') };
   return <div className="screen me"><i className="skybg" /><div className="body sky">
-    <Top u={me} k={c.followers} ring={tales.length ? 'story' : 'gold'} onPic={() => avatarMenu(me)} onName={() => go('editme')} onCover={() => coverMenu(me)} eye={eye} plus={() => go('camera', { to: 'story' })}
+    <Top u={me} k={c.followers} ring={tales.length ? 'story' : 'gold'} onPic={() => avatarMenu(me)} onName={() => go('editme')} onCover={() => coverMenu(me)} onFig={() => go('looks', { wear: true })} eye={eye} plus={() => go('camera', { to: 'story' })}
       start={<IconBtn label="التنبيهات" onClick={() => go('notes')}><PiBellBold />{unread > 0 && <b className="bub">{unread}</b>}</IconBtn>} end={<><ShareBtn onClick={() => myQr(me)} /><IconBtn label="تعديل الملف" onClick={() => go('editme')}><PiPencilSimpleBold /></IconBtn><IconBtn label="الإعدادات" onClick={() => go('settings')}><PiGearBold /></IconBtn></>} />
     <div className="pad"><Seg value={tab} onChange={set} items={[{ v: 'mine', label: 'حسابي' }, { v: 'public', label: 'الملف التعريفي العام' }]} />
     {tab === 'mine' ? <><button className={cx('statusb set', !me.status && 'none')} aria-label="حالتي" onClick={status}><PiChatTeardropTextBold /><span>{me.status || 'وش عندك اليوم؟'}</span></button>

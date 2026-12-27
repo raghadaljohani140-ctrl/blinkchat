@@ -2,7 +2,7 @@
 import sys, os, json, shutil, numpy as np, cv2; from PIL import Image, ImageFilter
 N=sys.argv[1]; R='/home/claude/blinkchat/web/'; D=f'{R}static/wear/{N}/'; shutil.rmtree(R+'static/wear',ignore_errors=True); os.makedirs(D+'s')
 I=[]
-for f in ('men.json','women.json','shemagh.json','hats.json'):
+for f in ('men.json','women.json','new-m.json','shemagh.json','hats.json'):
     if os.path.exists(f):
         for i in json.load(open(f)):
             if not any(j['s']==i['s'] and j['k']==i['k'] and j['n']==i['n'] for j in I): I.append(i)
@@ -23,3 +23,5 @@ for n in range(1,20):
     a=Image.open(f).convert('RGB'); a.save(f'{D}back-{n}.webp','WEBP',quality=82,method=6); q=a.copy(); w,h=q.size; q=q.crop((0,int(h*.12),w,int(h*.12)+int(w*1.15))); q.thumbnail((240,280),Image.LANCZOS); q.save(f'{D}s/back-{n}.webp','WEBP',quality=80,method=6); B.append(n)
 keep=lambda i: {k:v for k,v in i.items() if k in ('s','k','n','x','y','w','h','skin','c','m')}
 open(R+'src/app/wears.json','w').write('{"backs":'+json.dumps(B)+',"list":[\n'+',\n'.join(json.dumps(keep(i),separators=(',',':')) for i in I)+'\n]}\n'); print(len(I),'pieces',sum(os.path.getsize(os.path.join(p,f)) for p,_,F in os.walk(D) for f in F)//1024,'KB')
+
+import re; f=R+'src/app/wear.js'; s=open(f).read(); s=re.sub(r"HOME = '/wear/\d+/'",f"HOME = '/wear/{N}/'",s); open(f,'w').write(s)

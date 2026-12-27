@@ -4,7 +4,7 @@ HS={'m':(.424,28),'f':(.47,14)}; BW,BH,OY=1024,2160,112; R='/home/claude/blinkch
 import os
 def items():
     o=[]
-    for f in ('men.json','women.json','shemagh.json','hats.json'):
+    for f in ('men.json','women.json','new-m.json','new-f.json','shemagh.json','hats.json'):
         if os.path.exists(f): o+=json.load(open(f))
     return o
 I=items(); get=lambda s,k,n: next((i for i in I if i['s']==s and i['k']==k and i['n']==n),None)

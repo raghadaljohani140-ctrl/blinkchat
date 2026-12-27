@@ -7,6 +7,7 @@ import { all, one, run, tx, val } from '../db.js';
 import { DAY, bad, fail, fold, json, notFound, now, num } from './util.js';
 import * as media from './media.js';
 import { voiceOf } from './voice.js';
+import { S } from './settings.js';
 import { areFriends, card, prefs, user } from './people.js';
 import { can } from './auth.js';
 import { note } from './notify.js';
@@ -29,17 +30,18 @@ export function plant() {
 // whose the app's sounds are, and under which licence: shown in the app, as the licences ask
 export const credits = () => all("SELECT id,title,work,artist,licence,link,cat FROM sounds WHERE key IS NOT NULL AND open=1 AND state='live' AND licence<>'' ORDER BY artist, title");
 export const isOpen = (s) => !!s.open && (!s.owner || !!user(s.owner)?.open); // somebody whose page is closed keeps their sounds to themselves meanwhile
+export const offered = (s) => isOpen(s) && (!s.key || !!S().flags.library); // while the app's own are put away they go on sounding where they are, and nobody takes up a new one
 const byName = (s) => (s.owner && !s.artist ? user(s.owner)?.name || '' : s.artist);
 export const wave = (v) => (Array.isArray(v) ? v : []).slice(0, 160).map((x) => Math.round(num(x, 0, 99, 0))).join(',');
 // in a blink or a snap: what is heard, from where, and what it is called. in: 0 in place of the video's own voice, 1 already mixed into the file, 2 beside that voice
 export function brief(id, at, inside) {
   const s = id && one('SELECT * FROM sounds WHERE id=?', id); if (!s || !s.picked || (s.state !== 'live' && inside !== 1)) return undefined;
-  return { id: s.id, title: s.title, by: byName(s), media: s.media, at: at || 0, secs: s.secs, in: inside || undefined, open: (s.state === 'live' && isOpen(s)) || undefined, cat: s.cat || undefined, own: s.owner || undefined };
+  return { id: s.id, title: s.title, by: byName(s), media: s.media, at: at || 0, secs: s.secs, in: inside || undefined, open: (s.state === 'live' && offered(s)) || undefined, cat: s.cat || undefined, own: s.owner || undefined };
 }
-export const soundView = (s, me, full) => ({ id: s.id, title: s.title, by: byName(s), user: s.owner ? card(user(s.owner)) : undefined, media: s.media, secs: s.secs, wave: s.wave ? s.wave.split(',').map(Number) : [], work: s.work || undefined, licence: s.licence || undefined, link: s.link || undefined, cat: s.cat || undefined, uses: s.uses >= 1000 || s.owner === me || full ? s.uses : 0, open: isOpen(s), mine: s.owner === me || undefined, kept: (s.owner === me && !!s.lock) || undefined, saved: !!one('SELECT 1 FROM sound_saves WHERE sound=? AND user=?', s.id, me) || undefined });
+export const soundView = (s, me, full) => ({ id: s.id, title: s.title, by: byName(s), user: s.owner ? card(user(s.owner)) : undefined, media: s.media, secs: s.secs, wave: s.wave ? s.wave.split(',').map(Number) : [], work: s.work || undefined, licence: s.licence || undefined, link: s.link || undefined, cat: s.cat || undefined, uses: s.uses >= 1000 || s.owner === me || full ? s.uses : 0, open: offered(s), mine: s.owner === me || undefined, kept: (s.owner === me && !!s.lock) || undefined, saved: !!one('SELECT 1 FROM sound_saves WHERE sound=? AND user=?', s.id, me) || undefined });
 // What somebody puts under their own blink or snap: their own sound, or one that is open to all.
 export function useOf(c, b) {
-  if (!b?.id) return null; const s = one("SELECT * FROM sounds WHERE id=? AND state='live'", Math.trunc(Number(b.id)) || 0); if (!s) notFound('الصوت غير موجود'); if (s.owner !== c.me && !isOpen(s)) fail(404, 'closed', 'صاحب هذا الصوت خلّاه خاص. اختر صوت ثاني.');
+  if (!b?.id) return null; const s = one("SELECT * FROM sounds WHERE id=? AND state='live'", Math.trunc(Number(b.id)) || 0); if (!s) notFound('الصوت غير موجود'); if (s.key && !offered(s)) notFound('الصوت غير موجود'); if (s.owner !== c.me && !isOpen(s)) fail(404, 'closed', 'صاحب هذا الصوت خلّاه خاص. اختر صوت ثاني.');
   return { id: s.id, at: Math.round(num(b.at, 0, Math.max(0, s.secs - 0.5), 0) * 100) / 100, inside: [1, 2].includes(b.in) ? b.in : 0, s };
 }
 // Whoever made a sound decides about it: for everybody (open), or for nobody else (lock: it stays so whatever it goes out with). Only if their settings say so does it become

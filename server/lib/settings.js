@@ -3,7 +3,7 @@ import { all, run } from '../db.js';
 import { json, now } from './util.js';
 
 export const DEFAULTS = {
-  flags: { signup: true, explore: true, stories: true, snaps: true, chat: true, calls: true, map: true, places: true, ads: true, comments: true, games: true, lamma: true, faces: false, play: false }, // play: the games on the camera; as long as it is off only the team sees them. faces: the face filters wait until they are as good as people are used to
+  flags: { signup: true, explore: true, stories: true, snaps: true, chat: true, calls: true, map: true, places: true, ads: true, comments: true, games: true, lamma: true, faces: false, play: false, library: false }, // play: the games on the camera; as long as it is off only the team sees them. faces: the face filters wait until they are as good as people are used to. library: the app's own sounds (server/sounds) are offered; the owner wants only what he and people bring
   maintenance: { on: false, message: 'نشتغل على تحديث سريع ونرجع لك.' },
   names: { min: 4, max: 24 },
   signup: { minAge: 13 },

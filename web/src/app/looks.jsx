@@ -61,7 +61,7 @@ const TABS = { hair: 'الشعر', tint: 'لون الشعر', beard: 'اللحي
 // clothes, on the whole person: what is worn, how the body is, and where they stand
 const OUTFIT = { full: { m: 'الثوب', f: 'العبايات والفساتين' }, over: { m: 'البشت والفروة' }, top: { m: 'العلوي', f: 'العلوي' }, low: { m: 'البنطلون', f: 'التنورة والبنطلون' }, shoe: { m: 'الجزمة', f: 'الحذاء' }, body: { m: 'الجسم', f: 'الجسم' }, place: { m: 'المكان', f: 'المكان' } }, BODY = [['bt', 'الطول'], ['bw', 'عرض الجسم']];
 /** one piece goes on, and what does not go with it comes off */
-const puts = (v, k, n) => { const d = dressed(v), o = { full: d.full, top: d.top, low: d.low, over: d.over, shoe: d.shoe }; if (k === 'full') { o.full = n; o.top = o.low = 0; } else if (k === 'top' || k === 'low') { o[k] = n; o.full = 0; if (!o.top) o.top = 1; if (!o.low) o.low = 1; } else o[k] = n; return o; };
+const puts = (v, k, n) => { const d = dressed(v), o = { full: d.full, top: d.top, low: d.low, over: d.over, shoe: d.shoe }; if (k === 'full') { o.full = n; o.top = o.low = 0; } else if (k === 'top' || k === 'low') { o[k] = n; o.full = 0; if (k === 'top') o.over = 0; if (!o.top) o.top = 1; if (!o.low) o.low = 1; } else o[k] = n; return o; };
 /** the figure a person has made: kept with the account; the team tried it out while it was kept on the phone only */
 export const mine = (me) => fit(me.looks || (me.admin ? keep.get('looks', null) : null));
 export function Looks({ first, wear }) { // first: right after signing up, where it can be passed over or done with a photo; wear: opens with the clothes

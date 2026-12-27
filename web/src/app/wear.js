@@ -3,7 +3,7 @@ import { HAIR, SKIN, draw } from './looks.jsx';
 import WEARS from './wears.json';
 
 // The whole person, standing: clothes out of pictures that were made on one and the same body, so that every piece fits every other (tools/wear). Colours are put on here.
-export const HOME = '/wear/1/', BW = 1024, BH = 2160, NECK = 636, GROUND = 2080; // a new number when a piece changes
+export const HOME = '/wear/2/', BW = 1024, BH = 2160, NECK = 636, GROUND = 2080; // a new number when a piece changes
 const HEAD = { m: [0.424, 140], f: [0.47, 126] }, REF = { m: [250, 188, 161], f: [249, 185, 158] }; // how large the head stands on the body, and where
 export const DYES = ['#f4f4f6', '#e9dcc3', '#c9ab82', '#8d5c37', '#4b2d1d', '#a2a7ae', '#55585f', '#1d1d20', '#1f2b47', '#2f6fb0', '#94c3e6', '#6d2f93', '#ff6a13', '#a4232f', '#e79bb0', '#2f6b4f', '#dfae3a'];
 export const PLACES = WEARS.backs, wearOf = (s, k) => WEARS.list.filter((p) => p.s === s && p.k === k), one = (s, k, n) => WEARS.list.find((p) => p.s === s && p.k === k && p.n === n);

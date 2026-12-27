@@ -220,6 +220,7 @@ export function removeReported(kind, ref) {
   if (kind === 'story') { const s = one('SELECT * FROM stories WHERE id=?', ref); if (s) { unwatched(s); strike(s.user); dropStory(s); } }
   if (kind === 'comment') dropComment(ref);
   if (kind === 'shot') { const s = one('SELECT * FROM lamma_shots WHERE id=?', ref); if (s) dropShot(s); }
+  if (kind === 'sound') run("UPDATE sounds SET state='hidden' WHERE id=?", ref); // it falls silent everywhere, and can be brought back if the complaint was wrong
   if (kind === 'message') { const m = one('SELECT * FROM messages WHERE id=?', ref); if (m) { if (m.kind === 'snap') unopened(m); media.unlink('msg', m.id); run("UPDATE messages SET deleted=1, body='', media=NULL, meta='{}' WHERE id=?", ref); } }
   if (kind === 'review') { const r = one('SELECT * FROM reviews WHERE id=?', ref); if (r) { media.unlink('review', ref); run('DELETE FROM reviews WHERE id=?', ref); recount(r.place); } }
   if (kind === 'place') run("UPDATE places SET state='rejected' WHERE id=?", ref);

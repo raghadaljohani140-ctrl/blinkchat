@@ -49,7 +49,7 @@ GET('/api/people/suggest', (c) => {
 export function profile(u, me) {
   const r = rel(me, u.id), n = counts(u.id), mine = u.id === me, seeAll = mine || r.friend === 'friends', open = !!u.open || seeAll, fans = mine || prefs(u).privacy.count ? n.followers : undefined; // whoever wants to keeps the number of followers to themselves
   const shop = u.account === 'merchant' ? one("SELECT id,name FROM places WHERE owner=? AND state='live' ORDER BY id LIMIT 1", u.id) : null;
-  return { ...card(u), bio: open ? u.bio : '', status: seeAll ? u.status : '', cover: open ? u.cover : null, open, score: u.score, city: open ? u.city : '', ...seenFor(u, me), rel: r, place: shop || undefined,
+  return { ...card(u), bio: open ? u.bio : '', status: seeAll ? u.status : '', cover: open ? u.cover : null, figure: (open && u.figure) || undefined, spot: (open && u.figure && json(u.looks, {}).place) || undefined, open, score: u.score, city: open ? u.city : '', ...seenFor(u, me), rel: r, place: shop || undefined,
     counts: open ? { friends: seeAll ? n.friends : undefined, followers: fans, stories: n.stories, views: n.views } : { followers: fans } };
 }
 GET('/api/people/:id', (c) => {
@@ -189,7 +189,7 @@ POST('/api/push/test', { limit: [6, 600] }, async (c) => {
 });
 
 // ---- reports and support
-const REASONS = ['nudity', 'harass', 'fake', 'spam', 'violence', 'minor', 'scam', 'privacy', 'wrong', 'other'];
+const REASONS = ['nudity', 'harass', 'fake', 'spam', 'violence', 'minor', 'scam', 'privacy', 'wrong', 'rights', 'other'];
 // only what the reporter can see himself can be reported: a guessed number must not put a private post in front of the supervisors
 export function evidence(kind, ref, me) {
   const pick = (r, about, files, copy) => (r ? { about, files: files.filter(Boolean), copy } : null);
@@ -200,11 +200,12 @@ export function evidence(kind, ref, me) {
   if (kind === 'place') { const p = one("SELECT * FROM places WHERE id=? AND state='live'", ref); return pick(p, p?.owner || p?.added_by, [p?.cover], { name: p?.name, about: p?.about }); }
   if (kind === 'review') { const r = one("SELECT r.* FROM reviews r JOIN places p ON p.id=r.place AND p.state='live' WHERE r.id=?", ref); return pick(r, r?.user, json(r?.media, []), { text: r?.body, stars: r?.stars, place: r?.place }); }
   if (kind === 'ad') { const a = one("SELECT * FROM ads WHERE id=? AND state IN ('active','paused','ended')", ref); return pick(a, a?.owner, [a?.media], { title: a?.title, text: a?.body, url: a?.url }); }
+  if (kind === 'sound') { const s = one("SELECT * FROM sounds WHERE id=? AND state='live' AND picked=1 AND (open=1 OR EXISTS (SELECT 1 FROM stories x WHERE x.sound=sounds.id AND x.state='live' AND x.audience IN ('public','followers')))", ref); return pick(s, s?.owner, [s?.media], { title: s?.title, by: s?.artist || undefined }); }
   if (kind === 'shot') { const s = one("SELECT s.*, l.name FROM lamma_shots s JOIN lammas l ON l.id=s.lamma AND l.opened IS NOT NULL JOIN lamma_people p ON p.lamma=s.lamma AND p.user=? AND p.state='in' WHERE s.id=?", me, ref); return pick(s, s?.user, [s?.media, s?.overlay], { text: `«${s?.name}»` }); }
   return null;
 }
 POST('/api/reports', { limit: [30, 3600] }, (c) => {
-  const kind = oneOf(c.body.kind, ['user', 'story', 'comment', 'message', 'place', 'review', 'ad', 'shot']), ref = int(c.body.ref, 1, 1e12), e = evidence(kind, ref, c.me);
+  const kind = oneOf(c.body.kind, ['user', 'story', 'comment', 'message', 'place', 'review', 'ad', 'shot', 'sound']), ref = int(c.body.ref, 1, 1e12), e = evidence(kind, ref, c.me);
   if (!e) notFound('المحتوى غير موجود');
   if (one("SELECT 1 FROM reports WHERE reporter=? AND kind=? AND ref=? AND state='open'", c.me, kind, ref)) return { ok: true, again: true };
   const id = Number(run('INSERT INTO reports(reporter,kind,ref,about,reason,details,copy,created_at) VALUES(?,?,?,?,?,?,?,?)', c.me, kind, ref, e.about || null, oneOf(c.body.reason, REASONS), text(c.body.details, 500, { lines: true }), JSON.stringify({ ...e.copy, files: e.files }), now()).lastInsertRowid);
