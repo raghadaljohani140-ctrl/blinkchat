@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { buzz } from '../shared/util.js';
 import { fxCss } from './fx.js';
 
-// what is seen of each of them: a small picture of nature with its name on it. p: which of the pictures in /pics/1.jpg (10 in a row, 4 rows); fx: colours that lie on it; of: a picture of what is worn (/fx/10/dots.jpg, 6 in a row, 8 rows)
+// what is seen of each of them: a small picture of nature with its name on it. p: which of the pictures in /pics/1.jpg (10 in a row, 4 rows); fx: colours that lie on it; of: a picture of what is worn (/fx/11/dots.jpg, 6 in a row, 8 rows)
 export const Dot = ({ en, p, fx, of }) => <><span className={`dot${of === undefined ? '' : ' of'}`} style={{ backgroundPosition: of === undefined ? `${((p % 10) * 100) / 9}% ${(Math.floor(p / 10) * 100) / 3}%` : `${(of % 6) * 20}% ${(Math.floor(of / 6) * 100) / 7}%`, filter: fxCss(fx) }} /><b className={`dot-n n${Math.min(5, Math.max(3, en.length))}`} dir="ltr">{en}</b></>;
 
 // each button carries its name in data-k. still: tells whether the row has to stand still just now; lay(button, how far it is from the middle): moves what is in it
