@@ -30,13 +30,14 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
     if [ -s only.txt ] && ! grep -qw "$1" only.txt; then echo 'left out {"done":true}' > "$O/$1.log"; return; fi   # on a side branch: only some of them, to be sooner done
     SIMCTL_CHILD_BLINK_URL="$(node -p "require('$O/ready.json').url")" SIMCTL_CHILD_BLINK_COOKIE="${4-$(node -p "require('$O/ready.json').cookie")}" SIMCTL_CHILD_BLINK_JS="$2" \
       xcrun simctl launch --terminate-running-process --console-pty "$dev" "$ID" ${5+"${@:5}"} > "$O/$1.log" 2>&1 & local l=$!
-    for _ in $(seq 1 "$3"); do grep -q '^TRIAL' "$O/$1.log" 2>/dev/null && break; kill -0 "$l" 2>/dev/null || break; sleep 1; done; date "+%T $1"; grep -E '^(TRIAL|BLINK)|rror' "$O/$1.log" | cut -c1-1500 || true; kill "$l" 2>/dev/null || true
+    for _ in $(seq 1 "$3"); do grep -q '^TRIAL' "$O/$1.log" 2>/dev/null && break; kill -0 "$l" 2>/dev/null || break; sleep 1; done; date "+%T $1"; grep -E '^(TRIAL|BLINK)|rror' "$O/$1.log" | cut -c1-5000 || true; kill "$l" 2>/dev/null || true
   }
   walk steps "$(cat trial.js)" 360
   walk again "const ms = Math.round(performance.now()), was = document.documentElement.className; await new Promise((r) => setTimeout(r, 1500)); await fetch('/__shot/a-second-start'); return JSON.stringify({ was, ms, lens: document.documentElement.className, path: location.pathname, tab: !!document.querySelector('.tabbar.dark') });" 90
   walk turn "$(cat trial-turn.js)" 300 "$(node -p "require('$O/ready.json').cookie")" -cam.slow 4   # the camera turned round
   walk film "$(cat trial-film.js)" 400 "$(node -p "require('$O/ready.json').cookie")" -cam.slow 1 -cam.gap 0.2   # the camera turned round while it films; its tone stops for a moment then
   walk on "$(cat trial-on.js)" 200   # «بلينك» goes on by itself
+  walk clips "$(cat trial-clips.js)" 240   # the clips of a person one after the other: how long a touch waits for its picture
   walk lens "$(cat trial-lens.js)" 1000   # the row of filters, looks and games
   xcrun simctl addmedia "$dev" "$O/friends.vcf"; xcrun simctl privacy "$dev" revoke contacts "$ID"; walk refused "$(cat trial-book.js)" 120   # the address book: refused, and then all of it
   xcrun simctl privacy "$dev" grant contacts "$ID"; walk book "$(cat trial-book.js)" 200
