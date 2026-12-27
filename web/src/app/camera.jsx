@@ -16,7 +16,7 @@ import { PeoplePick, PickRow, bestReady, pickBest, split, usePeople } from './sh
 import { minor, saveMe } from './profile.jsx';
 import { PlacePick } from './placepick.jsx';
 import { pickSound } from './sounds.jsx';
-import { ownVoice } from './tune.js';
+import { ownVoice, useTune } from './tune.js';
 import { AUD, Refusal, unfit } from './acts.jsx';
 import { faceEye, faceKit, dropKit } from './face.js';
 import { LOOKS, faceOf, inTurn } from './facelist.js';
@@ -89,8 +89,9 @@ function Live({ active, took, story, tabbed, film, lam }) { // lam: the camera o
     tries.current.push(t); setLoad(0); setCk((k) => k + 1); setTimeout(() => { if (kept.on) tools(); }, 400);
   };
   useEffect(() => { if (!faced || !ok || load < 1 || !v.current || !cv.current) return undefined; try { face.current.on(cv.current, v.current, kept.kit); } catch (e) { broke(e); } return () => face.current.off(); }, [faced, ok, load, vk, ck]);
-  // «أغنيتك على شكلك» brings a sound along, out of our own library: it is under the picture once that is taken, and goes when the filter goes or when somebody takes it away
+  // The song filter chooses a sound by lot out of our own library: it is heard while one looks and films, and it is under the picture and in the film. A tap chooses another; it goes when the filter goes or when somebody takes it away
   const [lot, setLot] = useState(0); useEffect(() => { if (!faced || fk !== 'song') return undefined; let gone = false; kept.songs ||= Promise.all(['song', 'arabic'].map((c) => api(`/api/sounds?cat=${c}`))).then((r) => r.flatMap((x) => x.list)).catch(() => { kept.songs = null; return []; }); kept.songs.then((l) => { const was = app.get().tune; if (!gone && l.length && (!was || was.lot)) app.set({ tune: { ...l[Math.floor(Math.random() * l.length)], at: 0, lot: true } }); }); return () => { gone = true; if (app.get().tune?.lot) app.set({ tune: null }); }; }, [faced, fk, lot]);
+  const tuned = faced && fk === 'song' && tune?.lot ? tune : null, heard = useTune(tuned, { on: on && ok && load >= 1 && !!tuned });
   useEffect(() => { face.current.set(faced ? faceOf(fk) : null, me.gender === 'f'); if (faced) store.set('face', fk); }, [faced, fk]); useEffect(() => { face.current.side(side); }, [side]); useEffect(() => () => face.current.end(), []);
 
   useEffect(() => shed, []); // nothing of it stays behind when the camera is left
@@ -106,7 +107,7 @@ function Live({ active, took, story, tabbed, film, lam }) { // lam: the camera o
     finally { if (lam) { if (own) await lens.open(side).catch(() => {}); await sleep(Math.max(0, 170 - (performance.now() - t0))); blink('open'); } work.current = false; }
   };
   const record = async () => {
-    if (rec.current || !ok || count || work.current) return; rec.current = 'wait'; try { if (timer) await wait(); await lens.rec({ flash, secs: MAX }); } catch (e) { rec.current = ''; setLock(''); oops(e); return; }
+    if (rec.current || !ok || count || work.current) return; rec.current = 'wait'; try { if (timer) await wait(); await lens.rec({ flash, secs: MAX, mute: !!tuned }); heard.current?.seek(0); } catch (e) { rec.current = ''; setLock(''); oops(e); return; }
     const let_go = rec.current === 'stop'; rec.current = 'on'; if (let_go) { finish(); return; } const t0 = performance.now(); setSecs(0.01); tick.current = setInterval(() => { const x = (performance.now() - t0) / 1000; setSecs(Math.min(MAX, x)); if (x >= MAX) finish(); }, 100);
   };
   const finish = async (drop_) => { // drop_: the cross at the top, what was filmed is not wanted
