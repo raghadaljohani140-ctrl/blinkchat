@@ -1,7 +1,7 @@
 // Sounds, the way Snapchat has them: a note on the camera and on what was just taken opens the list; what is chosen lies under the photo or the
 // video, and everybody who likes it under somebody's blink can take it from there.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { PiBookmarkSimpleBold, PiBookmarkSimpleFill, PiCheckBold, PiFolderOpenBold, PiMagnifyingGlassBold, PiMicrophoneBold, PiMusicNotesFill, PiPauseFill, PiPlayFill, PiSpeakerHighBold, PiSpeakerSlashBold, PiSpeakerSlashFill, PiStopFill, PiTrashBold, PiSwapBold, PiArrowClockwiseBold, PiMusicNotesSimpleBold, PiGlobeBold, PiLockBold } from 'react-icons/pi';
+import { PiBookmarkSimpleBold, PiBookmarkSimpleFill, PiCheckBold, PiFolderOpenBold, PiMagnifyingGlassBold, PiMicrophoneBold, PiMusicNotesFill, PiPauseFill, PiPlayFill, PiSpeakerHighBold, PiSpeakerSlashBold, PiSpeakerSlashFill, PiStopFill, PiTrashBold, PiSwapBold, PiArrowClockwiseBold, PiMusicNotesSimpleBold, PiGlobeBold, PiLockBold, PiEyeBold, PiEyeSlashBold } from 'react-icons/pi';
 import { api } from '../shared/api.js';
 import { Avatar, Btn, Chips, Empty, IconBtn, Spin, oops, sheet, toast, tryIt, useInfinite } from '../shared/ui.jsx';
 import { buzz, cx, mmss, n } from '../shared/util.js';
@@ -20,6 +20,15 @@ export function Cover({ s, size = 48, on, children }) { const [a, b] = HUES[s.ca
 export const Bars = () => <span className="eq" aria-hidden="true"><i /><i /><i /><i /></span>;
 // under a blink: what is heard, and the way to it
 export function SoundTag({ s }) { if (!s) return null; const on = s.open || s.own === me()?.id, T = on ? 'button' : 'span'; return <T className="sndtag" aria-label={on ? `الصوت: ${s.title}` : undefined} onClick={on ? () => go('sound', { id: s.id }) : undefined}><PiMusicNotesFill /><span className="mq"><span>{s.title}{s.by ? ` · ${s.by}` : ''}</span></span></T>; }
+
+// The name of the sound on the picture itself, where whoever took it has put it. A touch opens the sound. spots: { sound: [x, y, size, turn] }, or 0 there: it is heard and its
+// name is not shown. Without either (older than this) the name stands under the blink, as it did. cover: the picture fills its frame; still: nothing to be touched here
+export const spotAt = ([x, y, s, r]) => ({ '--x': x, '--y': y, '--s': s, '--r': `${r}rad` });
+export function Spots({ s, cover = true, still }) {
+  const q = s.sound && s.spots?.sound; if (!q) return null; const x = s.sound, on = !still && (x.open || x.own === me()?.id), T = on ? 'button' : 'span';
+  return <div className={cx('sndnames', !cover && 'whole')}><T className="sndname" style={spotAt(q)} aria-label={on ? `الصوت: ${x.title}` : undefined} onClick={on ? (e) => { e.stopPropagation(); go('sound', { id: x.id }); } : undefined}><PiMusicNotesFill /><span>{x.title}</span></T></div>;
+}
+export const under = (s) => (s.spots && 'sound' in s.spots ? null : s.sound); // whose name still stands under the blink
 
 // the last of the buttons beside a blink: what is heard, its cover and bars that move while it sounds. It opens the sound; while all is silent it brings the voice back
 export function Tune({ s, on, loud, setLoud }) {
@@ -52,12 +61,12 @@ function Record({ back, use }) { // the voice, straight into a sound
 }
 
 // Which part of it is heard: the wave is pushed along under a frame that is as long as the picture. h: the player, len: how long the picture is
-export function SoundBar({ s, len, h, film, hush, setHush, onAt, change, drop }) {
+export function SoundBar({ s, len, h, film, hush, setHush, shown, setShown, onAt, change, drop }) {
   const box = useRef(), run = useRef(), tm = useRef(0), touched = useRef(false), [at, setAt] = useState(s.at || 0), [wide, setWide] = useState(0), [drew, setDrew] = useState(null), span = Math.min(len, s.secs), frame = wide * 0.62, left = wide * 0.19, px = frame / Math.max(0.5, len), all = s.secs * px, most = Math.max(0, s.secs - len);
   useLayoutEffect(() => { setWide(box.current.clientWidth); }, []); useLayoutEffect(() => { if (wide) box.current.scrollLeft = (s.at || 0) * px; }, [wide, s.id]);
   useEffect(() => { let on = true; setDrew(null); if (!s.wave?.length) waveFor(s).then((x) => on && setDrew(x)).catch(() => {}); return () => { on = false; }; }, [s.id]);
   useEffect(() => { let id; const f = () => { const p = h.current, x = p ? (p.t - (s.at || 0)) / Math.max(0.5, len) : 0; if (run.current) run.current.style.transform = `scaleX(${Math.max(0, Math.min(1, x))})`; id = requestAnimationFrame(f); }; f(); return () => cancelAnimationFrame(id); }, [s.at, len]);
   const scroll = (e) => { const x = Math.min(most, Math.max(0, e.currentTarget.scrollLeft / px)); setAt(x); clearTimeout(tm.current); if (!touched.current) return; tm.current = setTimeout(() => { touched.current = false; buzz('notch'); onAt(Math.round(x * 100) / 100); }, 170); }, w = s.wave?.length ? s.wave : drew || Array(60).fill(40), k = Math.max(8, Math.min(420, Math.round(all / 5)));
-  return <div className="cutbar sndbar"><div className="sndbar-t"><Cover s={s} size={40}><Bars /></Cover><span className="snd-t"><b>{s.title}</b><small>{most > 0 ? <span dir="ltr">{mmss(at)} – {mmss(at + span)}</span> : s.by}</small></span>{film && <IconBtn label={hush ? 'تشغيل صوت الفيديو' : 'كتم صوت الفيديو'} cls={cx(hush && 'on')} onClick={() => setHush(!hush)}>{hush ? <PiSpeakerSlashBold /> : <PiSpeakerHighBold />}</IconBtn>}<IconBtn label="تغيير الصوت" onClick={change}><PiSwapBold /></IconBtn><IconBtn label="حذف الصوت" onClick={drop}><PiTrashBold /></IconBtn></div>
+  return <div className="cutbar sndbar"><div className="sndbar-t"><Cover s={s} size={40}><Bars /></Cover><span className="snd-t"><b>{s.title}</b><small>{most > 0 ? <span dir="ltr">{mmss(at)} – {mmss(at + span)}</span> : s.by}</small></span>{film && <IconBtn label={hush ? 'تشغيل صوت الفيديو' : 'كتم صوت الفيديو'} cls={cx(hush && 'on')} onClick={() => setHush(!hush)}>{hush ? <PiSpeakerSlashBold /> : <PiSpeakerHighBold />}</IconBtn>}<IconBtn label={shown ? 'إخفاء اسم الصوت' : 'إظهار اسم الصوت'} cls={cx(!shown && 'on')} onClick={() => setShown(!shown)}>{shown ? <PiEyeBold /> : <PiEyeSlashBold />}</IconBtn><IconBtn label="تغيير الصوت" onClick={change}><PiSwapBold /></IconBtn><IconBtn label="حذف الصوت" onClick={drop}><PiTrashBold /></IconBtn></div>
     <div className="sndwave"><div className={cx('sndscroll', most <= 0 && 'fixed')} dir="ltr" ref={box} onPointerDown={() => { touched.current = true; }} onWheel={() => { touched.current = true; }} onScroll={scroll}><div className="sndall" style={{ width: left + Math.max(all, frame) + (wide - left - frame), paddingLeft: left }}><span style={{ width: all }}>{Array.from({ length: k }, (_, i) => <i key={i} style={{ height: `${10 + w[Math.min(w.length - 1, Math.floor((i / k) * w.length))] * (0.62 + ((i * 7919) % 97) / 260) * 0.9}%` }} />)}</span></div></div><b className="sndframe" style={{ left, width: frame }}><u ref={run} /></b></div>{most > 0 && <small>اسحب الموجة واختر المقطع</small>}</div>;
 }

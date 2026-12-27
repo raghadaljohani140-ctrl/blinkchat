@@ -12,6 +12,7 @@ import { S } from '../lib/settings.js';
 import { between, gapOf } from '../lib/adserver.js';
 import { fine, learn, odds, tagsIn, watchedPoints } from '../lib/taste.js';
 import { brief, find as findSound, isOpen, keepVoice, partSound, soundView, useOf, used, wasUnder } from '../lib/sounds.js';
+import { spotsIn, spotsOut } from '../lib/spots.js';
 import * as talk from '../lib/talk.js';
 import { LIFE, ROW, among, pool, stale, trend } from '../lib/pool.js';
 import { ten, watched } from '../lib/ten.js';
@@ -43,7 +44,7 @@ media.allow('memory', (u, ref) => !!one('SELECT 1 FROM memories WHERE id=? AND u
 
 export function storyView(s, me) {
   const mine = s.user === me, p = s.place && one('SELECT id,name,logo,cover,verified,owner FROM places WHERE id=?', s.place);
-  return { id: s.id, user: card(user(s.user)), kind: s.kind, media: media.info(s.media), fx: s.fx || undefined, overlay: s.overlay || undefined, caption: s.caption || undefined, sound: brief(s.sound, s.sound_at, s.sound_in), audience: mine ? s.audience : undefined, also: (mine && s.also) || undefined,
+  return { id: s.id, user: card(user(s.user)), kind: s.kind, media: media.info(s.media), fx: s.fx || undefined, overlay: s.overlay || undefined, caption: s.caption || undefined, sound: brief(s.sound, s.sound_at, s.sound_in), spots: spotsOut(s.spots), audience: mine ? s.audience : undefined, also: (mine && s.also) || undefined,
     place: p ? { id: p.id, name: p.name, logo: p.logo || p.cover, own: p.owner === s.user } : undefined, secs: s.secs, at: s.created_at, exp: s.expires_at || undefined, keep: !s.expires_at || undefined, pin: s.pin || undefined, public: s.audience === 'public' || undefined, solo: !among(s, now()) || undefined, wide: s.audience === 'followers' || undefined,
     views: s.views, likes: s.likes, comments: s.comments, shares: s.shares, reposts: s.reposts, passed: s.audience === 'public' && !!one('SELECT 1 FROM reposts WHERE story=? AND user=?', s.id, me) || undefined, talk: !!s.comments_on, news: (s.comments > 0 && !!s.comments_on && s.audience === 'public' && talk.fresh(s.id, me)) || undefined, boosted: mine && s.boosted_until > now() ? s.boosted_until : undefined, refused: (mine && s.refused) || undefined, prize: prizeOf(s),
     liked: !!one('SELECT 1 FROM story_likes WHERE story=? AND user=?', s.id, me), seen: mine || !!one('SELECT 1 FROM story_views WHERE story=? AND user=?', s.id, me) };
@@ -58,7 +59,7 @@ const openNow = (sql, id) => { const s = S().app.open && one(`SELECT * FROM stor
 media.allowGuest('story', (ref) => !!openNow('id', ref)); media.allowGuest('sound', (ref) => !!openNow('sound', ref));
 export function forGuest(id) {
   const s = openNow('id', id), m = s && media.info(s.media); if (!m) return null;
-  return { kind: 'story', user: card(user(s.user)), text: s.caption, prize: prizeOf(s), media: m, fx: s.fx || undefined, overlay: s.overlay || undefined, sound: brief(s.sound, s.sound_at, s.sound_in), pic: m.thumb || m.kind === 'image' ? `/media/${m.id}${m.thumb ? '/thumb' : ''}` : undefined };
+  return { kind: 'story', user: card(user(s.user)), text: s.caption, prize: prizeOf(s), media: m, fx: s.fx || undefined, overlay: s.overlay || undefined, sound: brief(s.sound, s.sound_at, s.sound_in), spots: spotsOut(s.spots), pic: m.thumb || m.kind === 'image' ? `/media/${m.id}${m.thumb ? '/thumb' : ''}` : undefined };
 }
 POST('/api/stories', { flag: 'stories', limit: [40, 3600] }, async (c) => {
   const b = c.body, f = media.take(c, b.media, ['image', 'video']), o = media.take(c, b.overlay, ['image'], { optional: true });
@@ -70,8 +71,8 @@ POST('/api/stories', { flag: 'stories', limit: [40, 3600] }, async (c) => {
   if (b.place) { const p = one("SELECT * FROM places WHERE id=? AND state='live'", int(b.place, 1, 1e12)); if (!p) notFound('المكان غير موجود'); place = p.id; }
   const snd = useOf(c, b.sound), t = now(), caption = text(b.caption, 200, { name: 'التعليق', open: true });
   const id = tx(() => {
-    const id = Number(run('INSERT INTO stories(user,kind,media,fx,overlay,caption,search,audience,place,secs,created_at,expires_at,comments_on,sound,sound_at,sound_in,wide,also,refused) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      c.me, f.kind, f.id, fxRule(c.user, b.fx), o?.id || null, caption, fold(caption), audience, place, f.kind === 'video' ? Math.max(1, f.secs || 1) : snd ? 10 : 6, t, audience === 'public' ? null : t + LIFE, b.talk === false || prefs(c.user).story.comments === 'off' ? 0 : 1, snd?.id ?? null, snd?.at || 0, f.kind === 'video' ? snd?.inside || 0 : 0, audience === 'followers' || also === 'followers' ? 1 : 0, also, refused).lastInsertRowid); // wide: it is in the trend. Whoever ticked «بلينك» and «عام» finds it in both
+    const id = Number(run('INSERT INTO stories(user,kind,media,fx,overlay,caption,search,audience,place,secs,created_at,expires_at,comments_on,sound,sound_at,sound_in,wide,also,refused,spots) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      c.me, f.kind, f.id, fxRule(c.user, b.fx), o?.id || null, caption, fold(caption), audience, place, f.kind === 'video' ? Math.max(1, f.secs || 1) : snd ? 10 : 6, t, audience === 'public' ? null : t + LIFE, b.talk === false || prefs(c.user).story.comments === 'off' ? 0 : 1, snd?.id ?? null, snd?.at || 0, f.kind === 'video' ? snd?.inside || 0 : 0, audience === 'followers' || also === 'followers' ? 1 : 0, also, refused, spotsIn(b.spots, snd)).lastInsertRowid); // wide: it is in the trend. Whoever ticked «بلينك» and «عام» finds it in both
     stale(); used(c, snd, ['public', 'followers'].includes(audience), b.voice); media.link(f.id, 'story', id); if (o) media.link(o.id, 'story', id); for (const [tag, word] of tagsIn(caption)) run('INSERT INTO story_tags(story,tag,word) VALUES(?,?,?)', id, tag, word);
     return id;
   });
@@ -277,19 +278,19 @@ DEL('/api/stories/:id', (c) => { const s = find(c); if (s.user !== c.me) denied(
 
 // ---- memories: my own photos, kept until I delete them, up to the space of my plan
 export const quota = (u) => (isPlus(u) ? S().plus.plusMb : S().plus.freeMb) * 1048576;
-function keepIn(uid, x) { const id = Number(run('INSERT INTO memories(user,kind,media,fx,overlay,caption,created_at,sound,sound_at,sound_in) VALUES(?,?,?,?,?,?,?,?,?,?)', uid, x.kind, x.media, x.fx || '', x.overlay || null, x.caption || '', x.at || now(), x.sound || null, x.sound_at || 0, x.sound_in || 0).lastInsertRowid); media.link(x.media, 'memory', id); if (x.overlay) media.link(x.overlay, 'memory', id); return id; }
+function keepIn(uid, x) { const id = Number(run('INSERT INTO memories(user,kind,media,fx,overlay,caption,created_at,sound,sound_at,sound_in,spots) VALUES(?,?,?,?,?,?,?,?,?,?,?)', uid, x.kind, x.media, x.fx || '', x.overlay || null, x.caption || '', x.at || now(), x.sound || null, x.sound_at || 0, x.sound_in || 0, x.spots || '').lastInsertRowid); media.link(x.media, 'memory', id); if (x.overlay) media.link(x.overlay, 'memory', id); return id; }
 function toMemories(s) {
   const u = user(s.user); if (!u || u.demo || !prefs(u).story.autosave || one('SELECT 1 FROM memories WHERE user=? AND media=?', s.user, s.media)) return;
   const size = one('SELECT size FROM media WHERE id=?', s.media)?.size; if (!size || media.usage(s.user) + size > quota(u)) return;
   keepIn(s.user, { ...s, at: s.created_at });
 }
-const memView = (m) => ({ id: m.id, kind: m.kind, media: media.info(m.media), fx: m.fx || undefined, overlay: m.overlay || undefined, caption: m.caption || undefined, sound: brief(m.sound, m.sound_at, m.sound_in), at: m.created_at });
+const memView = (m) => ({ id: m.id, kind: m.kind, media: media.info(m.media), fx: m.fx || undefined, overlay: m.overlay || undefined, caption: m.caption || undefined, sound: brief(m.sound, m.sound_at, m.sound_in), spots: spotsOut(m.spots), at: m.created_at });
 GET('/api/memories', (c) => { const rows = all('SELECT * FROM memories WHERE user=? AND id<? ORDER BY created_at DESC, id DESC LIMIT 60', c.me, int(c.query.before, 1, 1e15, 1e15)); return { list: rows.map(memView), more: rows.length === 60, used: media.usage(c.me), quota: quota(c.user) }; });
 POST('/api/memories', { limit: [60, 600] }, (c) => {
   const f = media.take(c, c.body.media, ['image', 'video']), o = media.take(c, c.body.overlay, ['image'], { optional: true });
   if (media.usage(c.me) + f.size > quota(c.user)) fail(402, isPlus(c.user) ? 'full' : 'plus', isPlus(c.user) ? 'مساحة الذكريات ممتلئة، احذف القديم' : 'مساحة الذكريات ممتلئة. احذف القديم أو كبّرها مع PLUS.');
   const snd = useOf(c, c.body.sound), had = one('SELECT * FROM memories WHERE user=? AND media=?', c.me, f.id); if (had) return { memory: memView(had) };
-  return { memory: memView(one('SELECT * FROM memories WHERE id=?', keepIn(c.me, { kind: f.kind, media: f.id, fx: fxRule(c.user, c.body.fx), overlay: o?.id, caption: text(c.body.caption, 200), sound: snd?.id, sound_at: snd?.at, sound_in: f.kind === 'video' ? snd?.inside : 0 }))) };
+  return { memory: memView(one('SELECT * FROM memories WHERE id=?', keepIn(c.me, { kind: f.kind, media: f.id, fx: fxRule(c.user, c.body.fx), overlay: o?.id, caption: text(c.body.caption, 200), sound: snd?.id, sound_at: snd?.at, sound_in: f.kind === 'video' ? snd?.inside : 0, spots: spotsIn(c.body.spots, snd) }))) };
 });
 DEL('/api/memories/:id', (c) => { const m = one('SELECT * FROM memories WHERE id=? AND user=?', int(c.params.id, 1, 1e12), c.me); if (!m) notFound(); media.unlink('memory', m.id); run('DELETE FROM memories WHERE id=?', m.id); return { ok: true }; });
 // a memory can be sent or published again without uploading it twice
