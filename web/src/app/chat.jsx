@@ -6,6 +6,7 @@ import { Arrow, Avatar, Back, IconBtn, Name, Spin, ask, keyed, oops, pick, sheet
 import { LammaCard } from './lamma.jsx';
 import { CAT1, ago, cityName, clock, copy, cx, date, mmss, plural, uid, ymd } from '../shared/util.js';
 import { choose, send as sendFile, sendImage } from '../shared/picture.js';
+import { starts } from '../shared/start.js';
 import { sendFilm } from './cut.jsx';
 import { bus, loadChats, me as me_, setOpenConv, useMe } from './state.js';
 import { usePeek } from './peek.js';
@@ -92,7 +93,7 @@ export function SnapView({ list, active }) {
   usePeek(active && !!s, 's' + s?.id, (film) => api(`/api/snaps/${s.id}/shot`, { film })); useEffect(() => { if (!s?.secs || !rdy || s.media.kind === 'video' || !active) return undefined; const t0 = Date.now(), k = setInterval(() => { const x = (Date.now() - t0) / 1000 / s.secs; setT(x); if (x >= 1) { clearInterval(k); nx.current(); } }, 60); return () => clearInterval(k); }, [s, rdy, active]);
   return <div className="stage-w snapv" onPointerDown={() => { own.current = true; }} onClick={() => own.current && next()} onContextMenu={(e) => e.preventDefault()}>{!s ? <Spin big /> : <div className="stage"><Shot m={s.media} k={s.k} fx={s.fx} overlay={s.overlay} sound={s.sound} cover={!wide(s.media)} play={active} onReady={() => setR(true)} onTime={setT} onEnd={next} /><Spots s={s} cover={!wide(s.media)} still />{!rdy && <div className="center abs"><Spin big /></div>}<div className="s-top"><div className="s-head"><span className="s-who"><Avatar u={s.from} s={36} ring="gold" /><span><b>{s.from.name}</b><small>{ago(s.at)}</small></span></span><span className="ringt" style={{ '--t': s.secs || s.media.kind === 'video' ? 1 - t : 1 }}>{s.secs ? Math.max(1, Math.ceil(s.secs * (1 - t))) : s.media.kind === 'video' ? '' : '∞'}</span></div></div>{list.length > 1 && <span className="snapn">{i + 1} / {list.length}</span>}</div>}</div>;
 }
-export const Photo = ({ m, conv, active }) => { useEsc(back); usePeek(active && !!conv, 'c' + conv, (film) => api(`/api/chats/${conv}/shot`, { film })); return <div className="lightbox" onClick={(e) => e.target.tagName !== 'VIDEO' && back()}><IconBtn label="إغلاق" onClick={back}><PiXBold /></IconBtn>{m.kind === 'video' ? <video src={media(m.id)} controls autoPlay={active} playsInline /> : <img src={media(m.id)} alt="" />}</div>; };
+export const Photo = ({ m, conv, active }) => { useEsc(back); usePeek(active && !!conv, 'c' + conv, (film) => api(`/api/chats/${conv}/shot`, { film })); return <div className="lightbox" onClick={(e) => e.target.tagName !== 'VIDEO' && back()}><IconBtn label="إغلاق" onClick={back}><PiXBold /></IconBtn>{m.kind === 'video' ? <video ref={active ? starts : undefined} src={media(m.id)} controls playsInline /> : <img src={media(m.id)} alt="" />}</div>; };
 
 // ---- voice notes
 let playing = null;

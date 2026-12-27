@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { PiWifiSlashBold, PiWrenchBold, PiDeviceMobileBold, PiBellBold, PiEnvelopeBold, PiXBold, PiExportBold, PiPlusSquareBold, PiArrowClockwiseBold } from 'react-icons/pi';
 import { Btn, Empty, Face, IconBtn, Layers, Logo, closeSheets, oops, sheet, toast } from '../shared/ui.jsx';
 import { cx, isIOS, keep, native, standalone } from '../shared/util.js';
+import '../shared/start.js';
 import { app, boot, bus, paint, unreadChats } from './state.js';
 import { api } from '../shared/api.js';
 import { Pager, Stack, go, home, nav, openLink, tab } from './nav.jsx';

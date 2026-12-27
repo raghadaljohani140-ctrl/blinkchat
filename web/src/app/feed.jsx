@@ -3,6 +3,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PiArrowClockwiseBold, PiDotsThreeBold, PiEyeFill, PiHeartFill, PiImageBrokenBold, PiMapPinFill, PiPlayFill, PiSpeakerHighFill, PiSpeakerSlashFill, PiWifiSlashBold } from 'react-icons/pi';
 import { api, media, mediaOf, noLine } from '../shared/api.js';
+import { justBegan } from '../shared/start.js';
 import { createStore } from '../shared/store.js';
 import { Avatar, Btn, Name, Spin, oops, sheetsOpen, toast, useHold, useSheetsOpen } from '../shared/ui.jsx';
 import { buzz, ago, cx, n, native, uid } from '../shared/util.js';
@@ -59,7 +60,7 @@ const Blink = memo(function Blink({ s, k: mark, on, near, away, got, drop, over,
   const time = (v) => { const x = w.current; if (v < x.was - 0.5) x.rounds++; x.was = v; x.best = Math.max(x.best, v); setT(v); }, again = () => { setLost(false); setB(true); setTurn((x) => x + 1); }; useEffect(() => { if (net && lost) again(); }, [net]); // the connection is back
   const menu = () => blinkMenu(s, { mine, change: (p) => tell(s.id, p), drop: () => drop(s.id), less: true, hush: heard && snd ? () => loud.set({ on: false }) : undefined });
   const love = (e) => { const r = e.currentTarget.getBoundingClientRect(), h = { k: uid(), x: e.clientX - r.left, y: e.clientY - r.top }; setH((l) => [...l.slice(-4), h]); setTimeout(() => setH((l) => l.filter((y) => y.k !== h.k)), 900); if (s.liked) buzz(); else likeStory(s); };
-  const tap = (e) => { if (e.timeStamp - last.current < 300) { last.current = 0; clearTimeout(tick.current); love(e); return; } last.current = e.timeStamp; clearTimeout(tick.current); tick.current = setTimeout(() => setStill((v) => !v), 300); }; // one tap stops it, two like it
+  const tap = (e) => { if (justBegan()) return; if (e.timeStamp - last.current < 300) { last.current = 0; clearTimeout(tick.current); love(e); return; } last.current = e.timeStamp; clearTimeout(tick.current); tick.current = setTimeout(() => setStill((v) => !v), 300); }; // one tap stops it, two like it
   const hold = useHold(menu, tap), play = on && !still, next = (e) => onward(mark, e);
   useEffect(() => { if (!play || busy || over || (video && !lost)) return undefined; const k = setTimeout(next, lost ? 5000 : 1000 * Math.min(15, Math.max(PIC, s.sound?.secs || 0))); return () => clearTimeout(k); }, [play, busy, over, lost]); // a picture stays for a while, and what does not open holds nobody up
   return <div className="stage-w fb"><div className={cx('stage', s.prize && 'framed')}><Under m={s.media} fx={s.fx} /><Shot key={turn} m={s.media} fx={s.fx} overlay={s.overlay} sound={s.sound} cover={!wide(s.media)} play={play} near={near} away={away} loop={over} onEnd={next} muted={!snd} ok={() => setLost(true)} onReady={() => { setB(false); got(mark); }} onTime={time} />
