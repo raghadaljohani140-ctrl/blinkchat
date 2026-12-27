@@ -3,7 +3,7 @@
 // of all that. In a browser it begins with the next touch, and wears a sign for that long (.shot:has(> video[data-wait]) in styles/stage.css).
 import { native } from './util.js';
 
-const P = HTMLMediaElement.prototype, play = P.play, pause = P.pause, wanted = new WeakSet(), refused = (e) => e?.name === 'NotAllowedError'; let held = [], asked = 0;
+const P = HTMLMediaElement.prototype, play = P.play, pause = P.pause, wanted = new WeakSet(), refused = (e) => e?.name === 'NotAllowedError'; let held = [], asked = 0, by = -1e4;
 const sign = (v, on) => v.toggleAttribute('data-wait', !!on), ask = () => { if (asked) return; asked = setTimeout(() => { asked = 0; }, 900); native.vid('wake'); }; // it knows no such thing, and says so: that is the answer
 function begin() {
   const l = held; held = []; for (const h of l) {
@@ -21,4 +21,6 @@ P.pause = function () { wanted.delete(this); return pause.call(this); };
 export const starts = (v) => { v?.play().catch((e) => { if (refused(e) && wanted.has(v)) hold(v).catch(() => {}); }); };
 
 if (native?.vid && window.__blink) { const said = window.__blink; window.__blink = (id, x) => { clearTimeout(asked); asked = 0; if (held.length) begin(); said(id, x); }; }
-for (const t of ['click', 'touchend', 'keydown']) window.addEventListener(t, () => { if (held.length) begin(); }, true);
+for (const t of ['click', 'touchend', 'keydown']) window.addEventListener(t, () => { if (held.length) { by = performance.now(); begin(); } }, true);
+/** It was this touch that began a video: then it means nothing else. */
+export const justBegan = () => performance.now() - by < 700;
