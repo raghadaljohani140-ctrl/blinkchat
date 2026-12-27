@@ -19,6 +19,10 @@ export function skin(d, o) {
   x.lineCap = 'round'; UP.forEach((l) => { const q = l.map(at); x.save(); x.filter = 'blur(1px)'; curve(x, q, false); x.strokeStyle = rgb(o.lash || [34, 20, 16], 0.96); x.lineWidth = o.liner ?? 9; x.stroke(); x.restore(); }); DOWN.forEach((l) => { const q = l.map(at); x.save(); x.filter = 'blur(1.6px)'; curve(x, q, false); x.strokeStyle = rgb(blend(s, [70, 26, 22], 0.6), 0.6); x.lineWidth = 4; x.stroke(); x.restore(); });
   return c;
 }
+/** a skin without anything on it */
+export const plain = (col, n = 1536) => { const c = board(n, n), x = c.getContext('2d'); x.fillStyle = col; x.fillRect(0, 0, n, n); return c; };
+/** short hairs on the pictures of the skin. sets: [{ list: from fuzz(), col, a }] */
+export function hairs(boards, sets) { for (const { list, col, a = 0.8 } of sets) { const k = hex(col), tones = [0.55, 0.8, 1.05, 1.5].map((m, i) => rgb(i === 3 ? blend(k, [190, 140, 110], 0.22) : k.map((v) => v * m), i === 3 ? a * 0.55 : a)); boards.forEach((c, b) => { const x = c.getContext('2d'), S = c.width; tones.forEach((t, i) => { x.beginPath(); for (const [g, u, v, du, dv, w, s] of list) { if (g !== b || Math.floor(s * 4) !== i) continue; const X = u * S, Y = (1 - v) * S, dx = du * S, dy = -dv * S, l = Math.hypot(dx, dy) || 1, h = Math.max(0.55, (w * S) / 2), nx = (-dy / l) * h, ny = (dx / l) * h; x.moveTo(X + nx, Y + ny); x.quadraticCurveTo(X + dx * 0.5 + nx * 0.9, Y + dy * 0.5 + ny * 0.9, X + dx, Y + dy); x.quadraticCurveTo(X + dx * 0.5 - nx * 0.9, Y + dy * 0.5 - ny * 0.9, X - nx, Y - ny); x.closePath(); } x.fillStyle = t; x.fill(); }); }); } }
 const rgbHex = (c) => '#' + c.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');
 /** the eye: seen from the front, the iris in the middle */
 export function eye(col = '#4a2c17') {
