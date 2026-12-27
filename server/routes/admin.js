@@ -28,6 +28,7 @@ import { checkKey, readKey } from '../lib/apns.js';
 import { demoState } from '../demo.js';
 import { answer, hello, helloPic, host, tell } from '../lib/host.js';
 import { aiOn, decide, facts, numbers, tryKey } from '../lib/robot.js';
+import { opinion, waits } from '../lib/guard.js';
 import { dropComment } from '../lib/talk.js';
 import * as store from '../lib/store.js';
 
@@ -55,7 +56,7 @@ export const revenue = (from, to) => {
 };
 export function waiting() {
   return { places: val("SELECT COUNT(*) FROM places WHERE state='pending' AND source<>'merchant'"), merchants: val("SELECT COUNT(*) FROM merchants WHERE state='pending'"), docs: val("SELECT COUNT(*) FROM merchants WHERE doc_state='pending'"), ads: val("SELECT COUNT(*) FROM ads WHERE state='review'"),
-    reports: val("SELECT COUNT(*) FROM reports WHERE state='open'"), tickets: val("SELECT COUNT(*) FROM tickets WHERE state='open'"), earn: val("SELECT (SELECT COUNT(*) FROM earners WHERE state='ask')+(SELECT COUNT(*) FROM earn_months WHERE state='wait')+(SELECT COUNT(*) FROM payouts WHERE state='pending')"), prizes: val("SELECT COUNT(*) FROM prize_cards WHERE state IN ('found','claimed')"), payments: val("SELECT COUNT(*) FROM payments WHERE state='pending'"), names: val("SELECT COUNT(*) FROM name_requests WHERE state='pending'") };
+    guard: waits(), reports: val("SELECT COUNT(*) FROM reports WHERE state='open'"), tickets: val("SELECT COUNT(*) FROM tickets WHERE state='open'"), earn: val("SELECT (SELECT COUNT(*) FROM earners WHERE state='ask')+(SELECT COUNT(*) FROM earn_months WHERE state='wait')+(SELECT COUNT(*) FROM payouts WHERE state='pending')"), prizes: val("SELECT COUNT(*) FROM prize_cards WHERE state IN ('found','claimed')"), payments: val("SELECT COUNT(*) FROM payments WHERE state='pending'"), names: val("SELECT COUNT(*) FROM name_requests WHERE state='pending'") };
 }
 const sysLoad = () => {
   const mem = (() => { try { const m = fs.readFileSync('/sys/fs/cgroup/memory.max', 'utf8').trim(), u = Number(fs.readFileSync('/sys/fs/cgroup/memory.current', 'utf8')); if (m !== 'max') return { used: u, total: Number(m) }; } catch { /* not in a container */ } return { used: os.totalmem() - os.freemem(), total: os.totalmem() }; })();
@@ -215,7 +216,7 @@ GET('/api/admin/content', { admin: 'content' }, (c) => { const p = page(c, 36), 
 DEL('/api/admin/content/:id', { admin: 'content' }, (c) => { const s = one('SELECT * FROM stories WHERE id=?', int(c.params.id, 1, 1e12)); if (!s) notFound(); const why = text(c.body.why, 200); unwatched(s); strike(s.user); dropStory(s); note(s.user, 'system', { title: 'حذفت الإدارة إحدى بلينكساتك', body: why, link: '/settings/account' }); audit(c, 'content.delete', s.id, why); return { ok: true }; });
 
 // ---- reports: the supervisor sees only what was reported, never a person's other chats
-GET('/api/admin/reports', { admin: 'reports' }, (c) => { const p = page(c), f = oneOf(c.query.f || 'open', ['open', 'closed'], 'open'); return paged(all(`SELECT * FROM reports WHERE state${f === 'open' ? "='open'" : "<>'open'"} ORDER BY id DESC LIMIT ? OFFSET ?`, p.size + 1, p.off).map((r) => { const x = json(r.copy, {}); return { id: r.id, kind: r.kind, ref: r.ref, reason: r.reason, details: r.details, copy: { ...x, files: undefined }, files: (x.files || []).map(media.info).filter(Boolean), reporter: card(user(r.reporter)), about: r.about ? { ...card(user(r.about)), state: user(r.about)?.state, reports: val('SELECT COUNT(*) FROM reports WHERE about=?', r.about) } : null, state: r.state, action: r.action, at: r.created_at, doneAt: r.handled_at, by: r.handled_by ? user(r.handled_by)?.name : undefined }; }), p.size); });
+GET('/api/admin/reports', { admin: 'reports' }, (c) => { const p = page(c), f = oneOf(c.query.f || 'open', ['open', 'closed'], 'open'); return paged(all(`SELECT * FROM reports WHERE state${f === 'open' ? "='open'" : "<>'open'"} ORDER BY id DESC LIMIT ? OFFSET ?`, p.size + 1, p.off).map((r) => { const x = json(r.copy, {}); return { id: r.id, kind: r.kind, ref: r.ref, reason: r.reason, details: r.details, copy: { ...x, files: undefined }, files: (x.files || []).map(media.info).filter(Boolean), reporter: card(user(r.reporter)), about: r.about ? { ...card(user(r.about)), state: user(r.about)?.state, reports: val('SELECT COUNT(*) FROM reports WHERE about=?', r.about) } : null, ai: opinion('report', r.id), state: r.state, action: r.action, at: r.created_at, doneAt: r.handled_at, by: r.handled_by ? user(r.handled_by)?.name : undefined }; }), p.size); });
 export function removeReported(kind, ref) {
   if (kind === 'story') { const s = one('SELECT * FROM stories WHERE id=?', ref); if (s) { unwatched(s); strike(s.user); dropStory(s); } }
   if (kind === 'comment') dropComment(ref);

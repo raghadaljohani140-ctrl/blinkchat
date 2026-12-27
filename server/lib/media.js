@@ -195,11 +195,12 @@ export const unlinkOne = (media, scope, ref) => run('DELETE FROM media_refs WHER
 export function relink(media, scope, ref) { unlink(scope, ref); link(media, scope, ref); }
 
 // a picture as it is, for the one who reads what people write to the team
-export function bytes(id, most) { const m = one('SELECT mime,size,kind FROM media WHERE id=?', id); if (m?.kind !== 'image' || m.size > most || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(m.mime)) return null; try { return { mime: m.mime, data: fs.readFileSync(fileOf(id)) }; } catch { return null; } }
+/** small: its small preview will do, and of a video there is nothing else */
+export function bytes(id, most, small) { const m = one('SELECT mime,size,kind FROM media WHERE id=?', id); if (m && small) { try { const data = fs.readFileSync(fileOf(id, true)); if (data.length > 60) return { mime: data[0] === 0x89 ? 'image/png' : 'image/jpeg', data }; } catch { /* there is none */ } } if (m?.kind !== 'image' || m.size > most || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(m.mime)) return null; try { return { mime: m.mime, data: fs.readFileSync(fileOf(id)) }; } catch { return null; } }
 export const onDisk = (id) => !!id && (fs.existsSync(fileOf(id)) || !!one('SELECT away FROM media WHERE id=?', id)?.away);
 export function removeFile(id) { store.gone(id); for (const t of [false, true]) fs.rmSync(fileOf(id, t), { force: true }); run('DELETE FROM media WHERE id=?', id); }
 // a use disappears with the thing that used the file, however that thing was deleted
-const HOME = { lamma: 'lamma_shots', sound: 'sounds', msg: 'messages', story: 'stories', memory: 'memories', place: 'places', review: 'reviews', offer: 'offers', ad: 'ads', ticket: 'tickets', report: 'reports', group: 'convs', avatar: 'users', cover: 'users', wall: 'users' };
+const HOME = { lamma: 'lamma_shots', sound: 'sounds', msg: 'messages', story: 'stories', memory: 'memories', place: 'places', review: 'reviews', offer: 'offers', ad: 'ads', ticket: 'tickets', report: 'reports', check: 'checks', group: 'convs', avatar: 'users', cover: 'users', wall: 'users' };
 export function tidy() { for (const [scope, table] of Object.entries(HOME)) run(`DELETE FROM media_refs WHERE scope=? AND ref NOT IN (SELECT id FROM ${table})`, scope); }
 export function sweep() {
   tidy();

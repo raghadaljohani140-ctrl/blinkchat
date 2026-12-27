@@ -29,7 +29,9 @@ import './routes/admin.js';
 import './routes/earn.js';
 import './routes/prize.js';
 import './routes/lamma.js';
+import './routes/guard.js';
 import { startJobs } from './jobs.js';
+import { resume } from './lib/guard.js';
 
 load(); plant();
 const PUB = path.join(ROOT, 'public');
@@ -98,7 +100,7 @@ if (cmd) { console.error('setup-code | owner-code | backup | push-test | reviewe
 clearHalfUploads();
 try { if (hostUp()) hello(owner().id); } catch (e) { log('ERROR hello', e?.stack || e); } // the owner has what everybody finds after signing up
 const server = createServer();
-server.listen(cfg.port, cfg.host, () => { log(`BLINKCHAT ${VERSION} listening on ${cfg.host}:${cfg.port}`); startJobs(); });
+server.listen(cfg.port, cfg.host, () => { log(`BLINKCHAT ${VERSION} listening on ${cfg.host}:${cfg.port}`); startJobs(); resume(); });
 let stopping = false;
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { if (stopping) return; stopping = true; log('stopping'); closeAll(); server.close(() => { try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); db.close(); } catch { /* closing anyway */ } process.exit(0); }); server.closeIdleConnections(); setTimeout(() => process.exit(0), 8000).unref(); });
 process.on('unhandledRejection', (e) => log('REJECTION', e?.stack || e));

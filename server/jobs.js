@@ -7,6 +7,7 @@ import { rollAds } from './lib/adserver.js';
 import { closeStreaks } from './lib/people.js';
 import { sweep } from './lib/media.js';
 import { sweepSounds } from './lib/sounds.js';
+import { sweepChecks } from './lib/guard.js';
 import { listBackups, makeBackup } from './lib/backup.js';
 import { refreshDemo } from './demo.js';
 import { streaksTonight } from './lib/notify.js';
@@ -28,6 +29,7 @@ const jobs = [
   [HOUR, 'stars', () => earnTime()],
   [10 * 60e3, 'prizes', () => prizeTime()],
   [HOUR, 'sounds nobody uses', () => sweepSounds()],
+  [6 * HOUR, 'old checks', () => sweepChecks()],
   [HOUR, 'files nobody uses', () => sweep()],
   [Number(process.env.STORE_EVERY_MS || 5e3), 'files to the store', () => store.work()],
   [HOUR, 'samples', () => refreshDemo()],

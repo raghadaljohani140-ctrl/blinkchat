@@ -21,7 +21,7 @@ GET('/api/sounds/:id', { flag: 'stories' }, (c) => { const s = find(c.params.id,
 // one's own: a recording, a file of the phone, or the voice of a video of theirs (story) that the server could not take out itself, because they want it saved (keep)
 POST('/api/sounds', { flag: 'stories', limit: [40, 3600] }, (c) => {
   const b = c.body, f = media.take(c, b.media, ['audio']), secs = num(b.secs ?? f.secs, 0.3, 600, 0), title = text(b.title, 60, { name: 'اسم الصوت', open: true }) || 'صوت أصلي'; if (!secs) fail(400, 'bad_input', 'التسجيل غير صالح');
-  const st = b.story ? one('SELECT * FROM stories WHERE id=? AND user=?', int(b.story, 1, 1e12), c.me) : null; if (b.story && !st) notFound(); if (st && !b.keep) fail(409, 'ask', 'احفظ الصوت من خيارات المقطع'); if (st && one('SELECT 1 FROM sounds WHERE from_story=?', st.id)) fail(409, 'exists', 'الصوت موجود');
+  const st = b.story ? one('SELECT * FROM stories WHERE id=? AND user=?', int(b.story, 1, 1e12), c.me) : null; if (b.story && !st) notFound(); if (st?.state === 'held') fail(409, 'held', 'المقطع قيد المراجعة'); if (st && !b.keep) fail(409, 'ask', 'احفظ الصوت من خيارات المقطع'); if (st && one('SELECT 1 FROM sounds WHERE from_story=?', st.id)) fail(409, 'exists', 'الصوت موجود');
   const id = Number(run('INSERT INTO sounds(media,owner,title,search,secs,wave,open,from_story,created_at) VALUES(?,?,?,?,?,?,?,?,?)', f.id, c.me, title, fold(title), secs, wave(b.wave), st && ['public', 'followers'].includes(st.audience) && c.user.open ? 1 : 0, st?.id ?? null, now()).lastInsertRowid);
   media.link(f.id, 'sound', id); if (st && !st.sound) run('UPDATE stories SET sound=?, sound_in=1 WHERE id=?', id, st.id); return { sound: soundView(one('SELECT * FROM sounds WHERE id=?', id), c.me) };
 });

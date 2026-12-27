@@ -19,6 +19,7 @@ import { PlacePick } from './placepick.jsx';
 import { pickSound } from './sounds.jsx';
 import { ownVoice, useTune } from './tune.js';
 import { AUD, Refusal, unfit } from './acts.jsx';
+import { sheetOf } from './sheet.js';
 import { faceEye, faceKit, dropKit } from './face.js';
 import { LOOKS, faceOf, inTurn } from './facelist.js';
 import { LensRow } from './faces.jsx';
@@ -170,8 +171,9 @@ export function Send({ r, to, place, onBack, done, tabbed }) {
 export async function queue(j) {
   const show = (p) => app.set({ sending: { p } }); show(0.02);
   try {
+    if (app.get().config?.guard && !j.sheet && [j.audience, j.also].some((k) => k === 'public' || k === 'followers')) j.sheet = sheetOf(j.r).then((b) => send(b, 'image')).then((m) => m.id, () => undefined); // while the clip itself is on its way
     if (!j.media) { const { r } = j; j.media = (await send(r.blob, r.kind, { w: r.w, h: r.h, secs: r.secs, thumb: r.thumb || (r.canvas && (await small(r.canvas))), onProgress: (p) => show(0.03 + p * 0.82) })).id; } if (j.r.overlay && !j.overlay) j.overlay = (await send(j.r.overlay, 'image')).id; show(0.92);
-    const base = { media: j.media, overlay: j.overlay, fx: j.r.kind === 'video' ? j.r.fx || '' : '', sound: j.r.sound, spots: j.r.spots }; if ((j.users.length || j.chats.length) && !j.sent) { await api('/api/snaps', { ...base, users: j.users, chats: j.chats, mode: j.mode, secs: j.r.kind === 'image' ? j.secs : 0 }); j.sent = true; } if (j.audience && !j.told) { const { story, voice } = await api('/api/stories', { ...base, audience: j.audience, also: j.also || undefined, caption: j.caption, voice: j.r.hush ? false : j.voice, name: j.name, place: j.place }); j.told = true; j.no = story.refused; if (voice === 'ask') ownVoice(j.r.blob, story.id, j.name).catch(oops); else if (voice === 'none') toast('المقطع دون صوت', 'bad'); } if (j.memory) await api('/api/memories', { ...base, caption: j.caption }).catch(() => {});
-    if (j.r.look) api('/api/looks', { k: j.r.look }).catch(() => {}); app.set({ sending: null }); const where = j.audience === 'public' ? 'تم النشر في «بلينك»' : 'تم نشر البلينكس'; if (j.no) toast(j.sent || j.also ? 'أُرسلت إلى البقية، ورُفضت من «بلينك»' : `رُفضت من «بلينك»: ${j.no === 'photo' ? 'لا تُنشر الصور فيه' : 'المقطع قصير'}`, 'no'); else toast(j.sent && j.told ? `أُرسلت اللقطة و${where}` : j.sent ? 'أُرسلت اللقطة' : where); forgetAll(); loadChats(); bus.emit('story', {});
+    const base = { media: j.media, overlay: j.overlay, fx: j.r.kind === 'video' ? j.r.fx || '' : '', sound: j.r.sound, spots: j.r.spots }; if ((j.users.length || j.chats.length) && !j.sent) { await api('/api/snaps', { ...base, users: j.users, chats: j.chats, mode: j.mode, secs: j.r.kind === 'image' ? j.secs : 0 }); j.sent = true; } if (j.audience && !j.told) { const { story, voice } = await api('/api/stories', { ...base, sheet: await j.sheet, audience: j.audience, also: j.also || undefined, caption: j.caption, voice: j.r.hush ? false : j.voice, name: j.name, place: j.place }); j.told = true; j.no = story.refused; j.soon = !!story.check; if (voice === 'ask') ownVoice(j.r.blob, story.id, j.name).catch(oops); else if (voice === 'none') toast('المقطع دون صوت', 'bad'); } if (j.memory) await api('/api/memories', { ...base, caption: j.caption }).catch(() => {});
+    if (j.r.look) api('/api/looks', { k: j.r.look }).catch(() => {}); app.set({ sending: null }); const where = j.audience === 'public' ? 'تم النشر في «بلينك»' : 'تم نشر البلينكس'; if (j.no) toast(j.sent || j.also ? 'أُرسلت إلى البقية، ورُفضت من «بلينك»' : `رُفضت من «بلينك»: ${j.no === 'photo' ? 'لا تُنشر الصور فيه' : 'المقطع قصير'}`, 'no'); else toast(j.soon ? 'وصل، ويظهر للناس بعد لحظات' : j.sent && j.told ? `أُرسلت اللقطة و${where}` : j.sent ? 'أُرسلت اللقطة' : where); forgetAll(); loadChats(); bus.emit('story', {});
   } catch (e) { app.set({ sending: { bad: e.message, again: () => queue(j) } }); }
 }

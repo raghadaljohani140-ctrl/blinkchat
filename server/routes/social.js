@@ -7,6 +7,7 @@ import { list as noteList, note, unread } from '../lib/notify.js';
 import { checkEndpoint, push } from '../lib/push.js';
 import { lastApns } from '../lib/apns.js';
 import { delivered, dm, post } from '../lib/chat.js';
+import * as guard from '../lib/guard.js';
 import * as media from '../lib/media.js';
 import { canSee } from './stories.js';
 import { form, host } from '../lib/host.js';
@@ -205,13 +206,20 @@ export function evidence(kind, ref, me) {
   if (kind === 'shot') { const s = one("SELECT s.*, l.name FROM lamma_shots s JOIN lammas l ON l.id=s.lamma AND l.opened IS NOT NULL JOIN lamma_people p ON p.lamma=s.lamma AND p.user=? AND p.state='in' WHERE s.id=?", me, ref); return pick(s, s?.user, [s?.media, s?.overlay], { text: `«${s?.name}»` }); }
   return null;
 }
+// what Claude thinks of it stands beside the report. What is before everybody, and plainly not allowed, does not wait for that: it is looked at again, unseen meanwhile
+guard.teach('report', {
+  quiet: true,
+  read(r) { const x = one('SELECT * FROM reports WHERE id=?', r.ref); if (!x) return null; const copy = json(x.copy, {}); return { text: ['caption', 'text', 'name', 'username', 'bio', 'title', 'about', 'url'].map((k) => copy[k]).filter(Boolean).join('\n'), pics: (copy.files || []).slice(0, 3), hint: `Somebody reported this (${x.kind}), saying: ${x.reason}${x.details ? `, «${x.details.slice(0, 200)}»` : ''}. Judge the thing itself.` }; },
+  hide(r) { const x = one('SELECT * FROM reports WHERE id=?', r.ref), again = { held: true, what: { told: true } }; if (x?.kind === 'comment') guard.look('comment', x.ref, x.about, again); if (x?.kind === 'story' && one("SELECT 1 FROM stories WHERE id=? AND state='live' AND (audience='public' OR (audience='followers' AND wide=1))", x.ref)) guard.look('story', x.ref, x.about, again); },
+  show() {}, drop() {},
+});
 POST('/api/reports', { limit: [30, 3600] }, (c) => {
   const kind = oneOf(c.body.kind, ['user', 'story', 'comment', 'message', 'place', 'review', 'ad', 'shot', 'sound']), ref = int(c.body.ref, 1, 1e12), e = evidence(kind, ref, c.me);
   if (!e) notFound('المحتوى غير موجود');
   if (one("SELECT 1 FROM reports WHERE reporter=? AND kind=? AND ref=? AND state='open'", c.me, kind, ref)) return { ok: true, again: true };
   const id = Number(run('INSERT INTO reports(reporter,kind,ref,about,reason,details,copy,created_at) VALUES(?,?,?,?,?,?,?,?)', c.me, kind, ref, e.about || null, oneOf(c.body.reason, REASONS), text(c.body.details, 500, { lines: true }), JSON.stringify({ ...e.copy, files: e.files }), now()).lastInsertRowid);
   for (const f of e.files) media.link(f, 'report', id);
-  const o = owner(); if (o) emit(o.id, 'admin', { what: 'report' });
+  const o = owner(); if (o) emit(o.id, 'admin', { what: 'report' }); guard.look('report', id, e.about || 0);
   return { ok: true, id };
 });
 GET('/api/reports', (c) => ({ list: all('SELECT id,kind,reason,state,action,created_at at,handled_at FROM reports WHERE reporter=? ORDER BY id DESC LIMIT 50', c.me) }));

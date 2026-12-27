@@ -97,13 +97,14 @@ function why(st, t) {
   if (st === 401) return 'المفتاح غير صحيح أو انلغى. انسخه من جديد.'; if (st === 403) return 'المفتاح ما عنده صلاحية على هذا النموذج.'; if (st === 404) return 'النموذج غير متاح لهذا المفتاح.';
   if (st === 429) return 'الطلبات كثيرة الحين عند Anthropic. جرّب بعد دقيقة.'; if (st >= 500) return 'خدمة Anthropic مضغوطة الحين. جرّب بعد شوي.'; return `رفضت Anthropic الطلب (${st}).`;
 }
-async function call(body, signal) {
+/** One question to Claude. purse: the counter that its price goes to, in millionths of a dollar (lib/guard.js has one of its own) */
+export async function call(body, signal, purse = 'ai_micro') {
   const r = S().robot; let res; const stop = AbortSignal.timeout(cfg.claudeMs);
   try { res = await fetch(cfg.claude, { method: 'POST', signal: signal ? AbortSignal.any([signal, stop]) : stop, headers: { 'x-api-key': r.key, 'anthropic-version': '2026-10-21', 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
   catch (e) { if (signal?.aborted) throw e; throw Object.assign(new Error('ما قدرنا نوصل لخدمة Anthropic'), { say: 'ما قدرنا نوصل لخدمة Anthropic من السيرفر.' }); }
   const t = await res.text(); let j = null; try { j = JSON.parse(t); } catch { /* not theirs */ }
   if (!res.ok || !j) throw Object.assign(new Error(`claude ${res.status} ${t.slice(0, 300)}`), { st: res.status, say: why(res.status, t), odd: res.status === 400 && !/workspace|credit|billing|usage limits/i.test(t) });
-  const u = j.usage || {}, micro = Math.ceil((u.input_tokens || 0) * PRICE.in + (u.cache_creation_input_tokens || 0) * PRICE.wrote + (u.cache_read_input_tokens || 0) * PRICE.read + (u.output_tokens || 0) * PRICE.out); count('ai_micro', micro, dayOf()); last = now();
+  const u = j.usage || {}, micro = Math.ceil((u.input_tokens || 0) * PRICE.in + (u.cache_creation_input_tokens || 0) * PRICE.wrote + (u.cache_read_input_tokens || 0) * PRICE.read + (u.output_tokens || 0) * PRICE.out); count(purse, micro, dayOf()); j.micro = micro; if (purse === 'ai_micro') last = now();
   return j;
 }
 const tidy = (s) => String(s || '').replace(/\*\*|__|^#+\s*/gm, '').replace(/^\s*[*•]\s+/gm, '- ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1500);

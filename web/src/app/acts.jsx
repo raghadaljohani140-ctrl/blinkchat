@@ -1,6 +1,7 @@
 // What can be done with a blink, the same wherever it is shown; every place that shows it hears of the change («blink» on the bus)
+import { useEffect, useState } from 'react';
 import { EN } from '../shared/lang.js';
-import { PiChatSlashBold, PiChatTextBold, PiDownloadSimpleBold, PiEyeBold, PiEyeSlashBold, PiFlagBold, PiGlobeBold, PiLinkSimpleBold, PiLockBold, PiMusicNotesPlusBold, PiPushPinBold, PiRocketLaunchBold, PiSpeakerSlashBold, PiStarBold, PiTimerBold, PiTrashBold, PiUserBold, PiUsersThreeBold, PiVideoCameraBold } from 'react-icons/pi';
+import { PiChatSlashBold, PiChatTextBold, PiClockBold, PiDownloadSimpleBold, PiEyeBold, PiEyeSlashBold, PiFlagBold, PiGlobeBold, PiHeartBold, PiLinkSimpleBold, PiLockBold, PiMusicNotesPlusBold, PiProhibitBold, PiPushPinBold, PiRocketLaunchBold, PiSpeakerSlashBold, PiStarBold, PiTimerBold, PiTrashBold, PiUserBold, PiUsersThreeBold, PiVideoCameraBold } from 'react-icons/pi';
 import { api, del, put } from '../shared/api.js';
 import { Face, ask, forgetAll, oops, pick, tryIt } from '../shared/ui.jsx';
 import { buzz, cx, plural } from '../shared/util.js';
@@ -26,6 +27,13 @@ export function Refusal({ k, secs, after }) {
   const of = rule()?.secs || 0, want = of ? `${secsOf(of)} وأكثر` : '', has = secs ? Math.max(1, Math.floor(secs)) : 0, mine = has ? `مقطعك ${secsOf(has)}` : 'المقطع قصير', ring = k === 'short' && has && of;
   const [head, more] = k === 'photo' ? ['لا تُنشر الصور هنا', `يلزم مقطع مدته ${want || 'فيديو'}`] : [mine, `يلزم ${want}`], why = k === 'photo' ? `لا تُنشر الصور فيه${want && `، يلزم مقطع مدته ${want}`}` : `${mine}${want && `، ويلزم ${want}`}`;
   return <div className={cx('refusal', after && 'after')}>{ring ? <svg className="r-ring" viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="16" /><circle className="on" cx="19" cy="19" r="16" strokeDasharray={`${(100.5 * Math.min(1, secs / of)).toFixed(1)} 101`} /><text x="19" y="24.5">{has}</text></svg> : <i className="r-ic">{k === 'photo' ? <PiVideoCameraBold /> : <PiTimerBold />}</i>}<span><b>{after ? 'مرفوض من «بلينك»' : head}</b><small>{after ? why : more}</small></span></div>;
+}
+// What is looked at before others see it, or was kept back (server/lib/guard.js): said to its maker alone, on its card and where it is open
+export const Mark = ({ s }) => (s.refused ? <em className="nogo"><PiProhibitBold />مرفوض</em> : s.check ? <em className="nogo">{s.check.no ? <PiProhibitBold /> : <PiClockBold />}{s.check.no ? 'لم يُنشر' : 'قيد المراجعة'}</em> : null);
+const WHY = { sex: 'محتوى جنسي أو عُري', child: 'إساءة إلى صغار السن', violence: 'عنف أو دم', threat: 'تهديد أو ابتزاز أو تحرش', hate: 'كراهية أو عنصرية', insult: 'سب أو إساءة', terror: 'ترويج للإرهاب', drugs: 'مخدرات أو ممنوعات', gambling: 'قمار', fraud: 'احتيال', private: 'صور أو معلومات خاصة بشخص', law: 'مخالفة للأنظمة', spam: 'إعلانات مزعجة', refused: 'محتوى ممنوع' };
+export function Checked({ s, change }) {
+  const c = s.check; useEffect(() => bus.on('story', () => api(`/api/stories/${s.id}`).then((r) => change({ check: r.story.check }), () => {})), []); /* the answer may come while it is being watched */ const [asked, set] = useState(!!c.asked), kind = c.cat === 'self', ask_ = () => tryIt(async () => { await api(`/api/checks/${c.id}/ask`, {}); set(true); }, 'وصل طلبك إلى فريق بلينك');
+  return <div className="refusal after checked"><i className="r-ic">{!c.no ? <PiClockBold /> : kind ? <PiHeartBold /> : <PiProhibitBold />}</i><span><b>{!c.no ? 'قيد المراجعة' : kind ? 'نتمنى أن تكون بخير' : 'لم يُنشر'}</b><small>{!c.no ? 'يظهر للناس بعدها' : kind ? 'كلّم شخصًا قريبًا تثق به، أو اتصل بالرقم 937 في أي وقت' : WHY[c.cat] || WHY.law}</small></span>{c.no && c.id && <button className="askagain" disabled={asked} onClick={ask_} onPointerDown={(e) => e.stopPropagation()}>{asked ? 'طُلبت المراجعة' : 'طلب مراجعة'}</button>}</div>;
 }
 // The sound of a video of mine is nobody's to use until I save it: under my name, and it stays when the video is gone
 export async function saveVoice(s, change) {

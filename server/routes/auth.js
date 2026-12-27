@@ -21,6 +21,8 @@ import { hello, host, hostUp } from '../lib/host.js';
 import { most } from '../lib/looks.js';
 import { VERSION, cfg } from '../config.js';
 import { LIFE, ROW } from '../lib/pool.js';
+import { face } from '../lib/faces.js';
+import { on as guarded } from '../lib/guard.js';
 
 
 // my story as it lies in my circle at the top of the app
@@ -35,7 +37,7 @@ export function meView(u) {
 }
 export function publicConfig() {
   const s = S();
-  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, blink: s.blink, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, app: { ios: s.app.ios, links: !!s.apple.teamId }, pay: s.pay.iban ? s.pay : null, earn: s.earn.on || undefined, prizes: told(), looks: most(), mail: mailOn(), pushKey: publicKey,
+  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, blink: s.blink, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, app: { ios: s.app.ios, links: !!s.apple.teamId }, pay: s.pay.iban ? s.pay : null, earn: s.earn.on || undefined, guard: guarded() || undefined, prizes: told(), looks: most(), mail: mailOn(), pushKey: publicKey,
     ready: !!owner(), ice: undefined };
 }
 const passRule = (p) => { if (typeof p !== 'string' || [...p].length < 8) bad('كلمة المرور 8 أحرف على الأقل'); if (p.length > 200) bad('كلمة المرور طويلة'); if (/^(\d)\1+$|^12345678|^password/i.test(p)) bad('كلمة المرور سهلة. اختر كلمة أصعب'); return p; };
@@ -81,7 +83,7 @@ POST('/api/auth/register', { auth: false, flag: 'signup', limit: [60, 3600] }, a
   });
   count('signup', 1, dayOf());
   try { hello(uid); } catch (e) { log('ERROR hello', e?.stack || e); } // an account is made whether or not somebody greets it
-  startSession(c, uid);
+  startSession(c, uid); face({ id: uid }, { name, username: user(uid).username });
   return { user: meView(user(uid)) };
 });
 
@@ -206,7 +208,7 @@ PATCH('/api/me', async (c) => {
   }
   if (set.name) set.search = fold(`${set.name} ${u.username}`);
   const keys = Object.keys(set);
-  if (keys.length) run(`UPDATE users SET ${keys.map((k) => k + '=?').join(', ')} WHERE id=?`, ...keys.map((k) => set[k]), c.me);
+  if (keys.length) run(`UPDATE users SET ${keys.map((k) => k + '=?').join(', ')} WHERE id=?`, ...keys.map((k) => set[k]), c.me); face(u, set);
   if (set.open && !u.open) run("INSERT OR IGNORE INTO follows(user,target,created_at) SELECT asked_by,?1,created_at FROM friends WHERE (a=?1 OR b=?1) AND state='pending' AND asked_by<>?1", c.me); // whoever added me while my page was closed follows me now that it is open, as they would today (social.js)
   return { user: meView(user(c.me)) };
 });
@@ -235,7 +237,7 @@ PATCH('/api/me/username', { limit: [6, 3600] }, (c) => {
   tx(() => {
     run('UPDATE users SET username=?, ukey=?, search=? WHERE id=?', r.name, r.name, fold(`${c.user.name} ${r.name}`), c.me);
     run('DELETE FROM names WHERE ukey=?', r.name);
-    run("INSERT INTO audit(admin,action,target,details,ip,created_at) VALUES(?,'me.username',?,?,?,?)", c.me, r.name, c.user.username, c.ip, now());
+    run("INSERT INTO audit(admin,action,target,details,ip,created_at) VALUES(?,'me.username',?,?,?,?)", c.me, r.name, c.user.username, c.ip, now()); setImmediate(() => face(c.user, { username: r.name }));
   });
   return { user: meView(user(c.me)) };
 });
