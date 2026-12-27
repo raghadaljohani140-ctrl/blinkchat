@@ -8,7 +8,7 @@ import { app, bus, lamBar, lammaNews, unreadChats, useMe } from './state.js';
 import { back, go, nav, tab } from './nav.jsx';
 import { appCam } from './lens.js';
 import { pullDown } from './move.js';
-import { useTune } from './tune.js';
+import { soon, useTune, warm } from './tune.js';
 
 // One low line: friends and notices, the page's name, search and my own page. It goes up with the page and comes back with the first pull down.
 export const face = (l) => l.find((s) => !s.seen) || l.at(-1); // the picture that stands for somebody's stories: the first new one, or the last
@@ -41,16 +41,17 @@ const held = new Map(); export const unpack = (u) => { let h = held.get(u); if (
 export function useGot() { const [, tick] = useState(0), s = useRef(null), [put] = useState(() => (k) => { if (!s.current.has(k)) { s.current.add(k); tick((x) => x + 1); } }); s.current ||= new Set(); return { has: (k) => s.current.has(k), put }; }
 // near: it comes next. iOS fetches nothing of a video but its length until it plays, so this one is set going unheard and stopped at its first picture: then it is there at a touch.
 // false: not yet, and nothing of it is asked for, so that the one before it has the network to itself
-export function Shot({ m, fx, overlay, sound, k, ok, near, away, play = true, loop, muted: quiet, onEnd, onTime, onReady, big = true, cover = true }) {
-  const talking = app.use((s) => !!s.call), muted = quiet || talking, /* nothing speaks between two who are on the phone */ v = useRef(), film = m.kind === 'video', [lost, setLost] = useState(false), begun = useRef(false), to = useMemo(() => (k ? `${media(m.id)}?k=${k}` : lost ? media(m.id) : mediaOf(m)), [m.id, k, lost]), src = (begun.current ||= play || near !== false) ? to : undefined, over = overlay && (typeof overlay === 'string' ? media(overlay) : media(overlay.id) + `?k=${overlay.k}`), hush = !!muted || (!!sound && !sound.in);
+// still: only held for a while. away: the person has gone on (or how long, in thousandths of a second, until nothing more is seen of it)
+export function Shot({ m, fx, overlay, sound, k, ok, near, away, play = true, still = false, loop, muted: quiet, onEnd, onTime, onReady, big = true, cover = true }) {
+  const talking = app.use((s) => !!s.call), muted = quiet || talking, /* nothing speaks between two who are on the phone */ v = useRef(), film = m.kind === 'video', [lost, setLost] = useState(false), begun = useRef(false), to = useMemo(() => (k ? `${media(m.id)}?k=${k}` : lost ? media(m.id) : mediaOf(m)), [m.id, k, lost]), src = (begun.current ||= play || near !== false) ? to : undefined, over = overlay && (typeof overlay === 'string' ? media(overlay) : media(overlay.id) + `?k=${overlay.k}`), hush = !!muted || (!!sound && !sound.in), quietRef = useRef(hush), gone = useRef(false); quietRef.current = hush;
   useEffect(() => {
-    const e = v.current; if (!e || !src) return undefined; if (play) { e.muted = hush; e.play?.().catch(() => { e.muted = true; e.play().catch(() => {}); }); return undefined; }
+    const e = v.current; if (!e || !src) return undefined; if (play) { let now = false; const loud = soon(() => { now = true; e.muted = quietRef.current; if (e.paused) e.play?.().catch(() => { e.muted = true; e.play().catch(() => {}); }); }); if (!now) { e.muted = true; e.play?.().catch(() => {}); } return loud; } /* the picture moves at once, its sound follows */
     if (!near || e.readyState > 1) { e.pause?.(); return undefined; } let on = true; const off = () => { on = false; e.removeEventListener('playing', stop); }, stop = () => { if (!on) return; off(); e.pause(); if (e.currentTime > 0.1) e.currentTime = 0; };
     e.muted = true; e.addEventListener('playing', stop); e.play?.().catch(off); return off;
-  }, [play, src, near]); useTune(sound, { on: play, muted, v: film ? v : undefined }); // a sound in place of the video's own (in: 0), beside it (2), or already inside it (1)
+  }, [play, src, near]); useTune(sound, { on: play || still, still, muted, v: film ? v : undefined }); useEffect(() => { if (near && !play && sound && sound.in !== 1) warm(sound); }, [near]); // a sound in place of the video's own (in: 0), beside it (2), or already inside it (1)
   useEffect(() => { const e = v.current; return () => { if (e) { e.pause(); e.removeAttribute('src'); e.load(); } }; }, []); // out of the page it would go on holding its line to the server, and the phone's memory, until somebody clears up
   useEffect(() => { const e = v.current; if (loop && play && e?.ended) e.play?.().catch(() => {}); }, [loop]); // it had come to its end already
-  useEffect(() => { if (!away) return undefined; const t = setTimeout(() => { const e = v.current; if (e?.currentTime > 0.1) e.currentTime = 0; }, 450); return () => clearTimeout(t); }, [away]); // the person has gone on: whoever comes back to it sees it from its beginning
+  useEffect(() => { const e = v.current, first = () => { if (e?.currentTime > 0.05) e.currentTime = 0; }; if (!away) { if (gone.current) first(); gone.current = false; return undefined; } gone.current = true; const t = setTimeout(first, away === true ? 450 : away); return () => clearTimeout(t); }, [!!away]); // whoever comes back to it sees it from its beginning, however quickly
   const fail = () => { if (!k && !lost && src !== media(m.id)) { setLost(true); return; } ok?.(false); onReady?.(); }; // an address that has run out: asked for again, the usual way
   return <div className={cx('shot', cover && 'cover')}>{film ? <video ref={v} src={src} playsInline loop={loop} muted={hush} style={{ filter: fxCss(fx) }} onEnded={onEnd && ((e) => onEnd(e.currentTarget))} onLoadedData={onReady} onTimeUpdate={(e) => onTime?.(Math.min(1, e.target.currentTime / (Number.isFinite(e.target.duration) && e.target.duration ? e.target.duration : m.secs || 1)))} onError={fail} /> : <img src={big ? src : media(m.id, true)} alt="" draggable="false" hidden={!src} style={{ filter: fxCss(fx) }} onLoad={onReady} onError={fail} />}{over && <img className="over" src={over} alt="" draggable="false" />}</div>;
 }
