@@ -4,7 +4,7 @@
 // shade: darker and lighter places of the skin.
 import { canvas } from '../shared/picture.js';
 
-const HOME = '/fx/2/', T = 16 / 9, NEAR = 6, SW = 432, SH = 768; // HOME: a new number when anything in that folder changes
+const HOME = '/fx/3/', T = 16 / 9, NEAR = 6, SW = 432, SH = 768; // HOME: a new number when anything in that folder changes
 const RIM = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
 const BONE = [10, 338, 297, 332, 284, 251, 389, 356, 454, 127, 162, 21, 54, 103, 67, 109, 234, 33, 133, 362, 263, 168, 6, 197, 195, 5, 4, 1, 50, 280, 118, 347]; // what no expression moves
 const HOLES = [[33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246], [263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466], [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191]]; // the net leaves the eyes and the mouth open

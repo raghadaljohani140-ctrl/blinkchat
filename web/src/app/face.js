@@ -2,6 +2,7 @@
 import { canvas, cover } from '../shared/picture.js';
 import { painter } from './facegl.js';
 import { maskKit } from './mask.js';
+import { SCENES, place } from './scenes.js';
 
 const HOME = '/face/1/', SIZE = { 'vision.wasm': 13793926, 'face.task': 3758596 }; // a new number when anything in that folder changes: phones keep these files for good
 const POINTS = 478;
@@ -43,7 +44,7 @@ export const known = (p) => { const e = [p[263 * 3] - p[33 * 3], p[263 * 3 + 1] 
 
 // ---- the picture on the screen: a canvas over the element that plays the camera, with the look on it
 export function faceEye({ sorry, lost, note } = {}) {
-  let cv = null, art = null, tools = null, filter = null, worn = null, v = null, turn = 0, held = [], faces = [], big = true, cost = 0, count = 0, failed = 0, W = 1080, H = 1920;
+  let cv = null, art = null, tools = null, filter = null, worn = null, play = null, since = 0, front = false, v = null, turn = 0, held = [], faces = [], big = true, cost = 0, count = 0, failed = 0, W = 1080, H = 1920;
   const size = (on) => { W = on || !big ? 720 : 1080; H = (W * 16) / 9; };
   const find = (t) => {
     const w = v.videoWidth, h = v.videoHeight, [cx, cy, cw, ch] = art.crop(), t0 = performance.now(); if (cost > 48 && count % 2 && faces.length) { count++; return; } // a slow phone looks at every second picture
@@ -53,17 +54,19 @@ export function faceEye({ sorry, lost, note } = {}) {
       let s = free.filter((q) => q.near(p) < gap(p, 234, 454) * 0.8).sort((a, b) => a.near(p) - b.near(p))[0]; if (s) free.splice(free.indexOf(s), 1); else held.push((s = steady())); faces.push(known(s.go(p, t))); });
     held = held.filter((q) => t - q.at() < 700);
   };
-  const paint = (t = performance.now()) => { if (!v?.videoWidth || !art || art.lost()) return false; art.size(W, H); art.take(v, v.videoWidth, v.videoHeight, !!filter?.look); if (filter) find(t); art.draw(filter ? faces : [], filter, worn); return true; };
+  const turned = () => front && !!play?.words, draw = (t) => { art.draw(filter ? faces : [], filter, worn); if (!play) return; const f = faces.reduce((a, b) => (a && a.w >= b.w ? a : b), null), m = turned(); if (f && !since) since = t; art.scene(f ? play.frame(place(f, m), (t - since) / 1000) : [], m); }, show = () => cv?.classList.toggle('plain', turned());
+  const paint = (t = performance.now()) => { if (!v?.videoWidth || !art || art.lost()) return false; art.size(W, H); art.take(v, v.videoWidth, v.videoHeight, !!filter?.look); if (filter) find(t); draw(t); return true; };
   const run = (my) => {
     let last = 0, idle = 0; const step = () => { if (my !== turn) return; if (art.lost()) { turn++; lost?.(); return; } const t = performance.now(); if (!v.requestVideoFrameCallback && t - last < 27) { again(); return; } last = t; idle = 0; try { paint(t); } catch (e) { turn++; sorry?.(e); return; } if (big && cost > 34 && count > 40) { big = false; if (W > 720) size(); } again(); };
     const again = () => { if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(step); else requestAnimationFrame(step); }, dog = setInterval(() => { if (my !== turn) clearInterval(dog); else if (++idle > 2 && v.readyState >= 2 && !document.hidden) { idle = 0; step(); } }, 300); again(); // some phones forget to say that there is a new picture
   };
   return {
-    on(canvas, video, kit) { if (cv === canvas && art?.lost()) { lost?.(); return; } if (cv !== canvas) { art?.end(); cv = canvas; art = painter(cv); if (!art) throw new Error('جوالك ما يدعم الفلاتر'); } v = video; tools = kit; failed = 0; size(); held = []; faces = []; cv.info = this.info; /* for the tests: how long it takes to look */ run(++turn); },
+    on(canvas, video, kit) { if (cv === canvas && art?.lost()) { lost?.(); return; } if (cv !== canvas) { art?.end(); cv = canvas; art = painter(cv); if (!art) throw new Error('جوالك ما يدعم الفلاتر'); } v = video; tools = kit; failed = 0; size(); held = []; faces = []; cv.info = this.info; show(); /* for the tests: how long it takes to look */ run(++turn); },
     off() { turn++; v = null; held = []; faces = []; },
-    set(f) { filter = f; worn = null; if (f?.mask) maskKit(f.mask).then((o) => { if (filter === f) worn = o; }, (e) => { if (filter === f) note?.(e); }); },
-    still(w, h, mirror) { if (!art || !v) return null; const a = W, b = H; W = w; H = h; const ok = paint(), c = ok && canvas(w, h); if (c) cover(c.getContext('2d'), cv, w, h, mirror); W = a; H = b; if (ok) { art.size(W, H); art.draw(filter ? faces : [], filter, worn); } return c || null; },
-    film(on) { size(on); return !!art && paint(); }, // a film is recorded at 720 × 1280
+    set(f, she) { if (f === filter) return; filter = f; worn = null; play = f?.scene ? SCENES[f.scene](she) : null; since = 0; show(); if (f?.mask) maskKit(f.mask).then((o) => { if (filter === f) worn = o; }, (e) => { if (filter === f) note?.(e); }); },
+    still(w, h, mirror) { if (!art || !v) return null; const a = W, b = H; W = w; H = h; const ok = paint(), c = ok && canvas(w, h); if (c) cover(c.getContext('2d'), cv, w, h, mirror && !turned()); W = a; H = b; if (ok) { art.size(W, H); draw(performance.now()); } return c || null; },
+    again() { if (play) { play.again(); since = 0; } }, side(s) { front = s === 'user'; show(); }, // the lots are drawn anew; which camera it is
+    film(on) { size(on); if (on) this.again(); return !!art && paint(); }, // a film is recorded at 720 × 1280
     stream: () => cv.captureStream(30), info: () => ({ cost: Math.round(cost * 10) / 10, count, faces: faces.length, W, big }), end() { turn++; art?.end(); art = null; cv = null; },
   };
 }
