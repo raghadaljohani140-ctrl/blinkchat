@@ -219,7 +219,7 @@ function keyOk(k, media, user) {
   const [exp, sig] = String(k || '').split('.');
   return Number(exp) > now() && !!sig && same(sig, hmac(KEY, `${media}|${user}|${exp}`));
 }
-const SHARED = new Set(['avatar', 'cover', 'place', 'review', 'offer', 'ad']);
+const SHARED = new Set(['avatar', 'cover', 'figure', 'place', 'review', 'offer', 'ad']);
 
 // far: this page may load from the store by itself (index.js tells it so), and is sent there
 export async function serve(ctx, thumb, far) {

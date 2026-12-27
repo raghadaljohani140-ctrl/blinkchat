@@ -28,7 +28,7 @@ const won = (id) => { const c = cardOf(id); return c ? { id: c.id, kind: c.kind,
 export function meView(u) {
   const m = one('SELECT state,verified,place,balance,doc_state,note FROM merchants WHERE user=?', u.id);
   return { id: u.id, username: u.username, name: u.name, phone: u.phone, email: u.email, emailOk: !!u.email_ok, phoneOk: !!u.phone_ok, birth: u.birth, gender: u.gender, city: u.city, bio: u.bio, status: u.status, statusAt: u.status_at,
-    avatar: u.avatar, cover: u.cover, look: json(u.character, null), looks: json(u.looks, null), open: !!u.open, verified: !!u.verified, plus: isPlus(u), plusUntil: isPlus(u) ? u.plus_until : 0, score: u.score, prefs: prefs(u), interests: json(u.interests, []),
+    avatar: u.avatar, cover: u.cover, look: json(u.character, null), looks: json(u.looks, null), figure: u.figure || null, open: !!u.open, verified: !!u.verified, plus: isPlus(u), plusUntil: isPlus(u) ? u.plus_until : 0, score: u.score, prefs: prefs(u), interests: json(u.interests, []),
     account: u.account, merchant: m ? { state: m.state, verified: !!m.verified, place: m.place, balance: m.balance, doc: m.doc_state, note: m.note } : null,
     admin: u.admin_role || undefined, perms: u.admin_role ? json(u.admin_perms, []) : undefined, totp: !!u.totp_on, since: u.created_at, counts: counts(u.id), tale: tale(u.id), stars: starsOf(u.id), prize: won(u.id) };
 }
@@ -200,7 +200,7 @@ PATCH('/api/me', async (c) => {
     if (p && one('SELECT 1 FROM users WHERE phone=? AND id<>?', p, c.me)) bad('هذا الرقم مستخدم في حساب ثاني');
     if (p !== u.phone) { set.phone = p; set.phone_ok = 0; }
   }
-  for (const k of ['avatar', 'cover']) if (k in b) {
+  for (const k of ['avatar', 'cover', 'figure']) if (k in b) {
     if (b[k]) { const m = media.take(c, b[k], ['image']); media.relink(m.id, k, c.me); set[k] = m.id; } else { media.unlink(k, c.me); set[k] = null; }
   }
   if (set.name) set.search = fold(`${set.name} ${u.username}`);
@@ -212,7 +212,8 @@ PATCH('/api/me', async (c) => {
 export const INTERESTS = ['coffee', 'food', 'travel', 'cars', 'sports', 'fitness', 'tech', 'games', 'fashion', 'beauty', 'photo', 'camping', 'books', 'music', 'business', 'family'];
 const LOOK = { skin: 6, head: 7, hair: 7, tint: 6, beard: 5, glasses: 4, wear: 6, color: 11, back: 11, mouth: 4 };
 // the person out of drawn pieces (web/src/app/looks.jsx): which pieces, in which colours, drawn out how much. Only the owner of the account gets it back: others see the picture that was made of it
-export function looksRule(v) { if (!['m', 'f'].includes(v?.sex)) bad('اختر رجل أو امرأة'); const o = { sex: v.sex, shape: {} }; for (const k of ['hair', 'beard', 'tash', 'brow', 'hat', 'glass']) o[k] = Math.min(99, Math.max(0, Math.trunc(Number(v[k]) || 0))); for (const k of ['tint', 'btint', 'wtint', 'skin', 'iris', 'cloth', 'ground']) if (/^#[0-9a-f]{6}$/i.test(v[k])) o[k] = v[k].toLowerCase(); for (const k of ['nw', 'nl', 'nt', 'es', 'eg', 'mw', 'fw']) { const x = Number(v.shape?.[k]); if (x) o.shape[k] = +Math.min(1, Math.max(-1, x)).toFixed(2); } return o; }
+export function looksRule(v) { if (!['m', 'f'].includes(v?.sex)) bad('اختر رجل أو امرأة'); const o = { sex: v.sex, shape: {} }; for (const k of ['hair', 'beard', 'tash', 'brow', 'hat', 'glass']) o[k] = Math.min(99, Math.max(0, Math.trunc(Number(v[k]) || 0))); for (const k of ['tint', 'btint', 'wtint', 'skin', 'iris', 'cloth', 'ground']) if (/^#[0-9a-f]{6}$/i.test(v[k])) o[k] = v[k].toLowerCase(); for (const k of ['nw', 'nl', 'nt', 'es', 'eg', 'mw', 'fw', 'bt', 'bw']) { const x = Number(v.shape?.[k]); if (x) o.shape[k] = +Math.min(1, Math.max(-1, x)).toFixed(2); }
+  for (const k of ['full', 'top', 'low', 'over', 'shoe', 'place']) { const x = Math.min(99, Math.max(0, Math.trunc(Number(v[k]) || 0))); if (x) o[k] = x; } for (const k of ['fullc', 'topc', 'lowc', 'overc', 'shoec']) if (/^#[0-9a-f]{6}$/i.test(v[k])) o[k] = v[k].toLowerCase(); if (/^[\w-]{6,64}$/.test(v.pic)) o.pic = v.pic; /* clothes, where they stand, and which picture of the account was made of this figure */ return o; }
 export function lookRule(v) { const o = {}; for (const [k, n] of Object.entries(LOOK)) o[k] = Math.min(n - 1, Math.max(0, Math.trunc(Number(v?.[k]) || 0))); return o; }
 
 // The iPhone app knows the Team ID it was signed with, and our links open in it only once Apple finds that here (index.js, links). It is taken from the owner's own phone, and only while there is none
@@ -312,7 +313,7 @@ export function eraseUser(id) {
     run('DELETE FROM follows WHERE target=?', id); run('DELETE FROM friends WHERE a=? OR b=?', id, id);
     run("UPDATE messages SET body='', media=NULL, meta='{}', deleted=1 WHERE sender=?", id);
     run("UPDATE ads SET state='ended' WHERE owner=?", id); run('UPDATE places SET owner=NULL WHERE owner=?', id); run('DELETE FROM merchants WHERE user=?', id);
-    run("UPDATE users SET state='deleted', deleted_at=?, username=?, ukey=?, name='حساب محذوف', search='', phone=NULL, email=NULL, pass=NULL, birth=NULL, gender=NULL, city='', bio='', status='', avatar=NULL, cover=NULL, character=NULL, looks=NULL, prefs='{}', interests='[]', totp=NULL, totp_on=0, admin_role=NULL WHERE id=?", now(), `deleted-${id}`, `deleted-${id}`, id);
+    run("UPDATE users SET state='deleted', deleted_at=?, username=?, ukey=?, name='حساب محذوف', search='', phone=NULL, email=NULL, pass=NULL, birth=NULL, gender=NULL, city='', bio='', status='', avatar=NULL, cover=NULL, character=NULL, looks=NULL, figure=NULL, prefs='{}', interests='[]', totp=NULL, totp_on=0, admin_role=NULL WHERE id=?", now(), `deleted-${id}`, `deleted-${id}`, id);
     for (const f of files) run('DELETE FROM media_refs WHERE media=?', f);
     run('DELETE FROM sessions WHERE user=?', id); run('DELETE FROM saved WHERE user=?', id);
     for (const p of rated) recount(p.place); for (const s of said) recountTalk(s.story); for (const x of liked) run('UPDATE story_comments SET likes=(SELECT COUNT(*) FROM comment_likes WHERE comment=?1) WHERE id=?1', x.comment);

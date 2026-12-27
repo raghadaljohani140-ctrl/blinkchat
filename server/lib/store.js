@@ -73,7 +73,7 @@ export async function tryOut(x) {
 
 // ---- what goes over: every video but a snap, the pictures of blinks and memories, and the sounds people added
 const FIT = `m.away=0 AND m.owner IS NOT NULL AND m.size>=${cfg.storeMin} AND ((m.kind='video' AND EXISTS (SELECT 1 FROM media_refs r WHERE r.media=m.id AND (r.scope<>'msg' OR EXISTS (SELECT 1 FROM messages x WHERE x.id=r.ref AND x.kind<>'snap'))))
-  OR (m.kind='image' AND EXISTS (SELECT 1 FROM media_refs r WHERE r.media=m.id AND r.scope IN ('story','memory')) AND NOT EXISTS (SELECT 1 FROM media_refs r WHERE r.media=m.id AND r.scope IN ('avatar','cover','ad','place','offer','review')))
+  OR (m.kind='image' AND EXISTS (SELECT 1 FROM media_refs r WHERE r.media=m.id AND r.scope IN ('story','memory')) AND NOT EXISTS (SELECT 1 FROM media_refs r WHERE r.media=m.id AND r.scope IN ('avatar','cover','figure','ad','place','offer','review')))
   OR (m.kind='audio' AND EXISTS (SELECT 1 FROM media_refs r WHERE r.media=m.id AND r.scope='sound')))`;
 const later = (id, ms) => run('INSERT INTO store_todo(id,at) VALUES(?,?) ON CONFLICT(id) DO NOTHING', id, now() + ms);
 export const wanted = (id) => { if (S().store.on) later(id, cfg.storeWait); };                            // a file got a use: looked at soon

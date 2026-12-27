@@ -224,7 +224,7 @@ export function removeReported(kind, ref) {
   if (kind === 'review') { const r = one('SELECT * FROM reviews WHERE id=?', ref); if (r) { media.unlink('review', ref); run('DELETE FROM reviews WHERE id=?', ref); recount(r.place); } }
   if (kind === 'place') run("UPDATE places SET state='rejected' WHERE id=?", ref);
   if (kind === 'ad') run("UPDATE ads SET state='rejected' WHERE id=?", ref);
-  if (kind === 'user') { const u = user(ref); if (u) { media.unlink('avatar', ref); media.unlink('cover', ref); run("UPDATE users SET avatar=NULL, cover=NULL, bio='', status='' WHERE id=?", ref); } }
+  if (kind === 'user') { const u = user(ref); if (u) { media.unlink('avatar', ref); media.unlink('cover', ref); media.unlink('figure', ref); run("UPDATE users SET avatar=NULL, cover=NULL, figure=NULL, bio='', status='' WHERE id=?", ref); } }
 }
 POST('/api/admin/reports/:id', { admin: 'reports' }, (c) => {
   const r = one("SELECT * FROM reports WHERE id=? AND state='open'", int(c.params.id, 1, 1e12)); if (!r) notFound('تمت معالجة البلاغ'); const act = oneOf(c.body.action, ['dismiss', 'remove', 'warn', 'suspend', 'ban']), u = r.about ? alive(r.about) : null, why = text(c.body.why, 200) || 'مخالفة شروط الاستخدام';

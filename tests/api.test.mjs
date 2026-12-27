@@ -77,6 +77,7 @@ test('a sticker is a sign, or a picture of the sender: their own only, seen by b
 test('the figure out of pieces stays with the account: what does not belong in it is left out, and nobody else gets it', async () => {
   const v = { sex: 'm', hair: 2, tint: '#2B1A12', beard: 6, btint: '#2b1a12', tash: 0, brow: 9, wtint: 'url(x)', skin: '#fabca1', iris: '#4a2817', hat: 1e9, glass: -4, cloth: '#ffffff', ground: '#d9c2f8', shape: { nw: 0.333, fw: 7, bad: 1 }, more: 'x' };
   const u = (await a.ok(a.patch('/api/me', { looks: v }))).user; assert.deepEqual(u.looks, { sex: 'm', shape: { nw: 0.33, fw: 1 }, hair: 2, beard: 6, tash: 0, brow: 9, hat: 99, glass: 0, tint: '#2b1a12', btint: '#2b1a12', skin: '#fabca1', iris: '#4a2817', cloth: '#ffffff', ground: '#d9c2f8' });
+  const w = (await a.ok(a.patch('/api/me', { looks: { sex: 'm', full: 2, over: '1', shoe: 6, fullc: '#1F2B47', overc: 'red', place: 3, shape: { bt: 2, bw: -0.5 }, pic: 'abcDEF_123-x' } }))).user.looks; assert.deepEqual([w.full, w.over, w.shoe, w.fullc, w.overc, w.place, w.shape, w.pic, w.top], [2, 1, 6, '#1f2b47', undefined, 3, { bt: 1, bw: -0.5 }, 'abcDEF_123-x', undefined]); // clothes, body and place
   eq((await a.patch('/api/me', { looks: { sex: 'x' } })).status, 400); assert.ok(!JSON.stringify(await b.ok(b.get('/api/people/' + a.id))).includes('btint')); eq((await a.ok(a.patch('/api/me', { looks: null }))).user.looks, null);
 });
 test('snaps open once plus one replay, then never again; streaks count days', async () => {
