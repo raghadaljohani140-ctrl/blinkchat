@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { PiSmileyWinkBold } from 'react-icons/pi';
 import { canvas, toBlob } from '../shared/picture.js';
 import { Spin, oops } from '../shared/ui.jsx';
-import { keep } from '../shared/util.js';
-import { draw, fit } from './looks.jsx';
+import { draw, mine } from './looks.jsx';
 import { go } from './nav.jsx';
 import { useMe } from './state.js';
 
@@ -18,7 +17,7 @@ async function figure(v, [mood, words]) {
   const blob = await toBlob(o, 'image/png'), r = { blob, url: URL.createObjectURL(blob), w: W, h: H, k: [mood, words] }; if (kept.size > 60) kept.clear(); kept.set(k, r); return r;
 }
 export function Figures({ onPick }) {
-  const me = useMe(), v = fit(keep.get('looks', null)), [l, setL] = useState([]); useEffect(() => { if (!me.admin || !v) return undefined; let off = false; (async () => { for (const s of SET) { try { const f = await figure(v, s); if (off) return; setL((x) => [...x, f]); } catch { return; } await new Promise((r) => { setTimeout(r, 0); }); } })(); return () => { off = true; }; }, []);
-  if (!me.admin) return null; if (!v) return <button className="figs none" onClick={() => go('looks')}><PiSmileyWinkBold />سوّ شخصيتك وأرسلها ملصقات</button>;
+  const me = useMe(), v = mine(me), [l, setL] = useState([]); useEffect(() => { if (!v) return undefined; let off = false; setL([]); (async () => { for (const s of SET) { try { const f = await figure(v, s); if (off) return; setL((x) => [...x, f]); } catch { return; } await new Promise((r) => { setTimeout(r, 0); }); } })(); return () => { off = true; }; }, [JSON.stringify(v)]);
+  if (!v) return <button className="figs none" onClick={() => go('looks')}><PiSmileyWinkBold />سوّ شخصيتك وأرسلها ملصقات</button>;
   return <div className="figs">{l.map((f) => <button key={f.url} aria-label={f.k[1] || 'ملصق شخصيتك'} onClick={() => (f.blob ? onPick(f) : oops({ message: 'جرّب مرة ثانية' }))}><img src={f.url} alt="" draggable="false" /></button>)}{l.length < SET.length && <span className="figs-w"><Spin /></span>}</div>;
 }

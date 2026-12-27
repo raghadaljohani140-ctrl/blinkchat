@@ -17,7 +17,7 @@ import { Ads, AdView, AdsMap } from './ads.jsx';
 import { AdReport, MyAd, MyAds, NewAd, Topup } from './myads.jsx';
 import { StoryView } from './story.jsx';
 import { Camera } from './camera.jsx';
-import { EditMe, Follows, Friends, LookMaker, Me, Memories, Stats, User, Crown } from './profile.jsx';
+import { EditMe, Follows, Friends, Me, Memories, Stats, User, Crown } from './profile.jsx';
 import { MapView } from './map.jsx';
 import { AddPlace, MyPlaces, Place, Places } from './places.jsx';
 import { Merchant, Offers, ShopReviews, Store } from './merchant.jsx';
@@ -34,7 +34,7 @@ import { Lamma, LammaShots } from './lamma.jsx';
 import { Looks } from './looks.jsx';
 import { Film } from './film.jsx';
 
-const SCREENS = { chat: Chat, chatinfo: ChatInfo, snap: SnapView, photo: Photo, story: StoryView, camera: Camera, me: Me, user: User, friends: Friends, follows: Follows, editme: EditMe, look: LookMaker, stats: Stats, memories: Memories, map: MapView, places: Places, place: Place, addplace: AddPlace, myplaces: MyPlaces, merchant: Merchant, store: Store, offers: Offers, addoffer: AddOffer, shopreviews: ShopReviews, ad: AdView, adsmap: AdsMap, myads: MyAds, newad: NewAd, myad: MyAd, adreport: AdReport, topup: Topup, plus: Plus, settings: Settings, notes: Notes, search: Search, tag: Tag, liked: Liked, sound: SoundPage, contacts: Contacts, prize: Prize, framed: Framed, lamma: Lamma, lammashot: LammaShots, film: Film, looks: Looks };
+const SCREENS = { chat: Chat, chatinfo: ChatInfo, snap: SnapView, photo: Photo, story: StoryView, camera: Camera, me: Me, user: User, friends: Friends, follows: Follows, editme: EditMe, stats: Stats, memories: Memories, map: MapView, places: Places, place: Place, addplace: AddPlace, myplaces: MyPlaces, merchant: Merchant, store: Store, offers: Offers, addoffer: AddOffer, shopreviews: ShopReviews, ad: AdView, adsmap: AdsMap, myads: MyAds, newad: NewAd, myad: MyAd, adreport: AdReport, topup: Topup, plus: Plus, settings: Settings, notes: Notes, search: Search, tag: Tag, liked: Liked, sound: SoundPage, contacts: Contacts, prize: Prize, framed: Framed, lamma: Lamma, lammashot: LammaShots, film: Film, looks: Looks };
 const PAGES = { explore: memo(Explore), blinks: memo(Blinks), camera: Camera, chats: memo(Chats), ads: memo(Around) };
 // a feature of PLUS was touched without a subscription
 oops.plus = (msg) => sheet((close) => <div className="plusask"><Crown s={110} /><h3>{msg || 'هذه الميزة ضمن BLINKCHAT PLUS'}</h3><Btn cls="gold wide" onClick={() => { closeSheets(); /* the list it was asked from would lie over the page */ go('plus'); }}>شوف مزايا PLUS</Btn><Btn cls="soft wide" onClick={() => close()}>بعدين</Btn></div>);
@@ -71,7 +71,7 @@ function Root() {
   const { me, config, newBuild, chats, unread } = app.use(), left = me ? unreadChats(chats) + (unread || 0) : 0; useEffect(() => native?.badge?.(left), [left]); // the number on the app's icon
   const { stack } = nav.use(), [err, bad] = useState(null), up = me !== undefined || !!err || !!paper; useLayoutEffect(() => { if (up) document.documentElement.classList.remove('start'); }, [up]); // orange until there is something to see
   const was = useRef(location.pathname), start = () => { bad(null); boot().catch(bad); }; useEffect(() => { start(); }, []);
-  useEffect(() => { if (!me || paper) return; const p = first || was.current; first = null; was.current = '/'; nav.set({ stack: [] }); history.replaceState({ d: 0 }, '', '/'); if (p === '/' || /^\/(setup|forgot|admin)/.test(p) || !openLink(p)) tab(home()); if (nav.get().hold) { go('look', { first: true }); nav.set({ hold: false }); } else if (backToBook()) go('contacts'); if (native) pushState(); if (appCam) { appCam('start', { on: home() === 'camera' }); const s = nav.get(); if (s.tab !== 'camera' || s.stack.length) { seeThrough(false); appCam('close'); } } }, [me?.id]);
+  useEffect(() => { if (!me || paper) return; const p = first || was.current; first = null; was.current = '/'; nav.set({ stack: [] }); history.replaceState({ d: 0 }, '', '/'); if (p === '/' || /^\/(setup|forgot|admin)/.test(p) || !openLink(p)) tab(home()); if (nav.get().hold) { go('looks', { first: true }); nav.set({ hold: false }); } else if (backToBook()) go('contacts'); if (native) pushState(); if (appCam) { appCam('start', { on: home() === 'camera' }); const s = nav.get(); if (s.tab !== 'camera' || s.stack.length) { seeThrough(false); appCam('close'); } } }, [me?.id]);
   const shut = !!err || me === null || !!(me && config?.maintenance.on && !me.admin); useEffect(() => { if (shut && appCam) { seeThrough(false); appCam('start', { on: false }); appCam('close'); } }, [shut]); useEffect(() => { native?.ready?.(); }, []); const lead = me?.admin === 'owner' && native?.team && config?.app && !config.app.links; useEffect(() => { if (lead) api('/api/me/team', { team: native.team }).catch(() => {}); }, [lead]); // so that Apple lets our links open in this app (server/index.js)
   useEffect(() => { if (!native?.bar) return undefined; const a = [30, 420].map((t) => setTimeout(clock, t)); return () => a.forEach(clearTimeout); });
   if (paper) return <main className="home"><div className="screen"><header className="bar"><span /><div className="bar-t"><h1>{legalTitle(paper)}</h1></div><span /></header><div className="body pad"><Legal page={paper} /></div></div></main>;

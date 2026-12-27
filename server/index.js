@@ -64,7 +64,7 @@ function site(req, res, url) {
   let p; try { p = decodeURIComponent(url.pathname); } catch { p = '/'; }
   let f = files.get(p), page = false;
   if (!f || p.endsWith('.html')) { if (/\.[a-z0-9]{2,11}$/i.test(p) && !p.startsWith('/u/')) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('404'); } f = files.get(/^\/admin(\/|$)/.test(p) ? '/admin.html' : '/index.html'); page = true; f = told(f); }
-  const h = { 'Content-Type': f.type, ETag: f.tag, 'Cache-Control': page || /^\/(sw\.js|manifest)/.test(p) ? 'no-cache' : /-[A-Z0-9]{8}\.|^\/face\/\d/.test(p) ? 'public, max-age=31536000, immutable' : 'public, max-age=86400', Vary: 'Accept-Encoding' };
+  const h = { 'Content-Type': f.type, ETag: f.tag, 'Cache-Control': page || /^\/(sw\.js|manifest)/.test(p) ? 'no-cache' : /-[A-Z0-9]{8}\.|^\/(face|look)\/\d/.test(p) ? 'public, max-age=31536000, immutable' : 'public, max-age=86400', Vary: 'Accept-Encoding' };
   if (page) h['Content-Security-Policy'] = csp();
   const pv = page && preview(p);
   if (pv) { const b = Buffer.from(f.body.toString('utf8').replace('<title>BLINKCHAT</title>', `<title>${esc(pv.title)}</title>`).replace(/<meta property="og:title"[^>]*>/, `<meta property="og:title" content="${esc(pv.title)}">`).replace(/<meta property="og:description"[^>]*>/, `<meta property="og:description" content="${esc(pv.text)}">`).replace(/<meta property="og:image"[^>]*>/, pv.img ? `<meta property="og:image" content="${esc(pv.img)}">` : '')); delete h.ETag; h['Content-Length'] = b.length; res.writeHead(200, h); return res.end(req.method === 'HEAD' ? undefined : b); }

@@ -64,7 +64,7 @@ SHEETS['glass.png']=glasses()
 for sex in 'mf':
     for b in [(27,207,364,123),(415,202,337,135),(28,657,361,113),(407,627,351,146),(1153,630,367,140),(774,205,356,130),(777,643,356,130),(1159,178,359,165)]: P,_=grab(*b,only=False,src='glass.png'); h,w=P.shape[:2]; s_=(AT[sex]['wide']-(20 if sex=='m' else 0))/b[2]; put(sex,'glass',P,s_,w/2,h*.5,600,AT[sex]['eye']+(12 if sex=='m' else 10))
 def main(b,src): P,(x0,y0)=grab(*b,src=src); return P,x0,y0
-P,_=grab(852,17,545,431,src='hair1.png'); P=clean(P); l,q,hl,yb,yt=opening(P); h,w=P.shape[:2]; cx_=(l+q)/2; yy,xx=np.mgrid[0:h,0:w]; cy_=(yy-hl)*1.3+392; dx_=np.abs(xx-cx_)*1.3; lum_=P[...,:3].mean(-1); rough=np.clip((cv2.GaussianBlur(lum_,(0,0),1.2)-cv2.GaussianBlur(lum_,(0,0),7))/14,-1,1)*9; lim=np.interp(cy_[:,0],[330,370,392,408,424,440],[176,177,181,187,186,150]); edge_=np.clip((dx_-lim[:,None]+rough)/5,0,1); P[...,3]*=(cy_>330)*np.where(cy_<440,edge_,1)*(dx_<np.where(cy_<404,294,303+np.clip(cy_-545,0,None)*.8)); put('m','under',P,1.3,cx_,hl,600,392)
+P,_=grab(852,17,545,431,src='hair1.png'); P=clean(P); l,q,hl,yb,yt=opening(P); h,w=P.shape[:2]; cx_=(l+q)/2; yy,xx=np.mgrid[0:h,0:w]; cy_=(yy-hl)*1.3+392; dx_=np.abs(xx-cx_)*1.3; lum_=P[...,:3].mean(-1); rough=np.clip((cv2.GaussianBlur(lum_,(0,0),1.2)-cv2.GaussianBlur(lum_,(0,0),7))/14,-1,1)*6; lim=np.interp(cy_[:,0],[330,380,400,412,424,434,442],[170,172,174,176,174,160,135]); edge_=np.clip((dx_-lim[:,None]+rough)/5,0,1); P[...,3]*=(cy_>330)*np.where(cy_<440,edge_,1)*(dx_<np.where(cy_<404,294,303+np.clip(cy_-545,0,None)*.8)); put('m','under',P,1.3,cx_,hl,600,392)
 # what is worn on the head: (box, larger by, the spot of the picture that comes to the middle, at which height)
 from worn import worn
 from hers import his
