@@ -20,3 +20,5 @@ export const LOOKS = [
 ];
 
 export const faceOf = (k) => LOOKS.find((f) => f.k === k) || null;
+/** The row as people use it: what was sent most in the last seven days comes first (server/routes/play.js), and all the rest as it stands above */
+export const inTurn = (most) => { const at = (f) => { const i = (most || []).indexOf(f.k); return i < 0 ? 1e6 : i; }; return LOOKS.map((f, i) => [at(f), i, f]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]); };

@@ -17,6 +17,7 @@ import { leaveAll } from '../lib/lamma.js';
 import { recount as recountTalk } from '../lib/talk.js';
 import { dropMedia } from '../lib/chat.js';
 import { hello, host, hostUp } from '../lib/host.js';
+import { most } from '../lib/looks.js';
 import { VERSION, cfg } from '../config.js';
 import { LIFE, ROW } from '../lib/pool.js';
 
@@ -33,7 +34,7 @@ export function meView(u) {
 }
 export function publicConfig() {
   const s = S();
-  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, blink: s.blink, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, app: { ios: s.app.ios, links: !!s.apple.teamId }, pay: s.pay.iban ? s.pay : null, earn: s.earn.on || undefined, prizes: told(), mail: mailOn(), pushKey: publicKey,
+  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, blink: s.blink, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, app: { ios: s.app.ios, links: !!s.apple.teamId }, pay: s.pay.iban ? s.pay : null, earn: s.earn.on || undefined, prizes: told(), looks: most(), mail: mailOn(), pushKey: publicKey,
     ready: !!owner(), ice: undefined };
 }
 const passRule = (p) => { if (typeof p !== 'string' || [...p].length < 8) bad('كلمة المرور 8 خانات على الأقل'); if (p.length > 200) bad('كلمة المرور طويلة'); if (/^(\d)\1+$|^12345678|^password/i.test(p)) bad('كلمة المرور سهلة. اختر أصعب منها'); return p; };

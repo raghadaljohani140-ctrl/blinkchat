@@ -6,6 +6,7 @@ import { emit } from '../lib/live.js';
 import { push } from '../lib/push.js';
 import { member, memberIds, post, view } from '../lib/chat.js';
 import { targets } from './chats.js';
+import { used } from '../lib/looks.js';
 
 const PLAYS = { pour: 'لا يفيض', race: 'السباق', dune: 'التطعيس', goal: 'البلنتي', kick: 'التنطيط', hoop: 'السلة', slice: 'القطّاعة', tower: 'البرج', pop: 'البالونات', memo: 'الذاكرة', light: 'الإشارة', blink: 'لا ترمش' }, F = { flag: 'play', limit: [120, 600] }, MOST = 9999;
 const game = (c) => (Object.hasOwn(PLAYS, c.params.k) ? c.params.k : notFound('اللعبة غير موجودة')), number = (c) => int(c.body.n, 0, MOST);
@@ -25,3 +26,5 @@ POST('/api/games/:id/score', F, (c) => {
   push(g.by, { title: c.user.name, body: n > g.n ? `غلبك في «${PLAYS[g.k]}»: ${n} مقابل ${g.n}` : `لعب تحديك في «${PLAYS[g.k]}» وجاب ${n}`, link: `/c/${m.conv}`, tag: 'dare' + m.id });
   return { ...kept, g };
 });
+// a picture or a film with a face filter on it was sent
+POST('/api/looks', { flag: 'faces', limit: [120, 3600] }, (c) => { const k = String(c.body.k || ''); if (!/^[a-z][a-z0-9]{1,15}$/.test(k)) bad('الفلتر غير معروف'); used(c.me, k); return { ok: true }; });

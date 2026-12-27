@@ -293,3 +293,4 @@ db.exec(`CREATE TABLE IF NOT EXISTS lammas(id INTEGER PRIMARY KEY AUTOINCREMENT,
   CREATE INDEX IF NOT EXISTS lamma_shots_at ON lamma_shots(lamma, at)`);
 db.exec('CREATE TABLE IF NOT EXISTS plays(user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, game TEXT NOT NULL, best INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(user,game)) WITHOUT ROWID'); // the games on the camera
 if (!all('PRAGMA table_info(lammas)').some((c) => c.name === 'tuned')) db.exec('ALTER TABLE lammas ADD COLUMN tuned INTEGER NOT NULL DEFAULT 0'); // somebody has chosen what is heard under it
+db.exec('CREATE TABLE IF NOT EXISTS look_days(day INTEGER NOT NULL, look TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(day,look)) WITHOUT ROWID'); // how often each face filter was sent, a day in a row; not by whom
