@@ -49,7 +49,7 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
     xcrun simctl shutdown "$dev" || true; xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" >/dev/null
     xcrun simctl spawn "$dev" defaults write "Apple Global Domain" AppleLanguages -array "$speak"; xcrun simctl spawn "$dev" defaults write "Apple Global Domain" AppleLocale "${speak}_SA"
     xcrun simctl shutdown "$dev"; xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" >/dev/null; xcrun simctl privacy "$dev" reset contacts "$ID" || true
-    SIMCTL_CHILD_BLINK_URL=http://127.0.0.1:9/ xcrun simctl launch --terminate-running-process "$dev" "$ID" >/dev/null || true; sleep 14; xcrun simctl io "$dev" screenshot --type=jpeg "$O/z-offline-$speak.jpg" >/dev/null 2>&1 || true
+    SIMCTL_CHILD_BLINK_URL=http://127.0.0.1:64999/ xcrun simctl launch --terminate-running-process "$dev" "$ID" >/dev/null || true; sleep 14; xcrun simctl io "$dev" screenshot --type=jpeg "$O/z-offline-$speak.jpg" >/dev/null 2>&1 || true
     l=$speak; speak=; walk "lang-$l" "$(cat trial-lang.js)" 150
   done
   for f in "$O"/*.jpg; do sips -Z 900 -s formatOptions 45 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo; echo "::endgroup::"; done   # only demo content: this log is public
