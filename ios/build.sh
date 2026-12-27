@@ -27,6 +27,7 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
   (cd .. && exec node --disable-warning=ExperimentalWarning ios/trial.mjs "$dev" "$O" > "$O/server.log" 2>&1 < /dev/null) & srv=$!; trap 'kill "$srv" 2>/dev/null || true' EXIT   # a log of its own: node would leave this one unable to take the long pictures below
   for _ in $(seq 1 60); do [ -s "$O/ready.json" ] && break; sleep 1; done; cat "$O/server.log"
   walk() { # NAME JS SECONDS [COOKIE [ARGUMENTS OF THE APP...]]: opens the app, runs the steps in its page, waits for their answer
+    if [ -s only.txt ] && ! grep -qw "$1" only.txt; then echo 'left out {"done":true}' > "$O/$1.log"; return; fi   # on a side branch: only some of them, to be sooner done
     SIMCTL_CHILD_BLINK_URL="$(node -p "require('$O/ready.json').url")" SIMCTL_CHILD_BLINK_COOKIE="${4-$(node -p "require('$O/ready.json').cookie")}" SIMCTL_CHILD_BLINK_JS="$2" \
       xcrun simctl launch --terminate-running-process --console-pty "$dev" "$ID" ${5+"${@:5}"} > "$O/$1.log" 2>&1 & local l=$!
     for _ in $(seq 1 "$3"); do grep -q '^TRIAL' "$O/$1.log" 2>/dev/null && break; kill -0 "$l" 2>/dev/null || break; sleep 1; done; date "+%T $1"; grep -E '^(TRIAL|BLINK)|rror' "$O/$1.log" | cut -c1-1500 || true; kill "$l" 2>/dev/null || true
