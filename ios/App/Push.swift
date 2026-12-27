@@ -16,8 +16,8 @@ final class Push: NSObject, UNUserNotificationCenterDelegate {
         let c = UNUserNotificationCenter.current()
         c.delegate = self
         c.setNotificationCategories([UNNotificationCategory(identifier: "CALL", actions: [
-            UNNotificationAction(identifier: "answer", title: "رد", options: [.foreground], icon: UNNotificationActionIcon(systemImageName: "phone.fill")),
-            UNNotificationAction(identifier: "decline", title: "رفض", options: [.destructive], icon: UNNotificationActionIcon(systemImageName: "phone.down.fill")),
+            UNNotificationAction(identifier: "answer", title: NSLocalizedString("call.answer", comment: ""), options: [.foreground], icon: UNNotificationActionIcon(systemImageName: "phone.fill")),
+            UNNotificationAction(identifier: "decline", title: NSLocalizedString("call.decline", comment: ""), options: [.destructive], icon: UNNotificationActionIcon(systemImageName: "phone.down.fill")),
         ], intentIdentifiers: [])])
     }
 
@@ -92,7 +92,7 @@ final class Push: NSObject, UNUserNotificationCenterDelegate {
         }
         done()
     }
-    /// «رفض» on the notification: the caller hears it at once, and the app stays closed.
+    /// «Decline» on the notification: the caller hears it at once, and the app stays closed.
     private func decline(_ link: String, _ done: @escaping () -> Void) {
         let id = link.components(separatedBy: "/").last ?? "", start = WebViewController.start
         guard link.hasPrefix("/call/"), !id.isEmpty, let url = URL(string: "/api/calls/\(id)", relativeTo: start) else { done(); return }

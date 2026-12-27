@@ -1,0 +1,6 @@
+/* the few words that the app itself says; everything else is the page's */
+"offline" = "تعذّر الاتصال";
+"offline.note" = "تأكد من الإنترنت وحاول مرة أخرى.";
+"again" = "إعادة المحاولة";
+"call.answer" = "رد";
+"call.decline" = "رفض";

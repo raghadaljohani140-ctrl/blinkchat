@@ -2,6 +2,7 @@
 name: BLINKCHAT
 options:
   deploymentTarget: { iOS: "16.0" }
+  developmentLanguage: en   # what a phone gets that speaks neither: the page does the same (web/src/shared/lang.js)
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -32,8 +33,8 @@ targets:
       path: Made/Info.plist
       properties:
         CFBundleDisplayName: BLINKCHAT
-        CFBundleDevelopmentRegion: ar
-        CFBundleLocalizations: [ar]
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, ar]     # the words: App/en.lproj, App/ar.lproj
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         ITSAppUsesNonExemptEncryption: false
@@ -43,8 +44,8 @@ targets:
         UILaunchScreen: { UIColorName: Launch, UIImageName: LaunchFace, UIImageRespectsSafeAreaInsets: false }
         UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        NSCameraUsageDescription: "لتصوير اللقطات والبلينكسات ومكالمات الفيديو."
-        NSMicrophoneUsageDescription: "لصوت الفيديو والرسائل الصوتية والمكالمات."
-        NSPhotoLibraryAddUsageDescription: "لحفظ صورك وفيديوهاتك في ألبوم الصور."
-        NSContactsUsageDescription: "عشان نلقى أصدقاءك اللي عندهم بلينك شات. نقارن الأرقام والإيميلات فقط، وما نحفظها."
-        NSLocationWhenInUseUsageDescription: "لإظهار الأماكن القريبة منك، ومشاركة موقعك مع أصدقائك إذا اخترت."
+        NSCameraUsageDescription: "To take photos and videos, and for video calls."
+        NSMicrophoneUsageDescription: "For the sound of your videos, voice messages and calls."
+        NSPhotoLibraryAddUsageDescription: "To save your photos and videos to your photo library."
+        NSContactsUsageDescription: "To find your friends on BLINKCHAT. We only compare numbers and email addresses, and don't keep them."
+        NSLocationWhenInUseUsageDescription: "To show places near you, and to share your location with the friends you choose."
