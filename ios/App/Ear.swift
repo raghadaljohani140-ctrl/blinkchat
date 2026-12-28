@@ -3,6 +3,7 @@ import AVFoundation
 /// The microphone, for a voice note and for a sound of one's own (web/src/app/rec.jsx). In a page it takes up to a second before it hears anything, and the first word is lost; here it hears almost at once.
 final class Ear {
     typealias Done = ([String: Any]) -> Void
+    var busy: Bool { rec != nil }
     private var rec: AVAudioRecorder?, file: URL?
 
     func ask(_ m: [String: Any], _ done: @escaping Done) {      // always on the main queue

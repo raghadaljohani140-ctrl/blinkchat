@@ -42,7 +42,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
       var post = function (m) { window.webkit.messageHandlers.blink.postMessage(m); }, cbs = {}, n = 0;
       var ask = function (t, o) { return new Promise(function (ok) { var id = ++n; cbs[id] = ok; post(Object.assign({ t: t, id: id }, o)); }); };
       window.__blink = function (id, v) { var c = cbs[id]; if (c) { delete cbs[id]; c(v); } };
-      window.BLINK_APP = { v: 12, team: '\(team)', lang: '\(tongue)', push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
+      window.BLINK_APP = { v: 13, team: '\(team)', lang: '\(tongue)', push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
         cam: function (a, o) { return ask('cam', Object.assign({ a: a }, o)); }, bar: function (on) { post({ t: 'bar', id: 0, light: !!on }); }, ready: function () { post({ t: 'ready', id: 0 }); },
         vid: function (a, o) { return ask('vid', Object.assign({ a: a }, o)); }, album: function (a, o) { return ask('album', Object.assign({ a: a }, o)); }, ear: function (a, o) { return ask('ear', Object.assign({ a: a }, o)); }, voice: function (a, o) { return ask('voice', Object.assign({ a: a }, o)); }, book: function (a, o) { return ask('book', Object.assign({ a: a }, o)); }, tap: function (k) { post({ t: 'tap', id: 0, k: k || '' }); }, badge: function (n) { post({ t: 'badge', id: 0, n: n }); }, awake: function (on) { post({ t: 'awake', id: 0, on: !!on }); }, near: function (on) { post({ t: 'near', id: 0, on: !!on }); } };
       var once = function (s, e) { ask('place').then(function (v) {
@@ -101,6 +101,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             guard let d = try? JSONSerialization.data(withJSONObject: v), let s = String(data: d, encoding: .utf8) else { return }
             self?.web.evaluateJavaScript("window.blinkVoice && window.blinkVoice(\(s))", completionHandler: nil)
         }
+        voice.wake.tell = { [weak self] in self?.voice.tell?($0) }
+        voice.wake.busy = { [weak self] in self.map { !$0.camera.view.isHidden || $0.ear.busy } ?? true }
     }
 
     override func viewDidLoad() {
@@ -137,10 +139,10 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         case "on": Push.shared.turnOn { self.reply(id, $0) }
         case "off": Push.shared.turnOff { self.reply(id, $0) }
         case "place": place.ask { self.reply(id, $0) }
-        case "cam": camera.ask(m) { self.reply(id, $0) }
+        case "cam": if m["a"] as? String == "open" { voice.wake.rest() }; camera.ask(m) { self.reply(id, $0) }
         case "vid": video.ask(m) { self.reply(id, $0) }
         case "album": album.ask(m, over: self) { self.reply(id, $0) }
-        case "ear": ear.ask(m) { self.reply(id, $0) }
+        case "ear": if m["a"] as? String == "start" { voice.wake.rest() }; ear.ask(m) { self.reply(id, $0) }
         case "voice": voice.ask(m) { self.reply(id, $0) }
         case "book": book.ask(m, over: self) { self.reply(id, $0) }
         case "tap": switch m["k"] as? String ?? "" { case "firm": firm.impactOccurred(); case "notch": notch.selectionChanged(); default: soft.impactOccurred() }
@@ -150,6 +152,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         case "bar": light = m["light"] as? Bool ?? true; setNeedsStatusBarAppearanceUpdate()
         case "ready":
             ready = true
+            voice.wake.stop()                                     // whoever listened was the page before
             UIDevice.current.isProximityMonitoringEnabled = false     // the page has begun anew, and its call is gone
             hello.removeFromSuperview()
             view.backgroundColor = Face.night
@@ -159,6 +162,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         #if DEBUG
         case "trial":   // on the simulator, which has no buttons to take a picture with and no WhatsApp to touch a link in
             if m["do"] as? String == "picture" { NotificationCenter.default.post(name: UIApplication.userDidTakeScreenshotNotification, object: nil) }
+            if let w = m["said"] as? String, let d = Data(base64Encoded: w) { voice.wake.feed(d) }
             if let l = m["link"] as? String { Push.shared.open(l) }
             if let g = m["give"] as? [String] { Album.given = g.compactMap { x in    // name:base64: what the next one who opens the album has chosen
                 let p = x.split(separator: ":", maxSplits: 1).map(String.init), u = FileManager.default.temporaryDirectory.appendingPathComponent(p[0])

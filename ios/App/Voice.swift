@@ -7,6 +7,7 @@ import UIKit
 final class Voice: NSObject, AVSpeechSynthesizerDelegate {
     typealias Done = ([String: Any]) -> Void
     var tell: (([String: Any]) -> Void)?                        // to the page: what has been heard until now, how loud it is, and how far its own voice has come
+    let wake = Wake()
     private let mouth = AVSpeechSynthesizer(), session = AVAudioSession.sharedInstance()
     private var engine: AVAudioEngine?, task: SFSpeechRecognitionTask?, want: SFSpeechAudioBufferRecognitionRequest?, heard = "", others: [String] = [], turn = 0, tries = 0
     private var raw = false, talked = 0.0, words: [String] = [], began = Date(), spoke = Date.distantPast, word = Date.distantPast, through: Date?, clock: Timer?, loud = Date.distantPast, floor: Float = 0.004
@@ -23,12 +24,16 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
 
     func ask(_ m: [String: Any], _ done: @escaping Done) {      // always on the main queue
         let lang = m["lang"] as? String ?? "ar-SA"
+        if ["hear", "say"].contains(m["a"] as? String ?? "") { wake.stop() }
         switch m["a"] as? String ?? "" {
         case "hear": raw = m["raw"] as? Bool ?? false; hear(lang, m["words"] as? [String] ?? [], done)
         case "enough": enough(); done([:])
         case "stop": close(); done([:])
         case "say": say(m["text"] as? String ?? "", lang, her: m["her"] as? Bool ?? false, rate: m["rate"] as? Double ?? 1, pitch: m["pitch"] as? Double ?? 1); done([:])
         case "hush": mouth.stopSpeaking(at: .immediate); done([:])
+        case "wait": if want != nil || mouth.isSpeaking { done(["err": "busy"]) } else { wake.wait(lang, m["words"] as? [String] ?? [], far: m["far"] as? Bool ?? false, raw: m["raw"] as? Bool ?? false, done) }
+        case "got": wake.got(); done([:])
+        case "nowait": wake.stop(); done([:])
         case "can": done(["hear": SFSpeechRecognizer(locale: Locale(identifier: lang)) != nil, "here": SFSpeechRecognizer(locale: Locale(identifier: lang))?.supportsOnDeviceRecognition ?? false, "voice": Self.voice(lang, her: false)?.name ?? ""])
         default: done(["err": "none"])
         }
@@ -139,13 +144,12 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
     private func end() {
         guard want != nil else { return }
         var v: [String: Any] = ["k": "end", "text": heard, "or": others]
-        if raw, talked > 0.2 { v["pcm"] = pcm() }
+        if raw, talked > 0.2 { v["pcm"] = Self.pcm(line.sync { kept }) }
         close()
         tell?(v)
     }
     /// What was said, as 16000 numbers a second, without the silence around it: for an ear that hears better still, where somebody has allowed it
-    private func pcm() -> String {
-        let l: [AVAudioPCMBuffer] = line.sync { kept }
+    static func pcm(_ l: [AVAudioPCMBuffer]) -> String {
         guard let r = l.first?.format.sampleRate, r >= 8000 else { return "" }
         var x: [Float] = []
         for b in l { if let d = b.floatChannelData?[0] { x.append(contentsOf: UnsafeBufferPointer(start: d, count: Int(b.frameLength))) } }
