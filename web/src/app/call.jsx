@@ -19,16 +19,16 @@ function clean() { stopRing(); stopRing = () => {}; local?.getTracks().forEach((
 const EAR = /receiver|earpiece|\bear\b|استقبال|مستقبل|الأذن/i, LOUD = /speaker|مكبر|سماعات/i; let voice = null, outs = null;
 const player = () => { if (!voice) { voice = document.createElement('audio'); voice.autoplay = true; voice.setAttribute('playsinline', ''); voice.hidden = true; document.body.append(voice); } return voice; };
 async function look() { if (!window.HTMLMediaElement?.prototype.setSinkId) { if (native && cur()) set({ ways: -1 }); return; } try { const l = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput' && d.deviceId && d.deviceId !== 'default'); outs = l.length > 1 ? { l, ear: l.find((d) => EAR.test(d.label) && !LOUD.test(d.label)) } : null; } catch { return; } if (cur()) set({ ways: !outs ? 0 : outs.ear ? 2 : outs.l.length + 1 }); }
-// An iPhone that has been told to leave the ear remembers it, but may keep the way it has until its sound is set up anew: so the loudspeaker is asked for, the kind of sound is named again,
-// the player starts over, and the microphone is opened afresh in place of the old one. Only where the sound had been at the ear. Whoever touches the button reads when nothing helped
+// Where the sound of a call goes an iPhone decides only when that sound is set up; told in between it says yes and leaves everything as it is. So it is set up anew after every change, to the
+// ear and away from it: the kind of sound is named again, the microphone is opened afresh in place of the old one, and the player starts over. Whoever touches the button reads when it did not work
 const turn = async (ear, tell) => {
-  if (!outs?.ear) return; const v = player(), was = !!cur()?.ear; let ok = true; try { await v.setSinkId(ear ? outs.ear.deviceId : ''); } catch (e) { console.warn('sink', e?.name, e?.message); ok = false; }
+  if (!outs?.ear) return; const v = player(); let ok = true; try { await v.setSinkId(ear ? outs.ear.deviceId : ''); } catch (e) { console.warn('sink', e?.name, e?.message); ok = false; }
   if (!ok && !ear) { v.srcObject && again(v.srcObject); ok = true; } // a player that nobody has sent anywhere speaks aloud
-  if (!ok) { if (tell) toast('تعذّر تحويل الصوت. المس الزر مرة أخرى', 'bad'); return; } set({ ear }); native?.near?.(ear); if (!ear && was && !cur()?.video) await afresh().catch((e) => console.warn('afresh', e));
+  if (!ok) { if (tell) toast('تعذّر تحويل الصوت. المس الزر مرة أخرى', 'bad'); return; } set({ ear }); native?.near?.(ear); if (local) await afresh().catch((e) => console.warn('afresh', e));
 };
 const again = (s) => { const o = voice; voice = null; const v = player(); v.srcObject = s; v.play().catch(() => {}); if (o) { o.srcObject = null; o.remove(); } };
 async function afresh() {
-  const a = navigator.audioSession; if (a) { try { a.type = 'auto'; a.type = 'play-and-record'; } catch { /* it does not know that one */ } } const o = local?.getAudioTracks()[0], q = pc, l = local, to = q?.getSenders().find((x) => x.track === o); if (o && to) { const n = (await mic(false)).getAudioTracks()[0]; if (pc !== q || local !== l) { n.stop(); return; } n.enabled = !cur()?.muted; await to.replaceTrack(n); l.removeTrack(o); l.addTrack(n); o.stop(); }
+  const a = navigator.audioSession; if (a) { try { a.type = 'play-and-record'; a.type = 'auto'; } catch { /* it does not know that one */ } } const o = local?.getAudioTracks()[0], q = pc, l = local, to = q?.getSenders().find((x) => x.track === o); if (o && to) { const n = (await mic(false)).getAudioTracks()[0]; if (pc !== q || local !== l) { n.stop(); return; } n.enabled = !cur()?.muted; await to.replaceTrack(n); l.removeTrack(o); l.addTrack(n); o.stop(); }
   const v = voice; if (v?.srcObject) { v.pause(); await v.play().catch(() => {}); }
 }
 const begin = (ear) => { set({ ear: false }); const first = turn(ear); return async () => { await Promise.all([look(), first]); if (cur() && !!cur().ear !== ear) await turn(ear); }; }; // with the touch itself if it is known by now, and else as soon as the microphone is on
