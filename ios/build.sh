@@ -21,7 +21,7 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
   /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true' Made/Info.plist   # that server has no https
   dev="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; a=[x for k in sorted(d) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")]; print(([x for x in a if x["name"].endswith("Pro")] or a)[-1]["udid"])')"
   xcrun simctl boot "$dev"   # starts while the app is built
-  xcodebuild -project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$T/dd" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" -quiet build
+  xcodebuild -project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$T/dd" CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" -quiet build
   xcrun simctl bootstatus "$dev" >/dev/null; O="$T/trial"; mkdir -p "$O"; date "+%T the simulator is up"
   xcrun simctl install "$dev" "$T/dd/Build/Products/Debug-iphonesimulator/BLINKCHAT.app"; for p in photos-add location microphone; do xcrun simctl privacy "$dev" grant "$p" "$ID" || true; done
   (cd .. && exec node --disable-warning=ExperimentalWarning ios/trial.mjs "$dev" "$O" > "$O/server.log" 2>&1 < /dev/null) & srv=$!; trap 'kill "$srv" 2>/dev/null || true' EXIT   # a log of its own: node would leave this one unable to take the long pictures below
@@ -44,6 +44,12 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
   xcrun simctl spawn "$dev" notifyutil -s com.apple.system.lowpowermode 1 -p com.apple.system.lowpowermode || true; walk low "window.__walk = 'low-'; $(cat trial-album.js)" 260; xcrun simctl spawn "$dev" notifyutil -s com.apple.system.lowpowermode 0 -p com.apple.system.lowpowermode || true   # and on a phone that saves its battery, if the simulator can play one
   walk walk "$(cat trial-walk.js)" 200   # the character at the head of a page
   walk voice "$(cat trial-voice.js)" 200   # what the character says and hears
+  tcc="$HOME/Library/Developer/CoreSimulator/Devices/$dev/data/Library/TCC/TCC.db"; sqlite3 "$tcc" "create temp table t as select * from access where service='kTCCServiceMicrophone' and client='$ID'; update t set service='kTCCServiceFaceID'; insert or replace into access select * from t;" || true
+  xcrun simctl spawn "$dev" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1 && xcrun simctl spawn "$dev" notifyutil -p com.apple.BiometricKit.enrollmentChanged || true
+  (while true; do sleep 2; xcrun simctl spawn "$dev" notifyutil -p com.apple.BiometricKit_Sim.pearl.match; xcrun simctl spawn "$dev" notifyutil -p com.apple.BiometricKit_Sim.fingerTouch.match; done >/dev/null 2>&1) & nod=$!
+  walk face "const PART = 'a'; $(cat trial-face.js)" 200
+  kill $nod || true; (sleep 45; while true; do sleep 2; xcrun simctl spawn "$dev" notifyutil -p com.apple.BiometricKit_Sim.pearl.match; done >/dev/null 2>&1) & nod=$!
+  walk face2 "const PART = 'b'; $(cat trial-face.js)" 120; kill $nod || true
   walk lens "$(cat trial-lens.js)" 1000   # the row of filters, looks and games
   xcrun simctl addmedia "$dev" "$O/friends.vcf"; xcrun simctl privacy "$dev" revoke contacts "$ID"; walk refused "$(cat trial-book.js)" 120   # the address book: refused, and then all of it
   xcrun simctl privacy "$dev" grant contacts "$ID"; walk book "$(cat trial-book.js)" 200

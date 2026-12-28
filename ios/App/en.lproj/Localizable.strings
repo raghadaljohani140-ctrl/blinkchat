@@ -4,3 +4,6 @@
 "again" = "Try again";
 "call.answer" = "Answer";
 "call.decline" = "Decline";
+"face.enter" = "Sign in to your account";
+"face.open" = "Unlock BLINKCHAT";
+"face.button" = "Unlock";
