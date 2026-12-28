@@ -30,16 +30,18 @@ export function facts(every = false, en = false) {
 }
 
 // ---- the ready answers
-const bare = (s) => fold(s).replace(/(\p{L})['’](?=\p{L})/gu, '$1').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/(\p{L})\1{2,}/gu, '$1').replace(/\s+/g, ' ').trim();
-const stem = (w) => (w.length > 4 ? w.replace(/^(?:وال|بال|فال|كال|لل|ال)(?=..)/, '') : w), cut = (s) => bare(s).split(' ').filter(Boolean).map(stem), phrases = (s) => String(s || '').split(/[,،\n]/).map(cut).filter((x) => x.length);
-const like = (p, m) => (m[0] === 'و' && m.length > 3 && !p.startsWith('و' + m[1] + m[2] + m[3]) && like(p, m.slice(1))) || p === m || (p.length > 3 && m.startsWith(p) && m.length - p.length < 4) || (m.length > 3 && p.startsWith(m) && p.length - m.length < 2);
+export const bare = (s) => fold(s).replace(/(\p{L})['’](?=\p{L})/gu, '$1').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/(\p{L})\1{2,}/gu, '$1').replace(/\s+/g, ' ').trim();
+const stem = (w) => (w.length > 4 ? w.replace(/^(?:وال|بال|فال|كال|لل|ال)(?=..)/, '') : w);
+export const cut = (s) => bare(s).split(' ').filter(Boolean).map(stem);
+const phrases = (s) => String(s || '').split(/[,،\n]/).map(cut).filter((x) => x.length);
+export const like = (p, m) => (m[0] === 'و' && m.length > 3 && !p.startsWith('و' + m[1] + m[2] + m[3]) && like(p, m.slice(1))) || p === m || (p.length > 3 && m.startsWith(p) && m.length - p.length < 4) || (m.length > 3 && p.startsWith(m) && p.length - m.length < 2);
 const heft = (l, said) => Math.max(0, ...l.map((p) => (p.every((w) => said.some((m) => like(w, m))) ? p.join('').length + p.length : 0)));
 const only = (words, text) => { let t = ` ${bare(text)} `; for (const w of `${words},والله,الله,يا,جدا,كثير,مره,طيب,اخوي,حبيبي,الغالي,فريق بلينك,بلينك`.split(',').map(bare).sort((a, b) => b.length - a.length)) t = t.replaceAll(` ${w} `, ' '); return t.trim().length < 3; }; // nothing but such words
 /** l: the language of the app of whoever asks. Who writes in the other one is answered in that */
 export function ready(text, l_ = 'ar') {
   const en = /[\u0600-\u06ff]/.test(text) ? false : /[a-z]{2}/i.test(text) ? true : l_ === 'en', lng = en ? 'en' : 'ar';
-  const said = cut(text); if (!said.length) return null; const l = facts(false, en), best = (x) => x.map((f) => ({ f, n: heft(phrases(f.w), said) })).filter((y) => y.n > 2).sort((a, b) => b.n - a.n)[0]?.f, f = best(l.filter((x) => x.urgent)) || best(l);
-  if (f) return { k: f.k, reply: f.a, hand: !!f.hand, urgent: !!f.urgent, done: false, note: f.t };
+  const said = cut(text); if (!said.length) return null; const l = facts(false, en), best = (x) => x.map((f) => ({ f, n: heft(phrases(f.w), said) })).filter((y) => y.n > 2).sort((a, b) => b.n - a.n)[0], y = best(l.filter((x) => x.urgent)) || best(l), f = y?.f;
+  if (f) return { k: f.k, n: y.n, reply: f.a, hand: !!f.hand, urgent: !!f.urgent, done: false, note: f.t };
   if (only(THANKS, text)) return { k: 'thanks', reply: say(WELCOME, lng), done: true }; if (only(HI, text) || only(`${HI},${THANKS}`, text)) return { k: 'hi', reply: say(HELLO, lng) };
   return null;
 }

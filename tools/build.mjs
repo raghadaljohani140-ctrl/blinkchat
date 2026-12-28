@@ -6,6 +6,8 @@ const out = path.join(root, 'public'), src = path.join(root, 'web'), { version }
 fs.rmSync(out, { recursive: true, force: true }); fs.cpSync(path.join(src, 'static'), out, { recursive: true });
 // The logo's files keep their names when they are drawn anew, so whoever asks for one says which drawing: a phone that kept the old one fetches the new one
 const drawn = crypto.createHash('sha1'); for (const f of fs.readdirSync(path.join(src, 'static/brand')).sort()) drawn.update(f).update(fs.readFileSync(path.join(src, 'static/brand', f)));
+// What the characters say on the phone by itself: the server has it spoken (server/lib/pack.js)
+fs.writeFileSync(path.join(root, 'server/lib/lines.json'), JSON.stringify((await import('../web/src/app/lines.js')).everyLine(), null, 1) + '\n');
 // Arabic and English out of one source (english.mjs); the owner's panel stays Arabic
 const words = JSON.parse(fs.readFileSync(path.join(src, 'en.json'), 'utf8')), en = translator(words, mods), both = (t, f) => (/[\\/](?:src[\\/](?:app|shared)[\\/]|when\.js$)/.test(f) ? en.file(t, path.relative(root, f)) : t);
 const mark = drawn.digest('hex').slice(0, 8), marked = (t) => t.replace(/\/brand\/([\w-]+\.(?:svg|png))(?![\w?])/g, `/brand/$1?v=${mark}`), brand = { name: 'brand', setup(b) { b.onLoad({ filter: /[\\/](?:web[\\/]src[\\/].*\.jsx?|server[\\/]lib[\\/]when\.js)$/ }, (a) => ({ contents: both(marked(fs.readFileSync(a.path, 'utf8')), a.path), loader: 'jsx' })); } };

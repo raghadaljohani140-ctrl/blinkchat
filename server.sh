@@ -255,7 +255,7 @@ cmd_backup() {
   n="$(run_app backup 2>/dev/null | grep -oE '^backups/blinkchat-[0-9]{8}-[0-9]{6}\.db\.gz$' | head -n 1 || true)"; [ -n "$n" ] || die "the database could not be copied. Nothing was saved."
   s="$(date +%Y%m%d-%H%M%S)"; f="$BACKUPS/blinkchat-$s.tar.gz"; part="$BACKUPS/.new-$s"; say "Copying the database, photos and videos..."
   # tar answers 1 when a photo expired while it was reading: that is fine
-  if ! docker exec "$WEB" sh -c "tar -C /data -cf - '$n' secret.key vapid.json media 2>/dev/null; [ \$? -le 1 ]" | gzip -1 > "$part"; then wipe "$part"; die "the copy failed. Nothing was saved."; fi
+  if ! docker exec "$WEB" sh -c "cd /data; v=; [ -d voice ] && v=voice; tar -cf - '$n' secret.key vapid.json media \$v 2>/dev/null; [ \$? -le 1 ]" | gzip -1 > "$part"; then wipe "$part"; die "the copy failed. Nothing was saved."; fi
   if ! tar -tzf "$part" 2>/dev/null | grep -xF "$n" >/dev/null; then wipe "$part"; die "the copy cannot be read back. Nothing was saved."; fi
   mv -- "$part" "$f"; ok "saved $f ($(du -h "$f" | cut -f1))"
   for old in $(find "$BACKUPS" -maxdepth 1 -type f -name 'blinkchat-*.tar.gz' | sort -r); do i=$((i + 1)); if [ "$i" -gt 5 ]; then wipe "$old"; fi; done
@@ -270,7 +270,7 @@ cmd_restore() {
   if ! docker run --rm -i --network none --user node -v "$VOLUME:/data" "$IMAGE:local" sh -ec '
     cd /data; trap "rm -rf /data/.restore" EXIT; rm -rf /data/.restore; mkdir .restore; tar -xzf - -C .restore
     gunzip -c .restore/backups/blinkchat-*.db.gz > .restore/new.db; node --disable-warning=ExperimentalWarning /app/server/check.js .restore/new.db; test -d .restore/media
-    rm -f blinkchat.db blinkchat.db-wal blinkchat.db-shm; mv .restore/new.db blinkchat.db; rm -rf /data/media; mv .restore/media media; mv -f .restore/secret.key .restore/vapid.json .' < "$f"; then
+    rm -f blinkchat.db blinkchat.db-wal blinkchat.db-shm; mv .restore/new.db blinkchat.db; rm -rf /data/media; mv .restore/media media; if [ -d .restore/voice ]; then rm -rf voice; mv .restore/voice voice; fi; mv -f .restore/secret.key .restore/vapid.json .' < "$f"; then
     docker start "$WEB" >/dev/null 2>&1 || true; die "the backup could not be put back. What was there before is running again."
   fi
   docker start "$WEB" >/dev/null; if wait_for "${BLINK_TRIES:-40}" "${BLINK_SLEEP:-2}" healthy; then ok "put back, and running"; else die "it did not start. Look at:  blinkchat logs"; fi

@@ -1,16 +1,14 @@
 // The voice of the character (web/src/app/buddy.jsx). The Arabic voice that a phone has by itself sounds like a machine; with the key of a company of voices it speaks like somebody from here.
 // Two companies: HUMAIN Voice in Riyadh (Socket.IO, the way its own package speaks it) and ElevenLabs (plain HTTP). Both give bare sound: 24000 numbers a second, 16 bits each, one ear; a phone gets them as mu-law, half as big.
-// The app's own sentences are the same for everybody: each is made once and kept (data/tongue). What Claude has answered somebody is made, sent and forgotten.
-import fs from 'node:fs';
-import path from 'node:path';
+// The sentences that the characters have by heart are the same for everybody: each is made once, as finely as the company can, and kept (lib/pack.js). What Claude has answered somebody is made, sent and forgotten.
 import { randomUUID } from 'node:crypto';
 import { cfg } from '../config.js';
 import { count, val } from '../db.js';
 import { DAY, dayOf, log, now, sha } from './util.js';
 import { S } from './settings.js';
 
-export const RATE = 24000, MAKERS = { humain: { name: 'HUMAIN Voice', per: 0.224 }, eleven: { name: 'ElevenLabs', per: 0.4 } }; // per: about how many riyals a thousand letters cost
-const DIR = path.join(cfg.dataDir, 'tongue'), MOST = 90e6, month = () => { const d = dayOf(); return d - new Date(d * DAY).getUTCDate() + 1; };
+export const RATE = 24000, MAKERS = { humain: { name: 'HUMAIN Voice', per: 0.224 }, eleven: { name: 'ElevenLabs', per: 0.15 } }; // per: about how many riyals a thousand letters cost
+const month = () => { const d = dayOf(); return d - new Date(d * DAY).getUTCDate() + 1; };
 export const letters = () => val("SELECT COALESCE(SUM(n),0) FROM counters WHERE name='tongue' AND day>=?", month()), spent = () => Math.round((letters() / 1000) * MAKERS[S().tongue.by].per * 100) / 100;
 export const speaks = () => { const t = S().tongue; return !!(t.on && t.key && (t.him || t.her) && spent() < t.cap); };
 const broke = (say, more = {}) => Object.assign(new Error(say), { say, ...more });
@@ -18,7 +16,7 @@ let trouble = null; export const tongueTrouble = () => trouble;
 
 // ---- HUMAIN: one line for everybody, laid when somebody speaks and taken up again after a quiet minute
 let line = null; const hex = (b) => { const h = Buffer.from(b).toString('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
-const WHY = (code, st) => (st === 401 || st === 403 || /AUTH|UNAUTHOR|API_KEY/i.test(code) ? 'المفتاح غير صحيح أو انلغى. انسخه من جديد.' : st === 402 || /CREDIT|BILLING|QUOTA|BALANCE/i.test(code) ? 'خلص رصيدك عند شركة الصوت.' : st === 404 || /VOICE.*(NOT|UNKNOWN)/i.test(code) ? 'هذا الصوت مو موجود عندهم. اختر صوت ثاني.' : st === 429 || /LIMIT/i.test(code) ? 'الطلبات كثيرة الحين عند شركة الصوت.' : /NOT_ALLOWED|MODERATION/i.test(code) ? 'شركة الصوت ما قبلت تنطق هذا الكلام.' : `شركة الصوت رفضت الطلب${code || st ? ` (${code || st})` : ''}.`);
+const WHY = (code, st) => (/CREDIT|BILLING|QUOTA|BALANCE/i.test(code) ? 'خلص رصيدك عند شركة الصوت.' : /PERMISSION/i.test(code) ? 'المفتاح ناقصه صلاحية. سوّ مفتاح جديد وشيل عنه القيود (Restrict Key).' : /UNUSUAL|PAID_PLAN|PAYMENT|SUBSCRIPTION/i.test(code) ? 'هذا الصوت يحتاج اشتراك عندهم (Starter أو أعلى).' : /MODEL/i.test(code) ? 'هذا الصوت ما يشتغل بهذي الطريقة. اختر «الأهدأ».' : st === 401 || st === 403 || /AUTH|UNAUTHOR|API_KEY/i.test(code) ? 'المفتاح غير صحيح أو انلغى. انسخه من جديد.' : st === 402 ? 'خلص رصيدك عند شركة الصوت.' : st === 404 || /VOICE.*(NOT|UNKNOWN)/i.test(code) ? 'هذا الصوت مو موجود عندهم. اختر صوت ثاني.' : st === 429 || /LIMIT/i.test(code) ? 'الطلبات كثيرة الحين عند شركة الصوت.' : /NOT_ALLOWED|MODERATION/i.test(code) ? 'شركة الصوت ما قبلت تنطق هذا الكلام.' : `شركة الصوت رفضت الطلب${code || st ? ` (${code || st})` : ''}.`);
 function dial(key) {
   if (line?.key === key && line.w.readyState < 2) return line.up; const w = new WebSocket(`${cfg.humain.replace(/^http/, 'ws')}/socket.io/?EIO=4&transport=websocket`, { headers: { 'x-api-key': key, origin: cfg.humain } }), l = { key, w, asks: new Map(), lists: [], quiet: 0, parts: null }; w.binaryType = 'arraybuffer'; line = l;
   l.end = (e) => { if (line === l) line = null; for (const a of l.asks.values()) a.fail(e); l.asks.clear(); l.lists.splice(0).forEach((a) => a.fail(e)); clearTimeout(l.quiet); try { w.close(); } catch { /* it is closed */ } };
@@ -45,8 +43,13 @@ const humain = {
     return (Array.isArray(d) ? d : d?.voices || d?.data || []).map((x) => { const p = x.profile || {}, n = String(x.label || x.name || x.id), g = String(p.speaker?.gender || '').toLowerCase(); return { id: String(x.id), name: n.replace(/^mul_/, '').replace(/^./, (c) => c.toUpperCase()), sex: /^f/.test(g) || /nourah|sara|noura|reem|layla/i.test(n) ? 'f' : 'm', from: String(p.speaker?.dialect || '') }; });
   },
 };
-const shared = new Map(), eleven = {
-  say: async (text, voice, key) => { let r; try { r = await fetch(`${cfg.eleven}/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=pcm_24000`, { method: 'POST', headers: { 'xi-api-key': key, 'content-type': 'application/json' }, body: JSON.stringify({ text, model_id: 'eleven_flash_v2_5', voice_settings: { stability: 0.42, similarity_boost: 0.8, style: 0.35 } }), signal: AbortSignal.timeout(cfg.voiceMs) }); } catch { throw broke('ما قدرنا نوصل لشركة الصوت.'); } if (!r.ok) { const t = await r.text(); throw broke(WHY(/"status"\s*:\s*"([^"]+)"/.exec(t)?.[1] || '', r.status), { st: r.status }); } return Buffer.from(await r.arrayBuffer()); },
+const FINE = { new: ['eleven_v4', 'eleven_multilingual_v2'], calm: ['eleven_multilingual_v2'] }, cannot = new Set(), shared = new Map(), utter = async (voice, key, out, body) => { let r; try { r = await fetch(`${cfg.eleven}/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=${out}`, { method: 'POST', headers: { 'xi-api-key': key, 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(cfg.voiceMs, 40e3)) }); } catch { throw broke('ما قدرنا نوصل لشركة الصوت.', { away: true }); } if (!r.ok) { const t = await r.text(), code = /"(?:status|code)"\s*:\s*"([^"]+)"/.exec(t)?.[1] || ''; log('tongue', r.status, code); throw broke(WHY(code, r.status), { st: r.status, code }); } return Buffer.from(await r.arrayBuffer()); };
+const eleven = {
+  say: (text, voice, key) => utter(voice, key, 'pcm_24000', { text, model_id: 'eleven_flash_v2_5' }),
+  /** as well as they can: what is kept for ever. how: their newest way, or the calmer one */
+  fine: async (text, voice, key, how) => { const l = (FINE[how] || FINE.new).filter((m, i, a) => i === a.length - 1 || !cannot.has(m + voice)); for (const m of l) try { return { b: await utter(voice, key, 'mp3_44100_128', { text, model_id: m }), ext: 'mp3' }; } catch (e) { if (m === l.at(-1) || e.away || [401, 402, 429].includes(e.st) || /quota|credit/i.test(e.code || '')) throw e; cannot.add(m + voice); } throw broke('شركة الصوت رفضت الطلب.'); },
+  /** how many letters this month still holds */
+  left: async (key) => { const r = await fetch(`${cfg.eleven}/v1/user/subscription`, { headers: { 'xi-api-key': key }, signal: AbortSignal.timeout(cfg.voiceMs) }).catch(() => null); if (!r?.ok) return null; const j = await r.json().catch(() => null), most = Number(j?.character_limit), used = Number(j?.character_count); return Number.isFinite(most) && Number.isFinite(used) ? { left: Math.max(0, most - used), most, plan: String(j.tier || ''), until: Number(j.next_character_count_reset_unix) * 1000 || 0 } : null; },
   // their own voices, and out of their library those that people here have spoken: these one takes into one's account before they speak
   list: async (key) => {
     const ask = async (p) => { let r; try { r = await fetch(cfg.eleven + p, { headers: { 'xi-api-key': key }, signal: AbortSignal.timeout(cfg.voiceMs) }); } catch { throw broke('ما قدرنا نوصل لشركة الصوت.'); } if (!r.ok) throw broke(WHY('', r.status), { st: r.status }); return (await r.json()).voices || []; }, from = (v) => String(v.accent || v.labels?.accent || v.labels?.language || ''), sex = (v) => (/^f/i.test(v.gender || v.labels?.gender || '') ? 'f' : 'm');
@@ -69,14 +72,13 @@ const LAW = (() => { const t = new Uint8Array(65536); for (let i = -32768; i < 3
 /** bare sound → mu-law, without the silence before and after it */
 export function law(pcm) { const n = pcm.length >> 1, a = new Int16Array(n); for (let i = 0; i < n; i++) a[i] = pcm.readInt16LE(i * 2); let p = 0, q = n; while (p < n && Math.abs(a[p]) < 260) p++; while (q > p && Math.abs(a[q - 1]) < 200) q--; p = Math.max(0, p - 700); q = Math.min(n, q + 2600); const o = Buffer.alloc(q - p); for (let i = p; i < q; i++) o[i - p] = LAW[a[i] & 0xffff]; return o; }
 
-const asked = new Map(); let since = 0;
-function prune() { try { const l = fs.readdirSync(DIR).map((f) => { const p = path.join(DIR, f), s = fs.statSync(p); return { p, n: s.size, t: s.atimeMs || s.mtimeMs }; }).sort((a, b) => a.t - b.t); let all = l.reduce((a, x) => a + x.n, 0); for (const x of l) { if (all < MOST * 0.8) break; fs.rmSync(x.p, { force: true }); all -= x.n; } } catch { /* nothing kept yet */ } }
-/** Somebody's words as sound. her: with a woman's voice; own: one of the app's own sentences, which is kept */
-export function speak(text, { her = false, own = false, voice: chosen = '' } = {}) {
-  const t = S().tongue, voice = chosen || (her ? t.her || t.him : t.him || t.her), k = sha(`${t.by}|${voice}|${text}`), file = path.join(DIR, k), was = asked.get(k); if (was) return was;
-  const p = (async () => {
-    if (own) try { return await fs.promises.readFile(file); } catch { /* the first time */ } if (!speaks()) throw broke('الصوت متوقف');
-    let pcm; try { pcm = await BY[t.by].say(text, voice, t.key); } catch (e) { if (!e.shut) throw e; pcm = await BY[t.by].say(text, voice, t.key); } if (pcm.length < 2400) throw broke('شركة الصوت ما رجعت صوت.'); count('tongue', text.length, dayOf()); trouble = null; const b = law(pcm);
-    if (own) try { await fs.promises.mkdir(DIR, { recursive: true }); await fs.promises.writeFile(`${file}.tmp`, b); await fs.promises.rename(`${file}.tmp`, file); if (++since % 60 === 0) prune(); } catch (e) { log('tongue', e.message); } return b;
-  })(); asked.set(k, p); p.catch((e) => { trouble = { say: e.say || 'صار خلل غير متوقع.', at: now() }; log('tongue', e.message); }).finally(() => setTimeout(() => asked.delete(k), 45e3).unref?.()); return p;
+/** a sentence for good: → { b, ext } */
+export async function fine(text, voice) { const t = S().tongue; if (!t.key) throw broke('ما فيه مفتاح.'); try { const o = BY[t.by].fine ? await BY[t.by].fine(text, voice, t.key, t.how) : { b: law(await BY[t.by].say(text, voice, t.key)), ext: 'law' }; if (o.b.length < 1200) throw broke('شركة الصوت ما رجعت صوت.'); count('tongued', text.length, dayOf()); return o; } catch (e) { trouble = { say: e.say || 'صار خلل غير متوقع.', at: now() }; throw e; } }
+export const left = async () => { const t = S().tongue; return t.key && BY[t.by].left ? BY[t.by].left(t.key) : null; };
+const asked = new Map();
+/** Somebody's words as sound, for this once. her: with the woman's voice */
+export function speak(text, { her = false, voice: chosen = '' } = {}) {
+  const t = S().tongue, voice = chosen || (her ? t.her || t.him : t.him || t.her), k = sha(`${t.by}|${voice}|${text}`), was = asked.get(k); if (was) return was;
+  const p = (async () => { if (!speaks()) throw broke('الصوت متوقف'); let pcm; try { pcm = await BY[t.by].say(text, voice, t.key); } catch (e) { if (!e.shut) throw e; pcm = await BY[t.by].say(text, voice, t.key); } if (pcm.length < 2400) throw broke('شركة الصوت ما رجعت صوت.'); count('tongue', text.length, dayOf()); trouble = null; return law(pcm); })();
+  asked.set(k, p); p.catch((e) => { trouble = { say: e.say || 'صار خلل غير متوقع.', at: now() }; log('tongue', e.message); }).finally(() => setTimeout(() => asked.delete(k), 45e3).unref?.()); return p;
 }
