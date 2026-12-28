@@ -123,7 +123,8 @@ async function claude(u, turns, state, signal) {
   let o; try { o = JSON.parse(text); } catch { try { o = JSON.parse(/\{[\s\S]*\}/.exec(text)[0]); } catch { o = j.stop_reason === 'max_tokens' ? null : { reply: text }; } } if (!o || typeof o.reply !== 'string') return null;
   return { reply: tidy(o.reply), hand: !!o.hand, urgent: !!o.urgent, done: !!o.done && !o.hand, note: String(o.note || '').replace(/\s+/g, ' ').trim().slice(0, 200) };
 }
-function failed(e) { // the ready answers take over; the owner hears of it once a day
+export const works = () => { trouble = null; };
+export function failed(e) { // the ready answers take over; the owner hears of it once a day
   trouble = { say: e.say || 'صار خلل غير متوقع.', at: now() }; log('robot', e.message); const o = owner(); if (!o || now() - told < DAY || !(e.st >= 400 && e.st < 429)) return;
   told = now(); note(o.id, 'system', { title: 'الرد الآلي رجع للأجوبة الجاهزة', body: trouble.say, link: '/admin/tickets/robot' });
 }

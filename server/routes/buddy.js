@@ -2,12 +2,13 @@
 // and costs nothing. Then, with the key of the robot (lib/robot.js), Claude: it may choose one of those sentences too, name one deed out of a list, which the phone then does, or write an answer, before which a sentence out of
 // «open» is spoken. Without a key the ready answers about the app do. Nothing of it is kept.
 import fs from 'node:fs';
+import { cfg } from '../config.js';
 import { POST, limit, readBody } from '../lib/http.js';
 import { count } from '../db.js';
 import { isPlus } from '../lib/people.js';
 import { dayOf, fail, int, log, text } from '../lib/util.js';
 import { S } from '../lib/settings.js';
-import { aiOn, call, ready } from '../lib/robot.js';
+import { aiOn, call, failed, ready, works } from '../lib/robot.js';
 import { langOf } from '../lib/lang.js';
 import { hears, speak, speaks, wordsOf } from '../lib/tongue.js';
 import { heard, ours, put } from '../lib/pack.js';
@@ -45,6 +46,13 @@ const SHAPE = { type: 'object', properties: { say: { type: 'string' }, act: { ty
 /** what time it is where somebody is, as their phone says it. Who it is stays here */
 const around = (c) => `الآن: ${text(c.body.at, 120) || new Date().toLocaleString('ar-SA-u-ca-gregory-nu-latn', { timeZone: 'Asia/Riyadh', dateStyle: 'full', timeStyle: 'short' })}.`;
 const WHOAMI = /^\s*(?:وش|ايش|إيش|ما|تعرف|تعرفين|قول|قولي|ناد|نادني|ناديني)\s*(?:هو\s*|لي\s*)?(?:اسمي|باسمي|إسمي)\s*[؟?!.]*\s*$/, MORE = { emergency: 'الإسعاف 997 · الدفاع المدني 998 · الشرطة 999' };
+/** One answer of Claude: { say, act, … }, or { no } when it will not speak of something. It thinks before it writes, and what it thinks counts as well: there is room for far more than the answer is long.
+ *  Should it come back in pieces, or without any words, it is asked a second time for the bare words. So «I did not understand» is never said only because something went wrong on the way */
+async function clever(system, messages) {
+  const ask = (more, how) => call({ model: 'claude-haiku-5-5', max_tokens: 4000, system: [...system, ...more], messages, output_config: { effort: 'low', ...how } }, AbortSignal.timeout(cfg.buddyMs)), words = (j) => (j.content || []).filter((x) => x.type === 'text').map((x) => x.text).join('').trim();
+  try { const j = await ask([], { format: { type: 'json_schema', schema: SHAPE } }); if (j.stop_reason === 'refusal') return { no: true }; const o = JSON.parse(words(j)); if (typeof o.say === 'string' && (o.say.trim() || o.act || BANK.has(o.pick))) return o; log('buddy', 'an answer without words'); } catch (e) { log('buddy', e.message); if ([401, 402, 403, 404, 429].includes(e.st) || (e.st === 400 && !e.odd)) throw e; }
+  const j = await ask([{ type: 'text', text: 'اكتب الآن جوابك نفسه فقط، كما تقوله بلسانك: جملة أو جملتين. بلا JSON، وبلا اسم باب ولا أمر.' }], {}), say = words(j); if (j.stop_reason === 'refusal') return { no: true }; return { say: /^\s*\{/.test(say) ? /"say"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(say)?.[1] || '' : say, act: '', who: '', text: '', pick: '', tone: 'chat' };
+}
 /** the first sentences of a long answer: as much as one likes to be told */
 const short = (s) => { const l = s.replace(/\n+/g, ' ').match(/[^.؟!?]+[.؟!?]?/g) || [s]; let o = ''; for (const x of l) { if (o && (o + x).length > 170) break; o += x; } return o.trim(); };
 
@@ -60,14 +68,16 @@ POST('/api/buddy', { limit: [60, 60] }, async (c) => {
     const app = r && BANK.has(`app:${r.k}`); if (m?.sure && !(app && r.n > 12)) return heart(m.k);
     if (app && (r.n > 6 || r.urgent) && (r.urgent || t.split(/\s+/).length < 9)) return { ...heart(`app:${r.k}`), more: r.reply }; if (!aiOn() && m) return heart(m.k);
   }
-  let few = true; try { limit(`buddym|${c.me}`, 20, 60); limit(`buddy|${c.me}`, 60, 86400); } catch { few = false; }
+  let few = true, broke = false; try { limit(`buddym|${c.me}`, 20, 60); limit(`buddy|${c.me}`, isPlus(c.user) || c.user.admin_role ? 1000 : 200, 86400); } catch { few = false; } // what a month may cost has an end of its own: aiOn
   if (aiOn() && few) try {
     const said = (Array.isArray(b.said) ? b.said : []).slice(-12).map((x) => ({ role: x?.me ? 'user' : 'assistant', content: text(x?.text, 300) || '…' })), messages = []; for (const m of [...said, { role: 'user', content: or.length ? `${t}\n(وقد يكون قال: ${or.join('، أو: ')})` : t }]) if (messages.at(-1)?.role === m.role) messages.at(-1).content += `\n${m.content}`; else messages.push(m); while (messages[0]?.role === 'assistant') messages.shift();
-    const known = r?.k && !['hi', 'thanks'].includes(r.k) ? `\n\nجواب جاهز من معلومات التطبيق عن سؤاله، لخّصه إذا كان هو المقصود: ${r.reply}` : '', j = await call({ model: 'claude-haiku-5-5', max_tokens: 600, system: [{ type: 'text', text: RULES(her, she), cache_control: { type: 'ephemeral' } }, { type: 'text', text: `${around(c)}${known}` }], messages, output_config: { effort: 'low', format: { type: 'json_schema', schema: SHAPE } } }), raw = (j.content || []).filter((x) => x.type === 'text').map((x) => x.text).join('').trim();
-    if (raw && j.stop_reason !== 'refusal') { const o = JSON.parse(raw), who = text(o.who, 80), body = text(o.text, 500), k = DEEDS.includes(o.act) && (!['search', 'chat', 'call', 'write'].includes(o.act) || who) ? o.act : ''; count('buddy', 1, dayOf()); if (ar && !k && TOPICS.includes(o.pick)) return heart(o.pick); if (typeof o.say === 'string' && (o.say.trim() || k)) return { say: o.say.replace(/\*\*|__|[#*_`]/g, '').trim().slice(0, 500), v: ar && !k ? give(`open:${TONES.includes(o.tone) ? o.tone : 'chat'}`)?.t : '', free: true, act: k, ...(k && who ? { who } : {}), ...(k === 'write' && body ? { text: body } : {}) }; }
-  } catch (e) { log('buddy', e.message); }
+    const known = r?.k && !['hi', 'thanks'].includes(r.k) ? `\n\nجواب جاهز من معلومات التطبيق عن سؤاله، لخّصه إذا كان هو المقصود: ${r.reply}` : '', o = await clever([{ type: 'text', text: RULES(her, she), cache_control: { type: 'ephemeral' } }, { type: 'text', text: `${around(c)}${known}` }], messages); works(); count('buddy', 1, dayOf());
+    if (o.no) return ar ? heart('open:no') : { say: 'I would rather not talk about that one.', act: '' };
+    const who = text(o.who, 80), body = text(o.text, 500), k = DEEDS.includes(o.act) && (!['search', 'chat', 'call', 'write'].includes(o.act) || who) ? o.act : ''; if (ar && !k && !o.say.trim() && BANK.has(o.pick)) return heart(o.pick); if (ar && !k && TOPICS.includes(o.pick)) return heart(o.pick);
+    if (o.say.trim() || k) return { say: o.say.replace(/\*\*|__|[#*_`]/g, '').trim().slice(0, 500), v: ar && !k ? give(`open:${TONES.includes(o.tone) ? o.tone : 'chat'}`)?.t : '', free: true, act: k, ...(k && who ? { who } : {}), ...(k === 'write' && body ? { text: body } : {}) };
+  } catch (e) { broke = true; failed(e); }
   if (r?.reply && !['hi', 'thanks'].includes(r.k)) return { say: short(r.reply), v: ar ? give(BANK.has(`app:${r.k}`) ? `app:${r.k}` : 'open:how')?.t : '', more: r.reply, act: '' };
-  return { say: '', act: '' };
+  return { say: '', act: '', ...(broke ? { off: true } : aiOn() && !few ? { full: true } : {}) };
 });
 
 /** What somebody said, as sound, which they allowed: the company of the voices makes words of it. Neither is kept */
