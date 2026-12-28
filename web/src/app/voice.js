@@ -9,8 +9,8 @@ window.blinkVoice = (e) => on?.(e);
 export const canHear = () => !!(phone || Ear);
 /** Listens until somebody has finished a sentence. words: names that may come. → stop() */
 export function hear({ words = [], onStart, onText, onLevel, onEnd, onErr }) {
-  const my = ++turn, mine = () => my === turn; let last = '';
-  if (phone) { on = (e) => { if (!mine()) return; if (e.k === 'heard') { last = e.text; onText?.(last); } else if (e.k === 'level') onLevel?.(e.v); else if (e.k === 'end') { on = null; onEnd?.(e.text || last); } }; phone.voice('hear', { lang: LANG, words }).then((r) => { if (!mine()) return; if (r?.err) { on = null; onErr?.(r.err); } else onStart?.(); }); return () => { if (mine()) { turn++; on = null; phone.voice('stop'); } }; }
+  const my = ++turn, mine = () => my === turn; let last = '', or = [];
+  if (phone) { on = (e) => { if (!mine()) return; if (e.k === 'heard') { last = e.text; onText?.(last); } else if (e.k === 'level') onLevel?.(e.v); else if (e.k === 'end') { on = null; or = (e.or || []).filter((x) => x && x !== e.text); onEnd?.(e.text || last, or); } }; phone.voice('hear', { lang: LANG, words }).then((r) => { if (!mine()) return; if (r?.err) { on = null; onErr?.(r.err); } else onStart?.(); }); return () => { if (mine()) { turn++; on = null; phone.voice('stop'); } }; }
   if (!Ear) { onErr?.('none'); return () => {}; } const r = new Ear(); r.lang = LANG; r.interimResults = true; r.maxAlternatives = 1; r.onstart = () => mine() && onStart?.(); r.onresult = (e) => { if (!mine()) return; last = [...e.results].map((x) => x[0].transcript).join(' '); onText?.(last); }; r.onerror = (e) => { if (!mine() || ['no-speech', 'aborted'].includes(e.error)) return; turn++; onErr?.(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'denied' : 'busy'); }; r.onend = () => { if (mine()) { turn++; onEnd?.(last); } }; try { r.start(); } catch { onErr?.('busy'); } return () => { if (mine()) { turn++; try { r.abort(); } catch { /* it was over already */ } } };
 }
 /** Whoever listens has heard enough */

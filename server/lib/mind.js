@@ -3,6 +3,7 @@ import { BANK, form } from './bank.js';
 import { bare, cut, like } from './robot.js';
 import { sha } from './util.js';
 import { knows } from './pack.js';
+import { ears } from './ears.js';
 
 const words = (s) => bare(s).split(' ').filter(Boolean), ASKS = [...BANK.values()].filter((c) => c.asks).map((c) => { const l = c.asks.split(',').map(cut).filter((x) => x.length); return { k: c.k, l, own: new Set(l.flat()) }; });
 // words that change nothing in what is asked for
@@ -10,7 +11,10 @@ const IDLE = new Set(cut('يا والله الله طيب الحين لو سمح
 const AGAIN = new Set(cut('وحده ثانيه غيرها غيره كمان زيد زيدني زيديني بعد ثاني اخرى اخر كمل كملي التالي اللي بعده عطني ابغى قول قولي هات يلا طيب واحد واحده مره واحده غير و في عندك مزيد المزيد'));
 const same = (p, m) => p === m || (p.length > 3 && like(p, m));
 /** which of them somebody asks for: { k, sure }. sure: nothing else was said, so nobody cleverer has to be asked. last: what they had just before */
-export function meantBy(text, last = '') {
+export function meantBy(text, last = '') { const m = meantAs(text, last); if (m?.sure) return m; const x = mended(text), n = x && meantAs(x, last); return n?.sure ? n : m; }
+/** the same with the words that only sound like what is asked for here: «قول نقطة» is a joke that is wanted */
+const catchIt = ears(ASKS.filter((x) => x.k !== 'right').flatMap((x) => [...x.own])), mended = (text) => { const l = cut(text); if (l.length > 5) return ''; let n = 0; const o = l.map((w) => { const y = !IDLE.has(w) && catchIt(w); if (!y) return w; n++; return y; }); return n ? o.join(' ') : ''; };
+function meantAs(text, last = '') {
   const said = cut(text); if (!said.length || said.length > 14) return null; if (last && BANK.has(last) && !last.includes(':') && (BANK.get(last).lines.length > 1) && said.length < 5 && said.every((w) => AGAIN.has(w))) return { k: last, sure: true, again: true };
   let best = null; for (const { k, l, own } of ASKS) for (const p of l) { const at = []; if (!p.every((w) => { const i = said.findIndex((m, n) => !at.includes(n) && same(w, m)); if (i < 0) return false; at.push(i); return true; })) continue; const over = said.filter((w, i) => !at.includes(i) && !IDLE.has(w) && !own.has(w)).length, n = p.join('').length + p.length * 2 - over * 6; if (!best || n > best.n) best = { k, n, over }; }
   return best && best.over < 4 ? { k: best.k, sure: best.over === 0 } : null;

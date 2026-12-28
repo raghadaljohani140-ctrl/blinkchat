@@ -2,7 +2,7 @@
 // Here they are only brought to the phone, moved by the same bones as every other character (solid.js) and drawn. Their lips and lids are small pictures that are put into the big one.
 import { bones } from './solid.js';
 
-const HOME = '/figure/3/', clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), step = (x, a, b) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const HOME = '/figure/4/', clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), step = (x, a, b) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const VS = `attribute vec3 p, n; attribute vec2 u; attribute vec4 b, w; uniform mat4 M[10], V; uniform float half_; varying vec2 o; varying vec3 m; void main() { mat4 A = M[int(b.x)] * w.x + M[int(b.y)] * w.y + M[int(b.z)] * w.z + M[int(b.w)] * w.w; vec4 e = V * (A * vec4(p, 1.)); m = mat3(V) * (mat3(A) * n); o = u; float d = 1. - e.z / 2600.; gl_Position = vec4(e.x / half_, (540. - e.y) / 540., -e.z / 900. * d, d); }`;
 const FS = `precision highp float; uniform sampler2D F; uniform vec4 k, alt; uniform float lift; varying vec2 o; varying vec3 m; void main() { vec3 c = texture2D(F, o).rgb, n = normalize(m); if (lift > .01) c = mix(c, texture2D(F, o * alt.xy + alt.zw).rgb, lift); if (k.w > .5) { gl_FragColor = vec4(0., 0., 0., k.w > 1.5 ? 0. : c.r); return; } float z = abs(n.z), s = 1. - k.x * pow(1. - z, k.y) + k.z * n.y * -.5; gl_FragColor = vec4(c * s * (gl_FrontFacing ? .55 : 1.), 1.); }`;
 /** which bones a place hangs on: [[bone, weight] …] */
