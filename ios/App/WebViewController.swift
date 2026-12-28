@@ -23,6 +23,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private lazy var album = Album(video)
     private let book = Book()
     private let ear = Ear()
+    private let voice = Voice()
     private let soft = UIImpactFeedbackGenerator(style: .light), firm = UIImpactFeedbackGenerator(style: .medium), notch = UISelectionFeedbackGenerator()
     private let toCamera: Bool
 
@@ -41,9 +42,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
       var post = function (m) { window.webkit.messageHandlers.blink.postMessage(m); }, cbs = {}, n = 0;
       var ask = function (t, o) { return new Promise(function (ok) { var id = ++n; cbs[id] = ok; post(Object.assign({ t: t, id: id }, o)); }); };
       window.__blink = function (id, v) { var c = cbs[id]; if (c) { delete cbs[id]; c(v); } };
-      window.BLINK_APP = { v: 10, team: '\(team)', lang: '\(tongue)', push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
+      window.BLINK_APP = { v: 11, team: '\(team)', lang: '\(tongue)', push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
         cam: function (a, o) { return ask('cam', Object.assign({ a: a }, o)); }, bar: function (on) { post({ t: 'bar', id: 0, light: !!on }); }, ready: function () { post({ t: 'ready', id: 0 }); },
-        vid: function (a, o) { return ask('vid', Object.assign({ a: a }, o)); }, album: function (a, o) { return ask('album', Object.assign({ a: a }, o)); }, ear: function (a, o) { return ask('ear', Object.assign({ a: a }, o)); }, book: function (a, o) { return ask('book', Object.assign({ a: a }, o)); }, tap: function (k) { post({ t: 'tap', id: 0, k: k || '' }); }, badge: function (n) { post({ t: 'badge', id: 0, n: n }); }, awake: function (on) { post({ t: 'awake', id: 0, on: !!on }); }, near: function (on) { post({ t: 'near', id: 0, on: !!on }); } };
+        vid: function (a, o) { return ask('vid', Object.assign({ a: a }, o)); }, album: function (a, o) { return ask('album', Object.assign({ a: a }, o)); }, ear: function (a, o) { return ask('ear', Object.assign({ a: a }, o)); }, voice: function (a, o) { return ask('voice', Object.assign({ a: a }, o)); }, book: function (a, o) { return ask('book', Object.assign({ a: a }, o)); }, tap: function (k) { post({ t: 'tap', id: 0, k: k || '' }); }, badge: function (n) { post({ t: 'badge', id: 0, n: n }); }, awake: function (on) { post({ t: 'awake', id: 0, on: !!on }); }, near: function (on) { post({ t: 'near', id: 0, on: !!on }); } };
       var once = function (s, e) { ask('place').then(function (v) {
         if (v.lat !== undefined) s({ coords: { latitude: v.lat, longitude: v.lng, accuracy: v.acc, altitude: null, altitudeAccuracy: null, heading: null, speed: null }, timestamp: Date.now() });
         else if (e) e({ code: v.code, message: '', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }); }); };
@@ -96,6 +97,10 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             guard let d = try? JSONSerialization.data(withJSONObject: v), let s = String(data: d, encoding: .utf8) else { return }
             self?.web.evaluateJavaScript("window.blinkCam && window.blinkCam(\(s))", completionHandler: nil)
         }
+        voice.tell = { [weak self] v in
+            guard let d = try? JSONSerialization.data(withJSONObject: v), let s = String(data: d, encoding: .utf8) else { return }
+            self?.web.evaluateJavaScript("window.blinkVoice && window.blinkVoice(\(s))", completionHandler: nil)
+        }
     }
 
     override func viewDidLoad() {
@@ -136,6 +141,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         case "vid": video.ask(m) { self.reply(id, $0) }
         case "album": album.ask(m, over: self) { self.reply(id, $0) }
         case "ear": ear.ask(m) { self.reply(id, $0) }
+        case "voice": voice.ask(m) { self.reply(id, $0) }
         case "book": book.ask(m, over: self) { self.reply(id, $0) }
         case "tap": switch m["k"] as? String ?? "" { case "firm": firm.impactOccurred(); case "notch": notch.selectionChanged(); default: soft.impactOccurred() }
         case "badge": Push.shared.badge(m["n"] as? Int ?? 0)

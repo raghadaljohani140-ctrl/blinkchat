@@ -4,3 +4,4 @@ NSMicrophoneUsageDescription = "For the sound of your videos, voice messages and
 NSPhotoLibraryAddUsageDescription = "To save your photos and videos to your photo library.";
 NSContactsUsageDescription = "To find your friends on BLINKCHAT. We only compare numbers and email addresses, and don't keep them.";
 NSLocationWhenInUseUsageDescription = "To show places near you, and to share your location with the friends you choose.";
+NSSpeechRecognitionUsageDescription = "To turn what you say to your character into words. We don't keep it.";

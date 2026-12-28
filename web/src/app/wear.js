@@ -3,7 +3,7 @@ import { HAIR, SKIN, draw } from './looks.jsx';
 import WEARS from './wears.json';
 
 // The whole person, standing: clothes out of pictures that were made on one and the same body, so that every piece fits every other (tools/wear). Colours are put on here.
-export const HOME = '/wear/3/', BW = 1024, BH = 2160, NECK = 636, GROUND = 2080; // a new number when a piece changes
+export const HOME = '/wear/4/', BW = 1024, BH = 2160, NECK = 636, GROUND = 2080; // a new number when a piece changes
 const HEAD = { m: [0.424, 140], f: [0.47, 126] }, REF = { m: [250, 188, 161], f: [249, 185, 158] }; // how large the head stands on the body, and where
 export const DYES = ['#f4f4f6', '#e9dcc3', '#c9ab82', '#8d5c37', '#4b2d1d', '#a2a7ae', '#55585f', '#1d1d20', '#1f2b47', '#2f6fb0', '#94c3e6', '#6d2f93', '#ff6a13', '#a4232f', '#e79bb0', '#2f6b4f', '#dfae3a'];
 export const PLACES = WEARS.backs, wearOf = (s, k) => WEARS.list.filter((p) => p.s === s && p.k === k), one = (s, k, n) => WEARS.list.find((p) => p.s === s && p.k === k && p.n === n);
@@ -20,14 +20,18 @@ export function dressed(v) { const o = { ...v }; for (const k of ['full', 'top',
 function tips(h, seed) { const x = h.getContext('2d'); let r = 7 + seed * 5; const any = () => { r = (r * 16807) % 2147483647; return r / 2147483647; }; x.save(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.moveTo(-10, 1300); x.lineTo(-10, 1120); let at = 0; const low = (q) => 1196 - 46 * Math.min(1, Math.abs(q - 600) / 560) ** 2; while (at < 1200) { const w = 15 + any() * 22, up = 46 + any() * 44, tip = low(at + w / 2) - any() * 16; x.lineTo(at, low(at) - up); x.quadraticCurveTo(at + w * 0.12, tip - up * 0.3, at + w * 0.5, tip); x.quadraticCurveTo(at + w * 0.88, tip - up * 0.3, at + w, low(at + w) - up * 0.9); at += w; } x.lineTo(1210, 1120); x.lineTo(1210, 1300); x.closePath(); x.fill(); x.restore(); }
 /** what is worn below an open coat does not look out at its sides */
 function inside(x, [y0, d, ...q]) { const n = q.length / 2, at = (i) => y0 + (i + 0.5) * d; x.beginPath(); x.moveTo(0, 0); x.lineTo(BW, 0); x.lineTo(BW, y0); for (let i = 0; i < n; i++) x.lineTo(q[2 * i + 1], at(i)); x.lineTo(q[2 * n - 1] + 5, BH); x.lineTo(q[2 * n - 2] - 5, BH); for (let i = n - 1; i >= 0; i--) x.lineTo(q[2 * i], at(i)); x.lineTo(0, y0); x.closePath(); x.clip(); }
-/** draws somebody standing on a canvas of 1024 × 2160, on nothing */
-export async function stand(c, v0, { mood = 0 } = {}) {
+/** what somebody consists of, each part by itself: the clothes with the hands and the feet in them (b, 1024 × 2160), the head in three layers (1200 × 1204), and what hangs from it */
+export async function parts(v0, mood = 0) {
   const v = dressed(v0), s = v.sex, z = v.shape || {}, tall = z.bt || 0, wide = z.bw || 0, own = v.hat ? one(s, 'hat', v.hat) : null, behind = v.hat ? one(s, 'hatb', v.hat) : null, [k, top] = HEAD[s], up = Math.round((GROUND - NECK) * 0.065 * tall);
   const chin = await pic(`${HOME}${s}-chin.webp`), jaw = await pic(`${HOME}${s}-jaw.webp`), heads = {}; for (const part of ['back', 'neck', 'head']) { if (part === 'back' && own) continue; const h = canvas(1, 1); await draw(h, v, { mood, bare: true, part, cut: part === 'neck' ? chin : jaw, hats: !own }); if (s === 'f' && !v.hat && part !== 'neck' && h.height > 1) tips(h, part === 'back' ? 3 : 0); heads[part] = h; }
   const L = [], skin = (p) => p?.skin && L.push([dyed(name(p, '-s'), p.skin[2], p.skin[3], v.skin, flesh(s, v.skin)), p.skin[0], p.skin[1], p.k]), cloth = (p, col) => p && L.push([col && p.c ? dyed(name(p), p.w, p.h, col, dye(col, p.c, p.m ? name(p, '-m') : null)) : pic(name(p)), p.x, p.y, p.k]);
   const leg = one(s, 'leg', 1); if (leg) L.push([dyed(name(leg), leg.w, leg.h, v.skin, flesh(s, v.skin)), leg.x, leg.y]); for (const K of ['shoe', 'low', 'full', 'top', 'over']) { const p = v[K] && one(s, K, v[K]); skin(p); cloth(p, v[K + 'c']); }
   const got = await Promise.all(L.map(([p]) => p)), worn = own && (await pic(name(own))), back = behind && (await pic(name(behind)));
-  const b = canvas(BW, BH), y = b.getContext('2d'); const coat = v.over && one(s, 'over', v.over)?.cut; got.forEach((im, i) => { const under = coat && (L[i][3] === 'full' || L[i][3] === 'top'); if (under) { y.save(); inside(y, coat); } y.drawImage(im, L[i][1], L[i][2]); if (under) y.restore(); });
+  const b = canvas(BW, BH), y = b.getContext('2d'); const coat = v.over && one(s, 'over', v.over)?.cut; got.forEach((im, i) => { const under = coat && (L[i][3] === 'full' || L[i][3] === 'top'); if (under) { y.save(); inside(y, coat); } y.drawImage(im, L[i][1], L[i][2]); if (under) y.restore(); }); return { v, s, tall, wide, k, top, up, heads, b, own, behind, worn, back };
+}
+/** draws somebody standing on a canvas of 1024 × 2160, on nothing */
+export async function stand(c, v0, { mood = 0 } = {}) {
+  const { v, tall, wide, k, top, up, heads, b, own, behind, worn, back } = await parts(v0, mood);
   c.width = BW; c.height = BH; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; { const w = v.full || v.over ? 250 : 215, g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, 'rgba(20,8,28,.42)'); g.addColorStop(0.55, 'rgba(20,8,28,.22)'); g.addColorStop(1, 'rgba(20,8,28,0)'); x.save(); x.translate(BW / 2, GROUND - 10); x.scale(w * (1 + 0.1 * wide), 34); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, 7); x.fill(); x.restore(); } /* the ground under the feet */ const face = (h) => h && x.drawImage(h, BW / 2 - 600 * k, top - up, 1200 * k, 1204 * k); face(heads.back); if (back) x.drawImage(back, behind.x, behind.y - up); face(heads.neck);
   if (!tall && !wide) x.drawImage(b, 0, 0); else { const f = (GROUND - NECK + up) / (GROUND - NECK), n = 4; x.drawImage(b, 0, 0, BW, NECK, 0, -up, BW, NECK); for (let q = NECK; q < BH; q += n) { const w = BW * (1 + 0.11 * wide * step(q, NECK, NECK + 130)), h = Math.min(n, BH - q); x.drawImage(b, 0, q, BW, h, (BW - w) / 2, NECK - up + (q - NECK) * f, w, h * f + 0.6); } }
   face(heads.head); if (worn) x.drawImage(worn, own.x, own.y - up); return c;
