@@ -32,7 +32,7 @@ export function dm(a, b) {
   const key = pair(a, b).join(':'), c = one('SELECT id FROM convs WHERE pair=?', key);
   if (c) return c.id;
   return tx(() => {
-    const t = now(), id = Number(run("INSERT INTO convs(kind,pair,created_at,last_at) VALUES('dm',?,?,?)", key, t, t).lastInsertRowid);
+    const t = now(), team = [a, b].some((x) => user(x)?.account === 'host'), id = Number(run("INSERT INTO convs(kind,pair,ttl,created_at,last_at) VALUES('dm',?,?,?,?)", key, team ? 'off' : 'day', t, t).lastInsertRowid); // what is said in it goes a day after it was read, unless the two choose otherwise. What our team has written stays
     for (const u of [a, b]) run('INSERT INTO members(conv,user,joined_at) VALUES(?,?,?)', id, u, t);
     return id;
   });

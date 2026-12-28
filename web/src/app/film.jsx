@@ -8,7 +8,8 @@ import { audio, bus } from './state.js';
 import { back } from './nav.jsx';
 import { Sound } from './bits.jsx';
 import { usePeek } from './peek.js';
-import { canCut, canKeep, cut, keep } from './cut.jsx';
+import { canCut, canDye, canKeep, cut, keep, keepDyed } from './cut.jsx';
+import { signed, signs, walks } from './mark.js';
 import { lit } from './call.jsx';
 import { Send } from './camera.jsx';
 import { pickSound } from './sounds.jsx';
@@ -17,6 +18,7 @@ import { download, hueOf } from './lamma.jsx';
 import { cinema } from './cinema.js';
 import { aloud, reel } from './reel.js';
 
+const sign_ = async () => (walks ? { sign: await signs() } : { over: await signed(null, 9, 16) }); // it leaves the app: then with its sign (mark.js). In our own pages it has none
 // what a film is written as: such as a picture of its size needs
 const KINDS = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.4D4028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
 // how it is told, and what is heard under each of them
@@ -34,10 +36,10 @@ export function Film({ id, active }) {
   const work = async (fn) => { setOver(false); try { return await fn(); } catch (e) { if (!e.quit) oops(e); return null; } finally { setJob(null); setOn(false); setOver(true); } };
   const files = () => (made.current[way] ||= {}), raw = async () => { const m = files(); if (!m.raw) { setJob({ p: 0 }); setOn(true); m.raw = await f.current.take(KINDS); } setJob({ end: true }); return m.raw; };
   const make = async (fine) => {
-    const m = files(), how = fine && canKeep ? 'fine' : 'light'; if (m[how]) return m[how]; if (m.fine?.blob.size < 32e6) return m.fine;
-    return work(async () => { let r = await raw(); if (canCut) try { const x = await cut(r.blob, { from: 0, to: 180, speed: 1, mute: false, rate: how === 'fine' ? 1.25e6 : undefined }); r = { ...r, blob: x.blob, secs: x.secs, w: x.w, h: x.h }; } catch (e) { if (!/mp4/.test(r.blob.type)) throw e; /* then as it was taken */ } return (m[how] = r); });
+    const m = files(), how = fine && canKeep ? 'fine' : 'light'; if (m[how]) return m[how];
+    return work(async () => { let r = await raw(); if (canCut) try { const x = await cut(r.blob, { from: 0, to: 180, speed: 1, mute: false, rate: how === 'fine' ? 1.25e6 : undefined, ...(how === 'fine' && canDye && (await sign_())) }); r = { ...r, blob: x.blob, secs: x.secs, w: x.w, h: x.h }; } catch (e) { if (!/mp4/.test(r.blob.type)) throw e; /* then as it was taken */ } return (m[how] = r); });
   };
-  const ext = (r) => (/mp4/.test(r.blob.type) ? 'mp4' : 'webm'), save = async () => { if (canKeep) { await work(async () => { await keep((await raw()).blob); }); return; } const r = await make(); if (!r) return; const u = URL.createObjectURL(r.blob); download(u, `blinkchat-lamma-${l.id}.${ext(r)}`); setTimeout(() => URL.revokeObjectURL(u), 20e3); };
+  const ext = (r) => (/mp4/.test(r.blob.type) ? 'mp4' : 'webm'), save = async () => { if (canKeep) { await work(async () => { const r = await raw(); if (canDye) await keepDyed(r.blob, 180, await sign_()); else await keep(r.blob); }); return; } const r = await make(); if (!r) return; const u = URL.createObjectURL(r.blob); download(u, `blinkchat-lamma-${l.id}.${ext(r)}`); setTimeout(() => URL.revokeObjectURL(u), 20e3); };
   /* another app gets it by the phone's own sheet, which opens only shortly after a touch: if the file took longer than that, one touches it once more */
   const pass = async () => { const r = await make(true); if (!r) return; const file = new File([r.blob], `lamma.${ext(r)}`, { type: r.blob.type }); if (!navigator.canShare?.({ files: [file] })) { save(); return; } navigator.share({ files: [file] }).catch((e) => { if (e.name === 'NotAllowedError') toast('الفيلم جاهز، اضغط «مشاركة»'); }); };
   const post = async () => { if (!(await ask('هل يوافق الجميع على النشر؟', '', { ok: 'نعم' }))) return; const r = await make(); if (r) setSend({ ...r, hush: false, fx: '', sound: song ? { ...song, at: 0, in: 1 } : undefined }); };

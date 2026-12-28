@@ -30,7 +30,7 @@ POST('/api/chats', { flag: 'chat', limit: [60, 600] }, (c) => {
   const ids = [...new Set((Array.isArray(c.body.users) ? c.body.users : []).map(Number))].filter((x) => Number.isInteger(x) && x !== c.me && areFriends(c.me, x)).slice(0, 99);
   if (!ids.length) bad('اختر صديقًا واحدًا على الأقل');
   const id = tx(() => {
-    const t = now(), g = Number(run("INSERT INTO convs(kind,name,owner,created_at,last_at) VALUES('group',?,?,?,?)", name, c.me, t, t).lastInsertRowid);
+    const t = now(), g = Number(run("INSERT INTO convs(kind,name,owner,ttl,created_at,last_at) VALUES('group',?,?,'day',?,?)", name, c.me, t, t).lastInsertRowid);
     run("INSERT INTO members(conv,user,role,joined_at) VALUES(?,?,'admin',?)", g, c.me, t);
     for (const u of ids) run('INSERT INTO members(conv,user,joined_at) VALUES(?,?,?)', g, u, t);
     return g;
@@ -98,7 +98,7 @@ PATCH('/api/chats/:id', (c) => {
   }
   if ('ttl' in b) {
     const t = oneOf(b.ttl, ['off', 'day', 'view']); if (v.kind === 'group' && m.role !== 'admin') denied('لا يغيّر هذا إلا مشرف المجموعة');
-    if (t !== v.ttl) { run('UPDATE convs SET ttl=? WHERE id=?', t, v.id); post(v.id, c.me, { kind: 'system', body: { off: `${c.user.name}: الرسائل لا تختفي`, day: `${c.user.name}: الرسائل تختفي بعد 24 ساعة من قراءتها`, view: `${c.user.name}: الرسائل تختفي بعد قراءتها` }[t], silent: true }); }
+    if (t !== v.ttl) { run('UPDATE convs SET ttl=? WHERE id=?', t, v.id); if (t === 'off') run("UPDATE messages SET expires_at=NULL WHERE conv=? AND expires_at>? AND kind<>'snap'", v.id, now()); /* what is still there stays from now on */ post(v.id, c.me, { kind: 'system', body: { off: `${c.user.name}: الرسائل لا تختفي`, day: `${c.user.name}: الرسائل تختفي بعد 24 ساعة من قراءتها`, view: `${c.user.name}: الرسائل تختفي بعد قراءتها` }[t], silent: true }); }
   }
   if ('name' in b || 'avatar' in b) {
     if (v.kind !== 'group') bad('هذه محادثة خاصة'); if (m.role !== 'admin') denied('لا يغيّر هذا إلا مشرف المجموعة');

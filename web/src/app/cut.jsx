@@ -30,15 +30,16 @@ export async function fromPhoneAlbum(r, { light, how, only, said, gone }) {
 }
 export const letGo = () => { if (has) { has = null; native.vid('drop'); } };
 // tune: { blob, at }: a sound that is mixed into the video, under its own voice or in place of it
-export async function cut(blob, { from, to, speed, mute, rate = lies() ? undefined : share((to - from) / speed) }, tune, said) { // rate: how many bytes a second it may have (the app from v 6 on)
-  const turn = await hand(blob, said); if (tune) await give(tune.blob, true); const r = await ask('cut', { from, to, speed, mute, ...(rate && { rate }), ...(tune && { tune: tune.at }) });
+// rate: how many bytes a second it may have (the app from v 6 on). over: a clear sheet that is painted in (v 7). sign: the app's own, which walks about on it (v 10, mark.js)
+export async function cut(blob, { from, to, speed, mute, over, sign, rate = lies() ? undefined : share((to - from) / speed) }, tune, said) {
+  const turn = await hand(blob, said); if (tune) await give(tune.blob, true); const r = await ask('cut', { from, to, speed, mute, ...(rate && { rate }), ...(over && canDye && { over: await b64(turn ? await spun(over, back(turn), 'image/png') : over) }), ...(sign && { sign: await Promise.all(sign.map(b64)) }), ...(tune && { tune: tune.at }) });
   const film = new Blob(await take(r.size), { type: 'video/mp4' }), thumb = new Blob([bytes(r.thumb)], { type: 'image/jpeg' }), side = turn && sideways(turn); return { blob: turn ? await turned(film, turn).catch(() => { throw new Error('تعذّر تجهيز الفيديو. حاول مرة أخرى.'); }) : film, thumb: turn ? await spun(thumb, turn, 'image/jpeg') : thumb, w: side ? r.h : r.w, h: side ? r.w : r.h, secs: r.secs };
 }
 // straight into the phone's own photos, as it is (the app from v 6 on); the app itself says when it is there
 export const canKeep = canCut && native.v >= 6; export async function keep(blob) { await hand(blob, undefined, 'it is'); await ask('keep'); }
 // a film for the phone's own photos with its colours and what was drawn on it: both become part of the pictures (the app from v 7 on)
-export const canDye = canCut && native.v >= 7; export async function keepDyed(blob, secs, { dye, over }, said) {
-  const turn = await hand(blob, said), sheet = over && turn ? await spun(over, back(turn), 'image/png') : over, r = await ask('cut', { from: 0, to: secs + 1, speed: 1, mute: false, rate: 1.6e6, ...(dye && { dye }), ...(sheet && { over: await b64(sheet) }) });
+export const canDye = canCut && native.v >= 7; export async function keepDyed(blob, secs, { dye, over, sign, tune, off }, said) {
+  const turn = await hand(blob, said && ((x) => said(x * 0.4))), sheet = over && turn ? await spun(over, back(turn), 'image/png') : over; if (tune) await give(tune.blob, true); const look = said ? setInterval(() => native.vid('how').then((x) => x.p > 0 && said(0.4 + x.p * 0.6), () => {}), 250) : 0; let r; try { r = await ask('cut', { from: 0, to: secs + 1, speed: 1, mute: !!tune?.alone, rate: 1.6e6, ...(tune && { tune: tune.at }), ...(dye && { dye }), ...(sheet && { over: await b64(sheet) }), ...(sign && { sign: await Promise.all(sign.map(b64)) }) }); } finally { clearInterval(look); } if (off?.()) return;
   if (turn) await keep(await turned(new Blob(await take(r.size), { type: 'video/mp4' }), turn)); else await ask('keep', { made: true });
 }
 export async function voiceOf(blob) { await hand(blob); const r = await ask('voice'); if (!r.size) throw new Error('هذا الفيديو دون صوت'); return { blob: new Blob(await take(r.size), { type: 'audio/mp4' }), secs: r.secs }; }
