@@ -1,6 +1,6 @@
 // The voices of Saif and Qamar (server/lib/tongue.js) and what they have by heart (server/lib/pack.js): the key of the company, the two voices, and one button that has every sentence spoken and kept for good.
 import { useEffect, useMemo, useState } from 'react';
-import { PiArrowClockwise, PiArrowSquareOut, PiBrain, PiEar, PiKey, PiMicrophoneStage, PiPlayFill, PiStopFill, PiTrash, PiWarning, PiWaveform } from 'react-icons/pi';
+import { PiArrowClockwise, PiArrowSquareOut, PiBrain, PiEar, PiGlobeSimple, PiKey, PiMicrophoneStage, PiPlayFill, PiStopFill, PiTrash, PiWarning, PiWaveform } from 'react-icons/pi';
 import { Btn, Field, In, Row, Seg, Wait, useLoad } from '../shared/ui.jsx';
 import { ago, cx, full } from '../shared/util.js';
 import { A, Card, Page, act, ask, oops, tryIt } from './kit.jsx';
@@ -14,7 +14,7 @@ async function hearIt(body, up, path = 'try') {
 }
 export function TongueAdmin() {
   const q = useLoad('tongue', () => A('tongue')), put = (r) => q.patch((d) => ({ ...d, ...r }));
-  return <Page title="صوت سيف وقمر" sub="جمل مسجلة بصوت سعودي طبيعي، تنسجل مرة وحدة وتبقى عندك"><Wait q={q}>{(d) => <div className="a-cols"><div className="a-col"><Main d={d} put={put} />{d.key && d.by === 'eleven' && <Ears d={d} put={put} />}<Key key={d.by} d={d} put={put} /></div><div className="a-col">{d.key && <Voices key={d.by + d.key} d={d} put={put} />}{d.key && <Free d={d} put={put} />}<Learned d={d} put={put} /></div></div>}</Wait></Page>;
+  return <Page title="صوت سيف وقمر" sub="جمل مسجلة بصوت سعودي طبيعي، تنسجل مرة وحدة وتبقى عندك"><Wait q={q}>{(d) => <div className="a-cols"><div className="a-col"><Main d={d} put={put} />{d.key && d.by === 'eleven' && <Ears d={d} put={put} />}<Key key={d.by} d={d} put={put} /></div><div className="a-col">{d.key && <Voices key={d.by + d.key} d={d} put={put} />}{d.key && <Free d={d} put={put} />}<Look d={d} put={put} /><Learned d={d} put={put} /></div></div>}</Wait></Page>;
 }
 function Main({ d, put }) {
   const p = d.pack, [open, setOpen] = useState(false), short = d.left && p.rate && p.letters * p.rate > d.left.left;
@@ -58,6 +58,12 @@ function Free({ d, put }) {
   const [cap, setCap] = useState(String(d.cap)); return <Card title="الأجوبة اللي تتغيّر كل مرة"><p className="hint">الجمل المسجلة ينسمع صوتها للكل ومجانًا. والجواب الجديد اللي ما له تسجيل ينكتب، إلا إذا سمحت بصوته هنا، وكل مرة تصرف من اشتراكك.</p>
     <Seg value={d.free} onChange={(free) => act(async () => put(await A('tongue', { free })), 'انحفظت')} items={[{ v: 'none', label: 'كتابة بس' }, { v: 'plus', label: 'صوت لـ PLUS' }, { v: 'all', label: 'صوت للكل' }]} />
     {d.free !== 'none' && <><Field label="أعلى صرف في الشهر بالريال" hint={`انصرف هذا الشهر ${d.spent.toFixed(2)} ريال تقريبًا`}><In className="in ltr" inputMode="decimal" value={cap} onText={(v) => setCap(v.replace(/[^\d.]/g, '').slice(0, 6))} /></Field><div className="a-btns"><Btn cls="small" disabled={+cap === d.cap} onClick={() => act(async () => put(await A('tongue', { cap: +cap || 0 })), 'انحفظ')}>حفظ</Btn></div></>}</Card>;
+}
+/** what is new: they look it up in the web, for a cent each time */
+function Look({ d, put }) {
+  const w = d.web, [cap, setCap] = useState(String(w.cap)); return <Card title="البحث في الإنترنت" icon={<PiGlobeSimple />}><p className="hint">يجاوبون على الأشياء الجديدة: خبر اليوم، نتيجة المباراة، سعر الذهب. كل بحث بـ 4 هللات تقريبًا، من رصيدك في Claude. وتحت الجواب يطلع رابط المصدر.</p>
+    <Row title="البحث في الإنترنت" sub={w.on ? `شغال، ${full(w.used)} بحث هذا الشهر` : w.ready ? 'مقفل' : 'يحتاج مفتاح Claude في «الرد الآلي»'} on={w.on} onChange={(web) => act(async () => put(await A('tongue', { web })), web ? 'شغال' : 'توقف')} />
+    {w.on && <><Field label="أكثر عدد بحث في الشهر" hint={`${full(+cap || 0)} بحث، تقريبًا ${((+cap || 0) * 0.0375).toFixed(0)} ريال`}><In className="in ltr" inputMode="numeric" value={cap} onText={(v) => setCap(v.replace(/\D/g, '').slice(0, 6))} /></Field><div className="a-btns"><Btn cls="small" disabled={+cap === w.cap} onClick={() => act(async () => put(await A('tongue', { webcap: +cap || 0 })), 'انحفظ')}>حفظ</Btn></div></>}</Card>;
 }
 /** what they were asked and holds for everybody: kept with its answer, so that nobody is paid for it twice */
 function Learned({ d, put }) {

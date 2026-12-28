@@ -27,7 +27,7 @@ import { importOsm } from '../lib/osm.js';
 import { checkKey, readKey } from '../lib/apns.js';
 import { demoState } from '../demo.js';
 import { answer, hello, helloPic, host, tell } from '../lib/host.js';
-import { aiOn, decide, facts, numbers, tryKey } from '../lib/robot.js';
+import { aiOn, decide, facts, lookUp, looked, numbers, tryKey } from '../lib/robot.js';
 import { MAKERS, fine, left, letters, sampleOf, spent as voiced, speaks, takeVoice, tongueTrouble, voicesOf, earSpent, heardSecs, wordsOf } from '../lib/tongue.js';
 import { everything, halt, heard, knows, ours, pack, put, record, voiceOf } from '../lib/pack.js';
 import { learned, lessonList, lessons, unlearn } from '../lib/recall.js';
@@ -274,7 +274,7 @@ POST('/api/admin/tickets/:id', { admin: 'support' }, (c) => { const t = one('SEL
   const reply = text(c.body.reply, 1000, { min: 2, name: 'الرد', lines: true }); run("UPDATE tickets SET state='closed', reply=?, handled_by=?, handled_at=? WHERE id=?", reply, c.me, now(), t.id); if (t.kind === 'chat') answer(t.user, reply); else note(t.user, 'system', { title: 'رد الدعم الفني', body: reply.slice(0, 200), link: '/settings/support' }); audit(c, 'ticket.reply', t.id); return { ok: true }; });
 
 // ---- the voices of Saif and Qamar: lib/tongue.js, and what they have by heart: lib/pack.js
-const HOWS = ['new', 'calm'], FREE = ['none', 'plus', 'all'], tongue = () => { const t = S().tongue; return { on: t.on, by: t.by, key: t.key ? '••••' + t.key.slice(-4) : '', him: t.him, her: t.her, how: t.how, free: t.free, cap: t.cap, up: t.up, ear: t.ear, earcap: t.earcap, heard: { secs: heardSecs(), spent: earSpent() }, speaks: speaks(), learned: lessons(), letters: letters(), spent: voiced(), trouble: tongueTrouble(), pack: pack(), makers: Object.entries(MAKERS).map(([k, m]) => ({ k, name: m.name, per: m.per })) }; };
+const HOWS = ['new', 'calm'], FREE = ['none', 'plus', 'all'], tongue = () => { const t = S().tongue; return { on: t.on, by: t.by, key: t.key ? '••••' + t.key.slice(-4) : '', him: t.him, her: t.her, how: t.how, free: t.free, cap: t.cap, up: t.up, ear: t.ear, earcap: t.earcap, heard: { secs: heardSecs(), spent: earSpent() }, speaks: speaks(), learned: lessons(), web: { on: S().robot.web, cap: S().robot.webcap, used: looked(), ready: aiOn() }, letters: letters(), spent: voiced(), trouble: tongueTrouble(), pack: pack(), makers: Object.entries(MAKERS).map(([k, m]) => ({ k, name: m.name, per: m.per })) }; };
 GET('/api/admin/tongue', { admin: 'settings' }, async () => ({ ...tongue(), left: await left().catch(() => null) }));
 GET('/api/admin/tongue/pack', { admin: 'settings' }, () => ({ pack: pack(), letters: letters(), trouble: tongueTrouble() }));
 GET('/api/admin/tongue/lines', { admin: 'settings' }, () => ({ list: everything().map((x) => ({ t: x.t, her: x.her, has: knows(x.t, x.her) })) }));
@@ -289,6 +289,7 @@ POST('/api/admin/tongue', { admin: 'settings', limit: [60, 600] }, async (c) => 
   if (out.key && (out.key !== cur.key || out.by !== cur.by)) { try { list = await voicesOf(out.by, out.key); } catch (e) { bad(e.say || 'ما نجحت تجربة المفتاح.'); } const has = (id) => list.some((v) => v.id === id), first = (s) => list.find((v) => v.sex === s && !v.far)?.id || list.find((v) => !v.far)?.id || ''; for (const [k, s] of [['him', 'm'], ['her', 'f']]) if (!has(out[k])) { const near = list.find((v) => v.far && v.sex === s && /saudi|najd|hijaz/i.test(`${v.from} ${v.name}`)); out[k] = near ? await takeVoice(out.by, near.id, out.key).catch(() => first(s)) : first(s); } } // the company itself says whether the key will do
   else if (out.key) for (const k of ['him', 'her']) if (out[k] && out[k] !== cur[k]) try { out[k] = await takeVoice(out.by, out[k], out.key); } catch (e) { bad(e.say || 'ما قدرنا نختار هذا الصوت.'); }
   if ('ear' in b) { out.ear = !!b.ear; if (out.ear && !cur.ear) { if (out.by !== 'eleven' || !out.key) bad('السماع الدقيق يحتاج مفتاح ElevenLabs.'); try { await wordsOf(Buffer.alloc(16000), out.key); } catch (e) { if ([401, 402, 403].includes(e.st) || e.away) bad(/صلاحية/.test(e.say) ? 'المفتاح ما عنده صلاحية السماع (Speech to Text). سوّ مفتاح جديد بدون قيود.' : e.say); } } }
+  if ('web' in b || 'webcap' in b) { const r = { ...S().robot }; if ('webcap' in b) r.webcap = Math.round(num(b.webcap, 0, 100000, 300)); if ('web' in b) { if (b.web && !r.web) { if (!aiOn()) bad('البحث يحتاج مفتاح Claude شغال في «الرد الآلي».'); try { await lookUp('كم درجة الحرارة في المدينة المنورة الآن؟', '', 'ابحث مرة واحدة ثم جاوب في جملة.'); } catch (e) { bad(/not enabled/i.test(e.message) ? 'البحث مقفل في حسابك عند Anthropic. افتحه من Settings ثم Capabilities.' : e.say || 'ما نجحت تجربة البحث.'); } } r.web = !!b.web; } save('robot', r); }
   if (!out.key || out.him !== cur.him || out.her !== cur.her) halt(); save('tongue', { ...out, rec: S().tongue.rec }); audit(c, 'settings.tongue', '', Object.keys(b).join(' ')); return { ...tongue(), left: await left().catch(() => null), list };
 });
 /** has everything spoken that is not here yet, or stops it */

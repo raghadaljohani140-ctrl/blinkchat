@@ -52,6 +52,8 @@ const month = () => { const d = dayOf(); return d - new Date(d * DAY).getUTCDate
 export const spent = () => sum('ai_micro') / 1e6;
 export const numbers = () => ({ replies: sum('robot'), smart: sum('ai'), usd: Math.round(spent() * 1e4) / 1e4, trouble });
 export const aiOn = () => { const r = S().robot; return !!(r.on && r.key && spent() < r.cap); };
+/** Saif and Qamar may look something up in the web (server/routes/buddy.js): so often this month, and may they still? Each time costs a cent, which counts with the rest */
+export const looked = () => sum('web'), mayLook = () => { const r = S().robot; return !!(r.web && aiOn() && looked() < r.webcap); };
 let trouble = null, last = 0, told = 0;
 
 const RULES = `أنت «المساعد الآلي» في فريق بلينك، وترد على مستخدمي تطبيق بلينك شات (BLINKCHAT) من داخل التطبيق. بلينك شات تطبيق تواصل سعودي: لقطات تختفي بعد المشاهدة، وقصص اسمها «بلينكسات»، ومحادثات ومكالمات، وخريطة فيها محلات وعروض، و«لمّة»: كاميرا واحدة للتجمّع.
@@ -108,6 +110,12 @@ export async function call(body, signal, purse = 'ai_micro') {
   if (!res.ok || !j) throw Object.assign(new Error(`claude ${res.status} ${t.slice(0, 300)}`), { st: res.status, say: why(res.status, t), odd: res.status === 400 && !/workspace|credit|billing|usage limits/i.test(t) });
   const u = j.usage || {}, micro = Math.ceil((u.input_tokens || 0) * PRICE.in + (u.cache_creation_input_tokens || 0) * PRICE.wrote + (u.cache_read_input_tokens || 0) * PRICE.read + (u.output_tokens || 0) * PRICE.out); count(purse, micro, dayOf()); j.micro = micro; if (purse === 'ai_micro') last = now();
   return j;
+}
+/** Looks something up and says what it found: { say, links: [{ url, title }] }, or nothing. rules: who speaks, and how */
+export async function lookUp(question, query, rules, signal) {
+  const j = await call({ model: MODEL, max_tokens: 4000, system: [{ type: 'text', text: rules }], messages: [{ role: 'user', content: query && query !== question ? `${question}\n(عبارة البحث: ${query})` : question }], tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 1, user_location: { type: 'approximate', country: 'SA', timezone: 'Asia/Riyadh' } }], output_config: { effort: 'low' } }, signal), n = j.usage?.server_tool_use?.web_search_requests || 0; if (n) { count('web', n, dayOf()); count('ai_micro', n * 10000, dayOf()); }
+  const all_ = j.content || [], at = all_.map((x) => x.type).lastIndexOf('web_search_tool_result'), l = all_.slice(at + 1).filter((x) => x.type === 'text'), say = tidy(l.map((x) => x.text).join('')).replace(/\n+/g, ' '), seen = new Set(), links = l.flatMap((x) => x.citations || []).filter((x) => /^https?:\/\//.test(x.url || '') && !seen.has(x.url) && seen.add(x.url)).slice(0, 3).map((x) => ({ url: x.url, title: String(x.title || '').slice(0, 90) }));
+  return say && j.stop_reason !== 'refusal' ? { say: say.slice(0, 500), links, n } : null;
 }
 const tidy = (s) => String(s || '').replace(/\*\*|__|^#+\s*/gm, '').replace(/^\s*[*•]\s+/gm, '- ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1500);
 // turns: [{ me: the team wrote it, text, pics: ids }], the oldest first
