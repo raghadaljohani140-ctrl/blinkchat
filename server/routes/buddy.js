@@ -17,6 +17,7 @@ import { meantBy, next, played } from '../lib/mind.js';
 import { calc, until } from '../lib/sums.js';
 import { called, greets } from '../lib/called.js';
 import { keepIt, learned, recall } from '../lib/recall.js';
+import { calling, cityAt, cityIn, forecast, skyAsk, telling } from '../lib/sky.js';
 
 export const DEEDS = ['map', 'chats', 'blinks', 'blink', 'camera', 'lamma', 'me', 'settings', 'notes', 'friends', 'ten', 'looks', 'wear', 'places', 'plus', 'memories', 'liked', 'support', 'dark', 'light', 'seen', 'ghost', 'dance', 'jump', 'spin', 'wave', 'laugh', 'walk', 'close', 'unread', 'online', 'search', 'chat', 'call', 'write'];
 const TONES = ['fact', 'how', 'idea', 'joke', 'sad', 'unsure', 'chat', 'opinion', 'math', 'words', 'no'], RULES = (her, she) => `أنت «${her ? 'قمر' : 'سيف'}»، شخصية ${her ? 'بنت' : 'رجل'} مجسّمة في تطبيق بلينك شات (BLINKCHAT)، ومعك في التطبيق «${her ? 'سيف' : 'قمر'}». ${her ? 'تكلّمي عن نفسك بصيغة المؤنث. ' : ''}${she ? 'اللي تكلمك امرأة: خاطبها بصيغة المؤنث (شوفي، تبغين).' : 'اللي يكلمك رجل: خاطبه بصيغة المذكر.'} الكلام معك بالصوت أو بالكتابة، وجوابك ينكتب على الشاشة.
@@ -59,14 +60,23 @@ async function clever(system, messages) {
 /** the first sentences of a long answer: as much as one likes to be told */
 const short = (s) => { const l = s.replace(/\n+/g, ' ').match(/[^.؟!?]+[.؟!?]?/g) || [s]; let o = ''; for (const x of l) { if (o && (o + x).length > 170) break; o += x; } return o.trim(); };
 
+/** The weather or a prayer (lib/sky.js): what is said, or { need: 'place' }: the phone says roughly where it is, or a city is asked for. Neither is kept */
+async function above(ask, b) {
+  const p = Array.isArray(b.place) && b.place.length === 2 ? b.place.map((x) => Math.round(Number(x) * 10) / 10) : null, near = p && p.every(Number.isFinite) && Math.abs(p[0]) <= 80 && Math.abs(p[1]) <= 180 ? p : null; let zone = 'Asia/Riyadh'; try { zone = new Intl.DateTimeFormat('en', { timeZone: String(b.zone || zone) }).resolvedOptions().timeZone; } catch { /* nobody knows it */ }
+  const c = ask.city || (b.city ? cityIn(text(b.city, 60)) : null) || (near && { ...(cityAt(...near) || { n: 'مكانك', zone }), lat: near[0], lng: near[1] }); if (!c) return { say: '', act: '', need: 'place', ...(b.city ? { lost: true } : {}) };
+  if (ask.pray) { const x = calling(c, ask.which, Date.now(), ask.day); return x && { ...x, by: 'prayer', from: `تقريبًا، حسب ${c.zone === 'Asia/Riyadh' ? 'تقويم أم القرى' : 'الحساب الفلكي'}` }; } const x = telling(await forecast(c.lat, c.lng), c.n, c.zone, ask.day); return x && { ...x, by: 'weather', from: 'المصدر: MET Norway' };
+}
+
 POST('/api/buddy', { limit: [60, 60] }, async (c) => {
   if (S().flags.buddy === false) fail(403, 'off', 'المساعد متوقف حاليًا'); const b = c.body, t = text(b.text, 300), or = (Array.isArray(b.or) ? b.or : []).slice(0, 4).map((x) => text(x, 300)).filter((x) => x && x !== t); if (!t) return { say: '', act: '' }; const lang = langOf(c.user), her = !!b.her, she = !!b.she, ar = /[\u0600-\u06ff]/.test(t) || (lang === 'ar' && !/[a-z]{2}/i.test(t)), r = ready(t, lang);
   if (r?.k === 'life') return { say: r.reply, act: '', stay: true }; // these words were weighed by people
   const turns = b.turns && typeof b.turns === 'object' ? b.turns : {}, turn = (k) => int(turns[k], 0, 1e6, 0), give = (k) => next(k, { me: c.me, turn: turn(k), her, she });
   /** a sentence they know by heart: v is what is spoken */
   const heart = (k) => { const n = give(k); if (!n) return null; const { c: kind, i, x, t: s } = n; return { say: s, v: s, k, act: x.go || kind.act || '', ...(MORE[k] ? { more: `${s}\n${MORE[k]}` } : {}), ...(x.a ? { game: { k, i } } : {}) }; };
+  const look = async (ask) => { try { const x = await above(ask, b); if (x) return x.need ? x : { say: x.text, aloud: x.aloud, from: x.from, v: give(x.by).t, free: true, act: 'point' }; } catch (e) { log('sky', e.message); } return heart(ask.sky ? 'noweather' : 'open:no'); };
   if (ar) {
     const g = b.game && typeof b.game === 'object' ? played({ k: String(b.game.k), i: int(b.game.i, 0, 999, -1) }, t, { her, she }) : null, m0 = meantBy(t, String(b.last || '')), m = m0?.sure ? m0 : or.map((x) => meantBy(x, String(b.last || ''))).find((x) => x?.sure) || m0; if (g && !(g.wrong && m?.sure && !['yes', 'no', 'laughs'].includes(m.k))) { const n = give(g.right ? 'right' : 'wrong'); return g.given ? { say: g.a, v: g.a, k: b.game.k, act: 'nod', over: true } : { say: g.right ? `${n.t} ${g.a}` : n.t, v: n.t, k: g.right ? b.game.k : '', act: g.right ? 'cheer' : '', ...(g.right ? { over: true, mark: 'right' } : { game: b.game, mark: 'wrong' }) }; }
+    const up = skyAsk(t) || or.map((x) => skyAsk(x)).find(Boolean) || (m?.sure && ['weather', 'prayer'].includes(m.k) ? { [m.k === 'weather' ? 'sky' : 'pray']: true, which: '', day: 0, city: cityIn(t) } : null); if (up) return look(up);
     const sum = calc(t) || until(t); if (sum) return { say: sum.text, v: sum.v || give('open:math')?.t || '', k: '', act: 'nod' }; if (WHOAMI.test(t)) { const n = called(c.user.name); return { say: `اسمك ${c.user.name}!`, v: n ? greets(n) : give('hello').t, act: 'wave' }; }
     const app = r && BANK.has(`app:${r.k}`); if (m?.sure && !(app && r.n > 12)) return heart(m.k);
     if (app && (r.n > 6 || r.urgent) && (r.urgent || t.split(/\s+/).length < 9)) return { ...heart(`app:${r.k}`), more: r.reply }; if (!aiOn() && m) return heart(m.k);
@@ -77,7 +87,7 @@ POST('/api/buddy', { limit: [60, 60] }, async (c) => {
     const said = (Array.isArray(b.said) ? b.said : []).slice(-12).map((x) => ({ role: x?.me ? 'user' : 'assistant', content: text(x?.text, 300) || '…' })), messages = []; for (const m of [...said, { role: 'user', content: or.length ? `${t}\n(وقد يكون قال: ${or.join('، أو: ')})` : t }]) if (messages.at(-1)?.role === m.role) messages.at(-1).content += `\n${m.content}`; else messages.push(m); while (messages[0]?.role === 'assistant') messages.shift();
     const known = r?.k && !['hi', 'thanks'].includes(r.k) ? `\n\nجواب جاهز من معلومات التطبيق عن سؤاله، لخّصه إذا كان هو المقصود: ${r.reply}` : '', o = await clever([{ type: 'text', text: RULES(her, she), cache_control: { type: 'ephemeral' } }, { type: 'text', text: `${around(c)}${known}` }], messages); works(); count('buddy', 1, dayOf());
     if (o.no) return ar ? heart('open:no') : { say: 'I would rather not talk about that one.', act: '' };
-    const who = text(o.who, 80), body = text(o.text, 500), k = DEEDS.includes(o.act) && (!['search', 'chat', 'call', 'write'].includes(o.act) || who) ? o.act : ''; if (ar && !k && !o.say.trim() && BANK.has(o.pick)) return heart(o.pick); if (ar && !k && TOPICS.includes(o.pick)) return heart(o.pick);
+    const who = text(o.who, 80), body = text(o.text, 500), k = DEEDS.includes(o.act) && (!['search', 'chat', 'call', 'write'].includes(o.act) || who) ? o.act : ''; if (ar && !k && ['weather', 'prayer'].includes(o.pick)) return look({ [o.pick === 'weather' ? 'sky' : 'pray']: true, which: '', day: 0, city: cityIn(t) }); if (ar && !k && !o.say.trim() && BANK.has(o.pick)) return heart(o.pick); if (ar && !k && TOPICS.includes(o.pick)) return heart(o.pick);
     const say = o.say.replace(/\*\*|__|[#*_`]/g, '').trim().slice(0, 500); if (ar && say && !k && o.keep === true) keepIt(t, say, { tone: o.tone, she, name: `${c.user.name} ${c.user.username || ''}` });
     if (say || k) return { say, v: ar && !k ? give(`open:${TONES.includes(o.tone) ? o.tone : 'chat'}`)?.t : '', free: true, act: k, ...(k && who ? { who } : {}), ...(k === 'write' && body ? { text: body } : {}) };
   } catch (e) { broke = true; failed(e); }

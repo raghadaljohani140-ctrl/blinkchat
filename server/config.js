@@ -26,6 +26,7 @@ export const cfg = {
   // who answers first in the chat with the team (lib/robot.js): how long Claude may take, and how long one waits for the rest of what somebody is writing
   claude: env.CLAUDE_URL || 'https://api.anthropic.com/v1/messages',
   claudeMs: Number(env.CLAUDE_MS || 25e3),
+  sky: env.SKY_URL || 'https://api.met.no', // the weather, free for everybody who names it: lib/sky.js
   buddyMs: Number(env.BUDDY_MS || 14e3), // nobody waits longer than that for somebody who is spoken to
   robotWait: Number(env.ROBOT_WAIT_MS || 1600),
   // what is put before everybody is looked at first (lib/guard.js): the longest it is held for that, how long short texts are gathered, when a failed question is asked again, and how often the owner hears of it

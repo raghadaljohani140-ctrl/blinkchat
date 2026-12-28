@@ -252,7 +252,7 @@ cmd_backup() {
   local n s part f need free old i=0; must_run; one_at_a_time; mkdir -p "$BACKUPS"
   need="$(docker exec "$WEB" du -sm /data 2>/dev/null | cut -f1 || true)"; free="$(free_mb "$BACKUPS")"
   if [[ "$need" =~ ^[0-9]+$ && "$free" =~ ^[0-9]+$ ]] && [ "$free" -lt $((need + 1000)) ]; then die "a full copy needs up to $need MB and only $free MB is free. Nothing was saved."; fi
-  n="$(run_app backup 2>/dev/null | grep -oE '^backups/blinkchat-[0-9]{8}-[0-9]{6}\.db\.gz$' | head -n 1 || true)"; [ -n "$n" ] || die "the database could not be copied. Nothing was saved."
+  n=; for _ in 1 2 3; do n="$(run_app backup 2>/dev/null | grep -oE '^backups/blinkchat-[0-9]{8}-[0-9]{6}\.db\.gz$' | head -n 1 || true)"; [ -z "$n" ] || break; sleep 2; done; [ -n "$n" ] || die "the database could not be copied. Nothing was saved."
   s="$(date +%Y%m%d-%H%M%S)"; f="$BACKUPS/blinkchat-$s.tar.gz"; part="$BACKUPS/.new-$s"; say "Copying the database, photos and videos..."
   # tar answers 1 when a photo expired while it was reading: that is fine
   if ! docker exec "$WEB" sh -c "cd /data; v=; [ -d voice ] && v=voice; tar -cf - '$n' secret.key vapid.json media \$v 2>/dev/null; [ \$? -le 1 ]" | gzip -1 > "$part"; then wipe "$part"; die "the copy failed. Nothing was saved."; fi

@@ -8,7 +8,7 @@ import { HELLO, renewed, UPKEEP } from './lib/renew.js';
 fs.mkdirSync(cfg.dataDir, { recursive: true, mode: 0o700 });
 export const dbFile = path.join(cfg.dataDir, 'blinkchat.db');
 export const db = new DatabaseSync(dbFile);
-db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA temp_store=MEMORY;');
+db.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA temp_store=MEMORY;'); // patience first: a command that runs beside the live app may find the file busy for a moment
 
 const cache = new Map();
 export function q(sql) {
