@@ -1,6 +1,6 @@
 /* why iOS asks, in its own window */
 NSCameraUsageDescription = "لالتقاط الصور والفيديو، ولمكالمات الفيديو.";
-NSMicrophoneUsageDescription = "لصوت الفيديو والرسائل الصوتية والمكالمات.";
+NSMicrophoneUsageDescription = "لصوت الفيديو والرسائل الصوتية والمكالمات، وللحديث مع شخصيتك.";
 NSPhotoLibraryAddUsageDescription = "لحفظ صورك ومقاطعك في ألبوم الصور.";
 NSContactsUsageDescription = "لتجد أصدقاءك الذين لديهم بلينك شات. نقارن الأرقام والبريد الإلكتروني فقط، ولا نحفظها.";
 NSLocationWhenInUseUsageDescription = "لعرض الأماكن القريبة منك، ومشاركة موقعك مع من تختاره من أصدقائك.";

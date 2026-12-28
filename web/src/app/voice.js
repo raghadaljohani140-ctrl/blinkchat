@@ -5,7 +5,9 @@ import { native } from '../shared/util.js';
 import { app, audio } from './state.js';
 
 const phone = native?.voice ? native : null, Ear = !native && (window.SpeechRecognition || window.webkitSpeechRecognition), LANG = EN ? 'en-US' : 'ar-SA'; let on = null, turn = 0;
-window.blinkVoice = (e) => on?.(e);
+const CALLS = new Set(['near', 'called', 'slept', 'far']); let caller = null; window.blinkVoice = (e) => (CALLS.has(e.k) ? caller : on)?.(e);
+/** whoever is told that somebody may have been called (wake.js) */
+export const wakes = (f) => { caller = f; };
 export const canHear = () => !!(phone || Ear);
 /** Listens until somebody has finished a sentence. words: names that may come. → stop() */
 /** the app from version 12 on can hand over what it heard as sound, too */
