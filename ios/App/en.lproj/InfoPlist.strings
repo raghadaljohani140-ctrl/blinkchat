@@ -5,3 +5,4 @@ NSPhotoLibraryAddUsageDescription = "To save your photos and videos to your phot
 NSContactsUsageDescription = "To find your friends on BLINKCHAT. We only compare numbers and email addresses, and don't keep them.";
 NSLocationWhenInUseUsageDescription = "To show places near you, and to share your location with the friends you choose.";
 NSSpeechRecognitionUsageDescription = "To turn what you say to your character into words. We don't keep it.";
+NSFaceIDUsageDescription = "To sign you in and to unlock BLINKCHAT. Your face never leaves your phone.";

@@ -36,3 +36,12 @@ test('an account with two steps still asks for its code', async () => {
 test('gone with the account', async () => {
   const c = await join(S.base, 'leaveme'), p = new Client(S.base); await login(p, 'leaveme'); await out(p, true); await c.ok(c.post('/api/me/delete', { pass })); assert.deepEqual(await list(p), []); eq(sql('SELECT * FROM saved WHERE user=?', c.id).length, 0);
 });
+
+test('by the face: a word made once with the password, that only this account opens', async () => {
+  const key = crypto.randomBytes(32).toString('base64url'), key2 = crypto.randomBytes(32).toString('base64url'), c = await join(S.base, 'faceme'), id = c.id, on = (k, p = pass) => c.post('/api/me/face', { key: k, pass: p }), by = (x, k) => x.post('/api/auth/face', { key: k });
+  eq((await on(key, 'wrong-pass-1')).status, 403); eq((await on('short')).status, 400); const kid = (await c.ok(on(key))).id; eq(sql('SELECT * FROM facekeys WHERE user=?', id).length, 1); assert.ok(!sql('SELECT * FROM facekeys WHERE user=?', id)[0].id.includes(key)); assert.deepEqual((await c.ok(c.get('/api/me/face'))).list, [kid]);
+  const r = await c.ok(c.post('/api/auth/logout', { save: true, face: true })); eq(r.saved[0].face, true); eq((await c.ok(c.get('/api/auth/saved'))).list[0].face, true); eq((await back(c, id)).status, 401, 'one touch alone is not enough any more');
+  const n = new Client(S.base); eq((await by(n, key2)).status, 401); eq((await by(n, '')).status, 401); eq((await n.ok(by(n, key))).user.id, id);
+  await c.ok(by(c, key)); await c.ok(c.post('/api/me/password', { old: pass, pass: 'another-pass-2', face: kid })); eq(sql('SELECT * FROM facekeys WHERE user=?', id).length, 1, 'the phone in hand goes on'); await c.ok(c.post('/api/me/password', { old: 'another-pass-2', pass })); eq((await by(new Client(S.base), key)).status, 401, 'and without its word a new password ends it');
+  await c.ok(on(key2)); const x = (await c.ok(c.get('/api/me/face'))).list[0]; const o = await join(S.base, 'faceother'); await o.ok(o.del('/api/me/face/' + x)); eq(sql('SELECT * FROM facekeys WHERE user=?', id).length, 1, 'nobody ends it for another'); await c.ok(c.del('/api/me/face/' + x)); eq((await by(new Client(S.base), key2)).status, 401);
+});
