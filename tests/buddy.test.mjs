@@ -31,6 +31,17 @@ test('an answer always comes: what is cut off is asked for once more, and what i
   } finally { owner.close(); await S.stop(); S.wipe?.(); cl.close(); }
 });
 
+test('what holds for everybody is answered once: the next one who asks has it at once, and nothing about anybody is kept', async () => {
+  let n = 0; const cl = await claude((q) => (/فرنسا/.test(q) ? { say: 'عاصمتها باريس.', tone: 'fact', keep: true } : /قهوة/.test(q) ? { say: 'اغلِ الماء، ثم أضف القهوة.', tone: 'how', keep: true } : /سارة/.test(q) ? { say: 'اسم جميل.', tone: 'fact', keep: true } : { say: `جواب ${++n}`, tone: 'opinion', keep: /دايم/.test(q) })), { S, owner, u, say, key } = await begin(cl.url), other = await join(S.base, 'khalid.a', { name: 'خالد علي' }); try {
+    await key(); cl.asked.length = 0; assert.equal(cl.asked.length, 0); const a = await say('وش هي عاصمة فرنسا؟'); assert.equal(a.say, 'عاصمتها باريس.'); assert.ok(a.free); assert.equal(cl.asked.length, 1); assert.equal(Object.keys(cl.asked[0].output_config.format.schema.properties)[0], 'keep', 'it makes up its mind before it writes');
+    const b = await other.ok(other.post('/api/buddy', { text: 'ما عاصمة فرنسا يا قمر', her: true })); assert.equal(b.say, a.say); assert.equal(cl.asked.length, 1, 'nobody is asked twice'); assert.ok(b.v && b.v !== b.say, 'not spoken yet: only what is known by heart'); assert.equal(b.free, undefined);
+    await say('كيف أسوي القهوة العربية'); assert.equal(cl.asked.length, 2); await other.ok(other.post('/api/buddy', { text: 'كيف أسوي القهوة العربية', she: true })); assert.equal(cl.asked.length, 3, 'steps speak to a man or to a woman'); await other.ok(other.post('/api/buddy', { text: 'شلون اسوي القهوه العربيه' })); assert.equal(cl.asked.length, 3);
+    for (const q of ['وش رايك في الشتاء هنا', 'وش رايك في الشتاء هنا', 'وش معنى اسم سارة', 'وش معنى اسم سارة', 'مين يحب السفر دايم', 'مين يحب السفر دايم', 'وش سعر فرنسا اليوم', 'وش سعر فرنسا اليوم']) await say(q); assert.equal(cl.asked.length, 11, 'an opinion, a name of theirs, today: asked anew each time');
+    const t = await owner.ok(owner.get('/api/admin/tongue')); assert.deepEqual(t.learned, { n: 3, used: 2 }); const l = (await owner.ok(owner.get('/api/admin/tongue/answers'))).list; assert.equal(l.length, 3); assert.ok(!/سارة|sara|khalid|خالد/.test(JSON.stringify(l))); assert.ok(l.every((x) => Object.keys(x).join() === 'k,q,a,n,at')); assert.equal((await u.get('/api/admin/tongue/answers')).status, 403);
+    const k = l.find((x) => /فرنسا/.test(x.q)).k; assert.equal((await owner.ok(owner.post('/api/admin/tongue/answers/drop', { k }))).learned.n, 2); await say('وش هي عاصمة فرنسا؟'); assert.equal(cl.asked.length, 12);
+  } finally { owner.close(); await S.stop(); S.wipe?.(); cl.close(); }
+});
+
 test('what Saif and Qamar have by heart costs nothing: no joke comes twice before all were told, riddles are judged, and nobody cleverer is asked', async () => {
   const cl = await claude(() => ({ say: 'من كلود' })), { S, owner, say, key } = await begin(cl.url); try {
     await key(); cl.asked.length = 0; const n = BANK.get('joke').lines.length, told = new Set(), turns = {}; let last = ''; for (let i = 0; i < Math.min(n, 40); i++) { const r = await say(i ? 'وحدة ثانية' : 'قول لي نكتة يا سيف', { turns, last }); assert.equal(r.k, 'joke'); assert.equal(r.v, r.say); told.add(r.say); turns.joke = (turns.joke || 0) + 1; last = r.k; } assert.equal(told.size, Math.min(n, 40));

@@ -11,11 +11,12 @@ import { S } from '../lib/settings.js';
 import { aiOn, call, failed, ready, works } from '../lib/robot.js';
 import { langOf } from '../lib/lang.js';
 import { hears, speak, speaks, wordsOf } from '../lib/tongue.js';
-import { heard, ours, put } from '../lib/pack.js';
+import { heard, knows, ours, put } from '../lib/pack.js';
 import { BANK, TOPICS, form } from '../lib/bank.js';
 import { meantBy, next, played } from '../lib/mind.js';
 import { calc, until } from '../lib/sums.js';
 import { called, greets } from '../lib/called.js';
+import { keepIt, learned, recall } from '../lib/recall.js';
 
 export const DEEDS = ['map', 'chats', 'blinks', 'blink', 'camera', 'lamma', 'me', 'settings', 'notes', 'friends', 'ten', 'looks', 'wear', 'places', 'plus', 'memories', 'liked', 'support', 'dark', 'light', 'seen', 'ghost', 'dance', 'jump', 'spin', 'wave', 'laugh', 'walk', 'close', 'unread', 'online', 'search', 'chat', 'call', 'write'];
 const TONES = ['fact', 'how', 'idea', 'joke', 'sad', 'unsure', 'chat', 'opinion', 'math', 'words', 'no'], RULES = (her, she) => `أنت «${her ? 'قمر' : 'سيف'}»، شخصية ${her ? 'بنت' : 'رجل'} مجسّمة في تطبيق بلينك شات (BLINKCHAT)، ومعك في التطبيق «${her ? 'سيف' : 'قمر'}». ${her ? 'تكلّمي عن نفسك بصيغة المؤنث. ' : ''}${she ? 'اللي تكلمك امرأة: خاطبها بصيغة المؤنث (شوفي، تبغين).' : 'اللي يكلمك رجل: خاطبه بصيغة المذكر.'} الكلام معك بالصوت أو بالكتابة، وجوابك ينكتب على الشاشة.
@@ -37,12 +38,14 @@ const TONES = ['fact', 'how', 'idea', 'joke', 'sad', 'unsure', 'chat', 'opinion'
 عندك أبواب جاهزة تنقال بصوتك الحقيقي. إذا كان المطلوب واحدًا منها كما هو، دون تفصيل خاص، فضع اسم الباب في pick واترك say فارغًا. وإذا كان فيه تفصيل («نكتة عن القطط»، «وش أطبخ بالدجاج»، «زعلان من صديقي لأنه…») فاترك pick فارغًا واكتب الجواب بنفسك في say. الأبواب:
 ${TOPICS.map((k) => `${k} ${BANK.get(k).about}`).join('، ')}.
 
+في keep ضع true فقط إذا كان كلامه سؤالًا عامًا يُفهم وحده، وجوابك صحيح لأي شخص يسأله في أي يوم (معلومة، معنى كلمة، طريقة، حسبة)، وليس فيه اسم أحد ولا شيء عن حياته، ولا يعتمد على كلامكما السابق ولا على اليوم ولا على شيء يتغيّر كالأسعار والمناصب والنتائج. وعندها اكتب say بصيغة تصلح للرجل والمرأة. غير ذلك false.
+
 وفي tone ضع نوع جوابك: fact معلومة، how خطوات أو طريقة، idea اقتراح، joke مزح، sad مواساة، unsure لست متأكدًا، chat سالفة، opinion رأي، math حساب، words نص أو ترجمة، no اعتذار.
 
 إذا طلب شيئًا من هذه القائمة فضع اسمه في act، وقل في say جملة قصيرة تناسبه. غير ذلك اجعل act فارغًا، ولا تقل إنك فعلت شيئًا ليس فيها:
 map الخريطة، chats المحادثات، blinks البلينكسات (القصص)، blink مقاطع بلينك، camera الكاميرا، lamma لمّة، me الملف الشخصي، settings الإعدادات، notes الإشعارات، friends الأصدقاء، ten توب 10، looks ملامح الشخصية، wear ملابس الشخصية، places المحلات والعروض، plus الاشتراك، memories الذكريات، liked ما أعجبه، support فريق بلينك، dark الوضع الداكن، light الوضع الفاتح، seen الظهور على الخريطة، ghost الاختفاء منها، dance ارقص، jump اقفز، spin لف حول نفسك، wave لوّح، laugh اضحك، walk تمشَّ، close اختفِ، unread من أرسل له ولم يقرأ، online من متصل الآن.
 ومع هذه ضع في who الاسم أو الكلمة كما قالها: search البحث، chat فتح محادثة شخص، call الاتصال بشخص (التطبيق يسأله قبل الاتصال)، write كتابة رسالة لشخص، وضع نصها في text كما يريدها هو. الرسالة تُكتب له في المحادثة وهو من يضغط إرسال، فقل ذلك في say. غير ذلك اجعل who وtext فارغين.`;
-const SHAPE = { type: 'object', properties: { say: { type: 'string' }, act: { type: 'string', enum: ['', ...DEEDS] }, who: { type: 'string' }, text: { type: 'string' }, pick: { type: 'string' }, tone: { type: 'string', enum: TONES } }, required: ['say', 'act', 'who', 'text', 'pick', 'tone'], additionalProperties: false };
+const SHAPE = { type: 'object', properties: { keep: { type: 'boolean' }, say: { type: 'string' }, act: { type: 'string', enum: ['', ...DEEDS] }, who: { type: 'string' }, text: { type: 'string' }, pick: { type: 'string' }, tone: { type: 'string', enum: TONES } }, required: ['keep', 'say', 'act', 'who', 'text', 'pick', 'tone'], additionalProperties: false };
 /** what time it is where somebody is, as their phone says it. Who it is stays here */
 const around = (c) => `الآن: ${text(c.body.at, 120) || new Date().toLocaleString('ar-SA-u-ca-gregory-nu-latn', { timeZone: 'Asia/Riyadh', dateStyle: 'full', timeStyle: 'short' })}.`;
 const WHOAMI = /^\s*(?:وش|ايش|إيش|ما|تعرف|تعرفين|قول|قولي|ناد|نادني|ناديني)\s*(?:هو\s*|لي\s*)?(?:اسمي|باسمي|إسمي)\s*[؟?!.]*\s*$/, MORE = { emergency: 'الإسعاف 997 · الدفاع المدني 998 · الشرطة 999' };
@@ -68,13 +71,15 @@ POST('/api/buddy', { limit: [60, 60] }, async (c) => {
     const app = r && BANK.has(`app:${r.k}`); if (m?.sure && !(app && r.n > 12)) return heart(m.k);
     if (app && (r.n > 6 || r.urgent) && (r.urgent || t.split(/\s+/).length < 9)) return { ...heart(`app:${r.k}`), more: r.reply }; if (!aiOn() && m) return heart(m.k);
   }
+  const had = ar && recall(t, she); if (had) return { say: had.a, v: knows(had.a, her) || free(c.user) ? had.a : give(`open:${had.tone}`)?.t || '', act: '' };
   let few = true, broke = false; try { limit(`buddym|${c.me}`, 20, 60); limit(`buddy|${c.me}`, isPlus(c.user) || c.user.admin_role ? 1000 : 200, 86400); } catch { few = false; } // what a month may cost has an end of its own: aiOn
   if (aiOn() && few) try {
     const said = (Array.isArray(b.said) ? b.said : []).slice(-12).map((x) => ({ role: x?.me ? 'user' : 'assistant', content: text(x?.text, 300) || '…' })), messages = []; for (const m of [...said, { role: 'user', content: or.length ? `${t}\n(وقد يكون قال: ${or.join('، أو: ')})` : t }]) if (messages.at(-1)?.role === m.role) messages.at(-1).content += `\n${m.content}`; else messages.push(m); while (messages[0]?.role === 'assistant') messages.shift();
     const known = r?.k && !['hi', 'thanks'].includes(r.k) ? `\n\nجواب جاهز من معلومات التطبيق عن سؤاله، لخّصه إذا كان هو المقصود: ${r.reply}` : '', o = await clever([{ type: 'text', text: RULES(her, she), cache_control: { type: 'ephemeral' } }, { type: 'text', text: `${around(c)}${known}` }], messages); works(); count('buddy', 1, dayOf());
     if (o.no) return ar ? heart('open:no') : { say: 'I would rather not talk about that one.', act: '' };
     const who = text(o.who, 80), body = text(o.text, 500), k = DEEDS.includes(o.act) && (!['search', 'chat', 'call', 'write'].includes(o.act) || who) ? o.act : ''; if (ar && !k && !o.say.trim() && BANK.has(o.pick)) return heart(o.pick); if (ar && !k && TOPICS.includes(o.pick)) return heart(o.pick);
-    if (o.say.trim() || k) return { say: o.say.replace(/\*\*|__|[#*_`]/g, '').trim().slice(0, 500), v: ar && !k ? give(`open:${TONES.includes(o.tone) ? o.tone : 'chat'}`)?.t : '', free: true, act: k, ...(k && who ? { who } : {}), ...(k === 'write' && body ? { text: body } : {}) };
+    const say = o.say.replace(/\*\*|__|[#*_`]/g, '').trim().slice(0, 500); if (ar && say && !k && o.keep === true) keepIt(t, say, { tone: o.tone, she, name: `${c.user.name} ${c.user.username || ''}` });
+    if (say || k) return { say, v: ar && !k ? give(`open:${TONES.includes(o.tone) ? o.tone : 'chat'}`)?.t : '', free: true, act: k, ...(k && who ? { who } : {}), ...(k === 'write' && body ? { text: body } : {}) };
   } catch (e) { broke = true; failed(e); }
   if (r?.reply && !['hi', 'thanks'].includes(r.k)) return { say: short(r.reply), v: ar ? give(BANK.has(`app:${r.k}`) ? `app:${r.k}` : 'open:how')?.t : '', more: r.reply, act: '' };
   return { say: '', act: '', ...(broke ? { off: true } : aiOn() && !few ? { full: true } : {}) };
@@ -90,7 +95,7 @@ POST('/api/buddy/ear', { raw: true, limit: [40, 60] }, async (c) => {
 export const free = (u) => speaks() && (S().tongue.free === 'all' || (S().tongue.free === 'plus' && isPlus(u)));
 POST('/api/buddy/voice', { limit: [60, 60] }, async (c) => {
   if (S().flags.buddy === false || !S().tongue.on) fail(403, 'off', 'الصوت متوقف حاليًا'); const t = text(c.body.text, 520, { lines: true }), her = !!c.body.her; if (!t) fail(400, 'bad_input', 'لا يوجد كلام'); limit(`voice|${c.me}`, 700, 86400); let b, type = 'application/octet-stream';
-  if (c.body.own) { let f = heard(t, her); if (!f && ours(t, her) && S().tongue.key) f = await put(t, her).catch(() => null); if (!f) fail(404, 'mute', 'الصوت غير متاح الآن'); b = await fs.promises.readFile(f.file).catch(() => null); if (!b) fail(404, 'mute', 'الصوت غير متاح الآن'); type = f.type; }
+  if (c.body.own) { let f = heard(t, her); if (!f && (ours(t, her) || (free(c.user) && learned(t))) && S().tongue.key) f = await put(t, her).catch(() => null); if (!f) fail(404, 'mute', 'الصوت غير متاح الآن'); b = await fs.promises.readFile(f.file).catch(() => null); if (!b) fail(404, 'mute', 'الصوت غير متاح الآن'); type = f.type; }
   else { if (!free(c.user)) fail(403, 'off', 'الصوت متوقف حاليًا'); try { b = await speak(t, { her }); } catch { fail(503, 'mute', 'الصوت غير متاح الآن'); } }
   c.res.writeHead(200, { 'Content-Type': type, 'Content-Length': b.length, 'Cache-Control': 'no-store' }); c.res.end(b);
 });

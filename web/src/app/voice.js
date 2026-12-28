@@ -48,12 +48,20 @@ function play({ f, rate }, { onStart, onLevel, onDone }) {
   s.onended = end; s.start(); onStart?.(secs); look(); return () => { if (over) return; over = true; cancelAnimationFrame(raf); clearTimeout(late); try { s.stop(); } catch { /* it had not begun */ } };
 }
 
+/** A short word while the answer is under way. Whatever is told next waits until it is said */
+let hum = null;
+export function murmur(text, her, { onStart, onLevel, onDone } = {}) {
+  let halt = null, over = false, ok; const h = { over: new Promise((r) => { ok = r; }) }, end = () => { if (over) return; over = true; if (hum === h) hum = null; onDone?.(); ok(); }; h.stop = () => { if (over) return; halt?.(); end(); }; hum = h;
+  sound(text, her, true).then((f) => { if (!over) halt = play(f, { onStart, onLevel, onDone: end }); }).catch(end); return h;
+}
+export const unhum = () => hum?.stop();
+
 const voices = () => { const l = window.speechSynthesis?.getVoices?.() || [], two = LANG.slice(0, 2); return l.filter((v) => v.lang?.toLowerCase().startsWith(two)); };
 try { window.speechSynthesis?.getVoices?.(); } catch { /* none here */ }
 /** Says it. her: a woman's voice. quiet: only the lips move. onAt(i): so many letters are said. → stop() */
 export function tell(text, { her, quiet, own, or, onStart, onAt, onLevel, onDone } = {}) {
   const my = ++turn, mine = () => my === turn, done = () => { if (mine()) { turn++; on = null; onDone?.(); } }; let t = 0; const mute = () => { onStart?.(); t = setTimeout(done, 350 + text.length * 72); return () => { if (mine()) { turn++; clearTimeout(t); } }; };
-  if (!quiet && cloud() && /[\u0600-\u06ff]/.test(text)) { let halt = null, dead = false; sound(text, her, own).catch((e) => { if (or) return sound(or, her, own); throw e; }).then((f) => { if (dead || !mine()) return; halt = play(f, { onStart, onLevel, onDone: done }); }).catch(() => { if (!dead && mine()) halt = mute(); }); return () => { dead = true; halt?.(); if (mine()) turn++; }; }
+  if (!quiet && cloud() && /[\u0600-\u06ff]/.test(text)) { let halt = null, dead = false; sound(text, her, own).catch((e) => { if (or) return sound(or, her, own); throw e; }).then(async (f) => { await hum?.over; if (dead || !mine()) return; halt = play(f, { onStart, onLevel, onDone: done }); }).catch(() => { if (!dead && mine()) halt = mute(); }); return () => { dead = true; halt?.(); if (mine()) turn++; }; }
   if (quiet || !EN) return mute();
   if (phone) { on = (e) => { if (!mine()) return; if (e.k === 'said') onStart?.(); else if (e.k === 'at') onAt?.(e.i); else if (e.k === 'done') done(); }; phone.voice('say', { text, lang: LANG, her: !!her, rate: 1.04, pitch: 1.12 }); t = setTimeout(done, 5000 + text.length * 160); return () => { if (mine()) { turn++; on = null; clearTimeout(t); phone.voice('hush'); } }; }
   const s = window.speechSynthesis, l = s ? voices() : []; if (!s || (!l.length && !native)) return mute(); s.cancel(); const u = new SpeechSynthesisUtterance(text), v = l.find((x) => x.lang.replace('_', '-') === LANG) || l[0]; if (v) u.voice = v; u.lang = LANG; u.pitch = her ? 1.45 : 1.15; u.rate = 1.03; let began = false; u.onstart = () => { began = true; if (mine()) onStart?.(); }; u.onboundary = (e) => mine() && onAt?.(e.charIndex); u.onend = done; u.onerror = done; s.speak(u);

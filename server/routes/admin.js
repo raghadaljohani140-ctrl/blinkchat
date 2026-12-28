@@ -30,6 +30,7 @@ import { answer, hello, helloPic, host, tell } from '../lib/host.js';
 import { aiOn, decide, facts, numbers, tryKey } from '../lib/robot.js';
 import { MAKERS, fine, left, letters, sampleOf, spent as voiced, speaks, takeVoice, tongueTrouble, voicesOf, earSpent, heardSecs, wordsOf } from '../lib/tongue.js';
 import { everything, halt, heard, knows, ours, pack, put, record, voiceOf } from '../lib/pack.js';
+import { learned, lessonList, lessons, unlearn } from '../lib/recall.js';
 import { opinion, waits } from '../lib/guard.js';
 import { dropComment } from '../lib/talk.js';
 import * as store from '../lib/store.js';
@@ -273,10 +274,13 @@ POST('/api/admin/tickets/:id', { admin: 'support' }, (c) => { const t = one('SEL
   const reply = text(c.body.reply, 1000, { min: 2, name: 'الرد', lines: true }); run("UPDATE tickets SET state='closed', reply=?, handled_by=?, handled_at=? WHERE id=?", reply, c.me, now(), t.id); if (t.kind === 'chat') answer(t.user, reply); else note(t.user, 'system', { title: 'رد الدعم الفني', body: reply.slice(0, 200), link: '/settings/support' }); audit(c, 'ticket.reply', t.id); return { ok: true }; });
 
 // ---- the voices of Saif and Qamar: lib/tongue.js, and what they have by heart: lib/pack.js
-const HOWS = ['new', 'calm'], FREE = ['none', 'plus', 'all'], tongue = () => { const t = S().tongue; return { on: t.on, by: t.by, key: t.key ? '••••' + t.key.slice(-4) : '', him: t.him, her: t.her, how: t.how, free: t.free, cap: t.cap, up: t.up, ear: t.ear, earcap: t.earcap, heard: { secs: heardSecs(), spent: earSpent() }, speaks: speaks(), letters: letters(), spent: voiced(), trouble: tongueTrouble(), pack: pack(), makers: Object.entries(MAKERS).map(([k, m]) => ({ k, name: m.name, per: m.per })) }; };
+const HOWS = ['new', 'calm'], FREE = ['none', 'plus', 'all'], tongue = () => { const t = S().tongue; return { on: t.on, by: t.by, key: t.key ? '••••' + t.key.slice(-4) : '', him: t.him, her: t.her, how: t.how, free: t.free, cap: t.cap, up: t.up, ear: t.ear, earcap: t.earcap, heard: { secs: heardSecs(), spent: earSpent() }, speaks: speaks(), learned: lessons(), letters: letters(), spent: voiced(), trouble: tongueTrouble(), pack: pack(), makers: Object.entries(MAKERS).map(([k, m]) => ({ k, name: m.name, per: m.per })) }; };
 GET('/api/admin/tongue', { admin: 'settings' }, async () => ({ ...tongue(), left: await left().catch(() => null) }));
 GET('/api/admin/tongue/pack', { admin: 'settings' }, () => ({ pack: pack(), letters: letters(), trouble: tongueTrouble() }));
 GET('/api/admin/tongue/lines', { admin: 'settings' }, () => ({ list: everything().map((x) => ({ t: x.t, her: x.her, has: knows(x.t, x.her) })) }));
+/** what they were asked before, with the answers: without who it was */
+GET('/api/admin/tongue/answers', { admin: 'settings' }, () => ({ list: lessonList() }));
+POST('/api/admin/tongue/answers/drop', { admin: 'settings', limit: [200, 600] }, (c) => { if (unlearn(c.body.k)) audit(c, 'settings.tongue', '', 'answer'); return { learned: lessons() }; });
 GET('/api/admin/tongue/voices', { admin: 'settings', limit: [60, 600] }, async () => { const t = S().tongue; if (!t.key) return { list: [] }; try { return { list: await voicesOf(t.by, t.key) }; } catch (e) { return { list: [], say: e.say || 'ما قدرنا نجيب الأصوات.' }; } });
 POST('/api/admin/tongue', { admin: 'settings', limit: [60, 600] }, async (c) => {
   const cur = S().tongue, out = { ...cur }, b = c.body; let list; if ('on' in b) out.on = !!b.on; if ('cap' in b) out.cap = num(b.cap, 0, 5000, 20); if ('earcap' in b) out.earcap = num(b.earcap, 0, 5000, 20); if ('up' in b) out.up = Math.round(num(b.up, 0.9, 1.35, 1) * 100) / 100; if (HOWS.includes(b.how)) out.how = b.how; if (FREE.includes(b.free)) out.free = b.free;
@@ -290,7 +294,7 @@ POST('/api/admin/tongue', { admin: 'settings', limit: [60, 600] }, async (c) => 
 /** has everything spoken that is not here yet, or stops it */
 POST('/api/admin/tongue/record', { admin: 'settings', limit: [40, 600] }, async (c) => { if (c.body.on === false) halt(); else { const t = S().tongue; if (!t.key) bad('حط المفتاح أول.'); if (!t.him || !t.her) bad('اختر صوت سيف وصوت قمر أول.'); record().catch((e) => log('pack', e.message)); audit(c, 'settings.tongue', '', 'record'); await new Promise((ok) => setTimeout(ok, 50)); } return { pack: pack() }; });
 /** one of the sentences, to be heard here; again: spoken anew */
-POST('/api/admin/tongue/line', { admin: 'settings', limit: [120, 600] }, async (c) => { const t = text(c.body.text, 520), her = !!c.body.her; if (!ours(t, her)) bad('هذي الجملة ما هي من جملهم.'); let f = c.body.again ? null : heard(t, her); if (!f) try { f = await put(t, her); } catch (e) { bad(e.say || 'ما نجح التسجيل.'); } const b = fs.readFileSync(f.file); c.res.writeHead(200, { 'Content-Type': f.type, 'Content-Length': b.length, 'Cache-Control': 'no-store' }); c.res.end(b); });
+POST('/api/admin/tongue/line', { admin: 'settings', limit: [120, 600] }, async (c) => { const t = text(c.body.text, 520), her = !!c.body.her; if (!ours(t, her) && !learned(t)) bad('هذي الجملة ما هي من جملهم.'); let f = c.body.again ? null : heard(t, her); if (!f) try { f = await put(t, her); } catch (e) { bad(e.say || 'ما نجح التسجيل.'); } const b = fs.readFileSync(f.file); c.res.writeHead(200, { 'Content-Type': f.type, 'Content-Length': b.length, 'Cache-Control': 'no-store' }); c.res.end(b); });
 POST('/api/admin/tongue/try', { admin: 'settings', limit: [40, 600] }, async (c) => { const t = text(c.body.text, 200) || 'هلا والله! أبشر من عيوني.', pre = c.body.voice && !c.body.real && (await sampleOf(text(c.body.voice, 80))); if (pre) { c.res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': pre.length, 'Cache-Control': 'no-store' }); c.res.end(pre); return; } let o; try { o = await fine(t, text(c.body.voice, 80) || voiceOf(!!c.body.her)); } catch (e) { bad(e.say || 'ما نجحت التجربة.'); } c.res.writeHead(200, { 'Content-Type': o.ext === 'mp3' ? 'audio/mpeg' : 'application/octet-stream', 'Content-Length': o.b.length, 'Cache-Control': 'no-store' }); c.res.end(o.b); });
 
 // ---- the robot that answers first: lib/robot.js
