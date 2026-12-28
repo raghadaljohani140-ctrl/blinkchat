@@ -42,6 +42,7 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
   walk album "$(cat trial-album.js)" 260   # a video out of the phone's album, filmed upright
   walk shy "window.__walk = 'shy-'; $(cat trial-album.js)" 260 "$(node -p "require('$O/ready.json').cookie")" -page.shy YES   # the same where no video may begin by itself
   xcrun simctl spawn "$dev" notifyutil -s com.apple.system.lowpowermode 1 -p com.apple.system.lowpowermode || true; walk low "window.__walk = 'low-'; $(cat trial-album.js)" 260; xcrun simctl spawn "$dev" notifyutil -s com.apple.system.lowpowermode 0 -p com.apple.system.lowpowermode || true   # and on a phone that saves its battery, if the simulator can play one
+  walk walk "$(cat trial-walk.js)" 200   # the character at the head of a page
   walk lens "$(cat trial-lens.js)" 1000   # the row of filters, looks and games
   xcrun simctl addmedia "$dev" "$O/friends.vcf"; xcrun simctl privacy "$dev" revoke contacts "$ID"; walk refused "$(cat trial-book.js)" 120   # the address book: refused, and then all of it
   xcrun simctl privacy "$dev" grant contacts "$ID"; walk book "$(cat trial-book.js)" 200
@@ -56,8 +57,8 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
     SIMCTL_CHILD_BLINK_URL=http://127.0.0.1:64999/ xcrun simctl launch --terminate-running-process "$dev" "$ID" >/dev/null || true; sleep 14; xcrun simctl io "$dev" screenshot --type=jpeg "$O/z-offline-$speak.jpg" >/dev/null 2>&1 || true
     l=$speak; speak=; walk "lang-$l" "$(cat trial-lang.js)" 150
   done
-  for f in "$O"/*.jpg; do sips -Z 900 -s formatOptions 45 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo; echo "::endgroup::"; done   # only demo content: this log is public
-  grep -q '"done":true' "$O/steps.log" && grep -q '"done":true' "$O/turn.log" && grep -q '"done":true' "$O/film.log" && grep -q '"done":true' "$O/new.log" && grep -q '"done":true' "$O/peek.log" && grep -q '"done":true' "$O/on.log" && grep -q '"done":true' "$O/lens.log" && grep -q '"done":true' "$O/album.log" && grep -q '"done":true' "$O/shy.log" && grep -q '"done":true' "$O/kept.log" && grep -q '"done":true' "$O/refused.log" && grep -q '"done":true' "$O/book.log" && grep -q '"done":true' "$O/lang-en.log" && grep -q '"done":true' "$O/lang-ar.log" || { echo "::error::the app did not get through its steps"; exit 1; }; echo "it went through every step"; exit 0
+  for f in "$O"/*.jpg; do [ -e "$f" ] || continue; sips -Z 900 -s formatOptions 45 "$f" >/dev/null 2>&1; echo "::group::picture $(basename "$f")"; base64 -i "$f" | fold -w 4000; echo; echo "::endgroup::"; done   # only demo content: this log is public
+  grep -q '"done":true' "$O/steps.log" && grep -q '"done":true' "$O/turn.log" && grep -q '"done":true' "$O/film.log" && grep -q '"done":true' "$O/new.log" && grep -q '"done":true' "$O/peek.log" && grep -q '"done":true' "$O/on.log" && grep -q '"done":true' "$O/lens.log" && grep -q '"done":true' "$O/walk.log" && grep -q '"done":true' "$O/album.log" && grep -q '"done":true' "$O/shy.log" && grep -q '"done":true' "$O/kept.log" && grep -q '"done":true' "$O/refused.log" && grep -q '"done":true' "$O/book.log" && grep -q '"done":true' "$O/lang-en.log" && grep -q '"done":true' "$O/lang-ar.log" || { echo "::error::the app did not get through its steps"; exit 1; }; echo "it went through every step"; exit 0
 fi
 
 if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing (repository Settings, Secrets and variables, Actions)"; exit 1; fi

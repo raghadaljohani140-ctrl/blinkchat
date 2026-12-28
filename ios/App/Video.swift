@@ -18,7 +18,7 @@ final class Video {
             switch m["a"] as? String ?? "" {
             case "put": self.put(m["data"] as? String ?? "", first: (m["i"] as? Int ?? 0) == 0, ext: m["ext"] as? String ?? "", last: m["last"] as? Bool ?? false, tune: m["tune"] as? Bool ?? false, reply)
             case "look": self.look(min(16, max(1, m["n"] as? Int ?? 8)), reply)
-            case "cut": self.cut(from: m["from"] as? Double ?? 0, to: m["to"] as? Double ?? 0, speed: m["speed"] as? Double ?? 1, mute: m["mute"] as? Bool ?? false, tune: m["tune"] as? Double, rate: m["rate"] as? Double ?? 0, small: m["small"] as? Bool ?? false, dye: m["dye"] as? [Double], over: (m["over"] as? String).flatMap { Data(base64Encoded: $0) }, reply)
+            case "cut": self.cut(from: m["from"] as? Double ?? 0, to: m["to"] as? Double ?? 0, speed: m["speed"] as? Double ?? 1, mute: m["mute"] as? Bool ?? false, tune: m["tune"] as? Double, rate: m["rate"] as? Double ?? 0, small: m["small"] as? Bool ?? false, dye: m["dye"] as? [Double], over: (m["over"] as? String).flatMap { Data(base64Encoded: $0) }, sign: (m["sign"] as? [String] ?? []).compactMap { Data(base64Encoded: $0) }, reply)
             case "same": self.same(reply)
             case "how": reply(["p": Double(self.work?.progress ?? 0)])
             case "voice": self.voice(reply)
@@ -117,7 +117,7 @@ final class Video {
     /// tune: where the other sound begins. It goes round until the video ends, a little lower than the video's own voice when that stays.
     /// small: only to be looked at while a part of a long one is chosen, and quickly made. rate: how many bytes a second the new file may have. The film of a gathering that goes into the phone's own photos may have twice as many as one that is sent.
     /// dye: the colours of a filter, three rows of four numbers as the page works them out (web/src/shared/picture.js), over: what was drawn on it, a clear PNG. Both become part of the pictures.
-    private func cut(from: Double, to: Double, speed: Double, mute: Bool, tune: Double?, rate: Double, small: Bool, dye: [Double]?, over: Data?, _ done: @escaping Done) {
+    private func cut(from: Double, to: Double, speed: Double, mute: Bool, tune: Double?, rate: Double, small: Bool, dye: [Double]?, over: Data?, sign: [Data], _ done: @escaping Done) {
         remove(&made)
         let s = AVMutableComposition()
         guard let a = asset(), let v = a.tracks(withMediaType: .video).first, speed >= 0.25, speed <= 4,
@@ -136,8 +136,11 @@ final class Video {
         if speed != 1 { s.scaleTimeRange(CMTimeRange(start: .zero, duration: s.duration), toDuration: CMTimeMultiplyByFloat64(s.duration, multiplier: 1 / speed)) }
         let secs = CMTimeGetSeconds(s.duration), mix = tune.flatMap { under(s, at: $0, secs: secs, loud: voice ? 0.8 : 1) }
         if tune != nil && mix == nil { done(["err": "sound"]); return }
-        let out = Video.temp("mp4"), rows = dye?.count == 12 ? dye : nil, sheet = over.flatMap { CIImage(data: $0, options: [.colorSpace: NSNull()]) }
-        let look = rows == nil && sheet == nil ? AVMutableVideoComposition(propertiesOf: s) : AVMutableVideoComposition(asset: s) { r in r.finish(with: Video.painted(r.sourceImage, rows, sheet), context: Video.ink) }
+        let out = Video.temp("mp4"), rows = dye?.count == 12 ? dye : nil, sheet = over.flatMap { CIImage(data: $0, options: [.colorSpace: NSNull()]) }, marks = sign.compactMap { CIImage(data: $0, options: [.colorSpace: NSNull()]) }
+        let look = rows == nil && sheet == nil && marks.isEmpty ? AVMutableVideoComposition(propertiesOf: s) : AVMutableVideoComposition(asset: s) { r in
+            let o = Video.painted(r.sourceImage, rows, sheet)
+            r.finish(with: marks.isEmpty ? o : Video.signed(o, marks, CMTimeGetSeconds(r.compositionTime), in: r.sourceImage.extent), context: Video.ink)
+        }
         look.renderSize = s.naturalSize
         look.frameDuration = CMTime(value: 1, timescale: 30)                      // twice as fast is not twice as many pictures
         guard let e = AVAssetExportSession(asset: s, presetName: small ? AVAssetExportPreset640x480 : AVAssetExportPreset1920x1080) else { done(["err": "busy"]); return }
@@ -173,6 +176,27 @@ final class Video {
             o = v.transformed(by: CGAffineTransform(scaleX: k, y: k)).transformed(by: CGAffineTransform(translationX: e.midX - w / 2, y: e.midY - v.extent.height * k / 2)).composited(over: o)
         }
         return o.cropped(to: e)
+    }
+
+    /// What leaves the app carries its sign (web/src/app/mark.js), drawn for a picture 1080 wide. It never stands still: it goes round along the edges of what is seen, from the upper left to the right, down, back and up again,
+    /// and never over the middle, where the faces are. m: the face as it winks, and with both eyes open, as it is for a moment now and then.
+    private static func signed(_ o: CIImage, _ m: [CIImage], _ t: Double, in e: CGRect) -> CIImage {
+        let tall = e.height > e.width * 1.25
+        let seen = tall && e.width / e.height > 9.0 / 16 ? CGRect(x: e.midX - e.height * 9 / 32, y: e.minY, width: e.height * 9 / 16, height: e.height) : e
+        let k = min(seen.width, seen.height * 1.2) / 1080
+        let i = m.count > 1 && t.truncatingRemainder(dividingBy: 2.4) > 1.9 ? m[1] : m[0]
+        let w = i.extent.width * k, h = i.extent.height * k
+        let room = CGRect(x: seen.minX + seen.width * 0.043, y: seen.minY + seen.height * (tall ? 0.2 : 0.06), width: max(1, seen.width * 0.914 - w), height: max(1, seen.height * (tall ? 0.69 : 0.88) - h))
+        var d = (max(0, t) * 170 * Double(k)).truncatingRemainder(dividingBy: Double(2 * (room.width + room.height)))
+        var x = room.minX, y = room.maxY
+        if d < Double(room.width) { x += CGFloat(d) } else {
+            d -= Double(room.width)
+            if d < Double(room.height) { x = room.maxX; y -= CGFloat(d) } else {
+                d -= Double(room.height)
+                if d < Double(room.width) { x = room.maxX - CGFloat(d); y = room.minY } else { y = room.minY + CGFloat(d - Double(room.width)) }
+            }
+        }
+        return i.transformed(by: CGAffineTransform(scaleX: k, y: k)).transformed(by: CGAffineTransform(translationX: x, y: y)).composited(over: o).cropped(to: e)
     }
 
     /// The video as it was handed over goes into the phone's own photos: its parts are only put in order, no picture is written anew. So nothing of it is lost, and it takes a moment. made: the one that was cut last.
