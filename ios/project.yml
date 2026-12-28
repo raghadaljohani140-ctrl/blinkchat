@@ -45,6 +45,7 @@ targets:
         UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSCameraUsageDescription: "To take photos and videos, and for video calls."
+        NSFaceIDUsageDescription: "To sign you in and to unlock BLINKCHAT. Your face never leaves your phone."
         NSMicrophoneUsageDescription: "For the sound of your videos, voice messages and calls, and for talking to your character."
         NSSpeechRecognitionUsageDescription: "To turn what you say to your character into words. We don't keep it."
         NSPhotoLibraryAddUsageDescription: "To save your photos and videos to your photo library."

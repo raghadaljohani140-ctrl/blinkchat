@@ -5,3 +5,4 @@ NSPhotoLibraryAddUsageDescription = "لحفظ صورك ومقاطعك في أل�
 NSContactsUsageDescription = "لتجد أصدقاءك الذين لديهم بلينك شات. نقارن الأرقام والبريد الإلكتروني فقط، ولا نحفظها.";
 NSLocationWhenInUseUsageDescription = "لعرض الأماكن القريبة منك، ومشاركة موقعك مع من تختاره من أصدقائك.";
 NSSpeechRecognitionUsageDescription = "لتحويل كلامك مع شخصيتك إلى نص. لا نحفظه.";
+NSFaceIDUsageDescription = "لتدخل إلى حسابك وتفتح بلينك شات. لا يخرج وجهك من جوالك.";
