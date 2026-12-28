@@ -10,7 +10,7 @@ export const PREFS = {
   notify: { messages: true, snaps: true, streaks: true, stories: true, friends: true, likes: true, comments: true, ads: true, news: true, preview: true },
   sound: { ring: 'classic', note: 'blink' },
   camera: { mirror: true, keep: false, mode: 'replay', secs: 0 },
-  story: { autosave: true, comments: 'everyone', voice: false },
+  story: { autosave: true, comments: 'everyone', voice: false, save: true }, // save: others may put a clip of «بلينك» into their phone, with its sign and its maker's name on it (web/src/app/mark.js)
   ads: { personal: true },
 };
 const CHOICES = {
