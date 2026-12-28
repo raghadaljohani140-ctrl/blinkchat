@@ -97,6 +97,7 @@ final class Lock {
             DispatchQueue.main.async {
                 self.rested()
                 let n = (e as NSError?)?.code ?? 0
+                print("BLINK face look:", ok, n)
                 done(ok ? nil : [LAError.userCancel.rawValue, LAError.appCancel.rawValue, LAError.systemCancel.rawValue, LAError.userFallback.rawValue].contains(n) ? "cancel" : n == LAError.passcodeNotSet.rawValue ? "bare" : n == LAError.biometryNotAvailable.rawValue ? "off" : n == LAError.biometryNotEnrolled.rawValue ? "unset" : "failed")
             }
         }
