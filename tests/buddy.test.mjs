@@ -44,3 +44,12 @@ test('with somebody cleverer to ask, only plain orders are taken on the phone', 
   for (const [said, k] of Object.entries({ 'افتح الخريطة': 'map', 'الخريطة': 'map', 'روح لبلينك': 'blink', 'ارقص': 'dance', 'مين متصل': 'online', 'مين أرسل لي': 'unread', 'عندي رسايل؟': 'unread', 'كم الساعة': 'time', 'خل الوضع داكن': 'dark', 'السلام عليكم': 'salam', 'وش رايك في الملابس هذي': '', 'وش رايك في اللون الأسود للسيارة': '', 'تعرف مقاطع حلوة عن السفر والرحلات': '', 'دور لي فكرة هدية لأمي': '', 'كيف أسوي قهوة عربية': '', 'عطني اسم مطعم حلو في المدينة': '' })) assert.equal(meant(said, true).k, k, said);
   assert.equal(meant('ابحث عن قهوة', true).q, 'قهوة');
 });
+
+test('the other one comes when called, and a story to be told is no page', async () => {
+  for (const [said, who] of Object.entries({ 'نادي قمر': 'qamar', 'أبغى سيف': 'saif', 'حوّل إلى قمر': 'qamar', 'يا سيف': 'saif', 'قمر': 'qamar', 'رجّع شخصيتي': 'me', 'switch to Saif': 'saif' })) for (const sure of [true, false]) assert.deepEqual(meant(said, sure), { k: 'swap', who }, said);
+  for (const [said, k] of Object.entries({ 'اتصل على قمر': 'call', 'كلم سيف': 'call', 'ارسل لقمر': 'chat', 'اكتب لأم قمر': 'chat', 'نادي أم قمر': '', 'افتح شخصيتي': 'looks', 'قولي قصة': '', 'احك لي قصة': '', 'قصة': '', 'افتح القصص': 'blinks' })) for (const sure of [true, false]) assert.equal(meant(said, sure).k, k, said);
+  const S = await startServer({}), u = await join(S.base, 'sara.m', { name: 'سارة محمد' }); // and who it is stays with the account
+  assert.equal((await u.ok(u.get('/api/me'))).user.prefs.buddy, ''); assert.equal((await u.ok(u.patch('/api/me/prefs', { buddy: 'qamar' }))).user.prefs.buddy, 'qamar'); const r = await u.patch('/api/me/prefs', { buddy: 'somebody' }); assert.ok(r.status >= 400 || (await u.ok(u.get('/api/me'))).user.prefs.buddy !== 'somebody');
+  for (const who of ['saif', 'qamar']) { const j = await (await fetch(`${S.base}/figure/3/${who}.json`)).json(); assert.ok(j.parts.length > 8 && j.lips.list.length === 11 && j.lids.list.length === 3, who); assert.equal((await fetch(`${S.base}/figure/3/${who}.webp`)).headers.get('content-type'), 'image/webp'); }
+  await S.stop(); S.wipe?.();
+});

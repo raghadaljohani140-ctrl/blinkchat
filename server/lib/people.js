@@ -12,12 +12,14 @@ export const PREFS = {
   camera: { mirror: true, keep: false, mode: 'replay', secs: 0 },
   story: { autosave: true, comments: 'everyone', voice: false, save: true }, // save: others may put a clip of «بلينك» into their phone, with its sign and its maker's name on it (web/src/app/mark.js)
   ads: { personal: true },
+  buddy: '', // who goes along and talks (web/src/app/buddy.jsx): saif, qamar, or me: one's own character. Nothing: Saif for a man, Qamar for a woman
 };
 const CHOICES = {
   theme: ['light', 'dark', 'auto'], accent: ['maroon', 'gold', 'emerald', 'royal', 'rose', 'violet'],
   'privacy.location': ['ghost', 'friends', 'best', 'custom'], 'privacy.story': ['friends', 'best', 'public', 'followers'], 'privacy.contact': ['friends', 'everyone'], 'privacy.seen': ['friends', 'nobody'],
   'sound.ring': ['classic', 'oud', 'bells', 'pulse', 'desert'], 'sound.note': ['blink', 'drop', 'coin', 'soft', 'none'],
   'camera.mode': ['once', 'replay', 'keep'], 'camera.secs': [0, 3, 5, 10], 'story.comments': ['everyone', 'friends', 'off'],
+  buddy: ['', 'saif', 'qamar', 'me'],
   mapIcon: ['', 'car', 'cat', 'falcon', 'camel', 'coffee', 'home', 'plane', 'star', 'rocket', 'palm'],
 };
 export const PLUS_ONLY = { accent: (v) => v !== 'maroon', mapIcon: (v) => v !== '', 'sound.ring': (v) => !['classic', 'bells'].includes(v), 'sound.note': (v) => !['blink', 'drop', 'none'].includes(v), 'camera.mode': (v) => v === 'keep' };
