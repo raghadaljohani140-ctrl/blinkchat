@@ -23,6 +23,8 @@ import { VERSION, cfg } from '../config.js';
 import { LIFE, ROW } from '../lib/pool.js';
 import { face } from '../lib/faces.js';
 import { on as guarded } from '../lib/guard.js';
+import { speaks } from '../lib/tongue.js';
+import { aiOn } from '../lib/robot.js';
 
 
 // my story as it lies in my circle at the top of the app
@@ -37,7 +39,7 @@ export function meView(u) {
 }
 export function publicConfig() {
   const s = S();
-  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, blink: s.blink, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, app: { ios: s.app.ios, links: !!s.apple.teamId }, pay: s.pay.iban ? s.pay : null, earn: s.earn.on || undefined, guard: guarded() || undefined, prizes: told(), looks: most(), mail: mailOn(), pushKey: publicKey,
+  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, blink: s.blink, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, app: { ios: s.app.ios, links: !!s.apple.teamId }, pay: s.pay.iban ? s.pay : null, earn: s.earn.on || undefined, guard: guarded() || undefined, tongue: speaks() ? s.tongue.up : undefined, clever: aiOn() || undefined, prizes: told(), looks: most(), mail: mailOn(), pushKey: publicKey,
     ready: !!owner(), ice: undefined };
 }
 const passRule = (p) => { if (typeof p !== 'string' || [...p].length < 8) bad('كلمة المرور 8 أحرف على الأقل'); if (p.length > 200) bad('كلمة المرور طويلة'); if (/^(\d)\1+$|^12345678|^password/i.test(p)) bad('كلمة المرور سهلة. اختر كلمة أصعب'); return p; };

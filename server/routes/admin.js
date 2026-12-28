@@ -28,6 +28,7 @@ import { checkKey, readKey } from '../lib/apns.js';
 import { demoState } from '../demo.js';
 import { answer, hello, helloPic, host, tell } from '../lib/host.js';
 import { aiOn, decide, facts, numbers, tryKey } from '../lib/robot.js';
+import { MAKERS, letters, speak, speaks, spent as voiced, tongueTrouble, voicesOf } from '../lib/tongue.js';
 import { opinion, waits } from '../lib/guard.js';
 import { dropComment } from '../lib/talk.js';
 import * as store from '../lib/store.js';
@@ -269,6 +270,18 @@ GET('/api/admin/tickets', { admin: 'support' }, (c) => { const p = page(c), f = 
 POST('/api/admin/tickets/:id', { admin: 'support' }, (c) => { const t = one('SELECT * FROM tickets WHERE id=?', int(c.params.id, 1, 1e12)); if (!t) notFound();
   if (t.kind === 'chat' && c.body.done) { run("UPDATE tickets SET state='closed', handled_by=?, handled_at=? WHERE id=?", c.me, now(), t.id); audit(c, 'ticket.done', t.id); return { ok: true }; } // «thank you» needs no answer
   const reply = text(c.body.reply, 1000, { min: 2, name: 'الرد', lines: true }); run("UPDATE tickets SET state='closed', reply=?, handled_by=?, handled_at=? WHERE id=?", reply, c.me, now(), t.id); if (t.kind === 'chat') answer(t.user, reply); else note(t.user, 'system', { title: 'رد الدعم الفني', body: reply.slice(0, 200), link: '/settings/support' }); audit(c, 'ticket.reply', t.id); return { ok: true }; });
+
+// ---- the voice of the character: lib/tongue.js
+const tongue = () => { const t = S().tongue; return { on: t.on, by: t.by, key: t.key ? '••••' + t.key.slice(-4) : '', him: t.him, her: t.her, cap: t.cap, up: t.up, speaks: speaks(), letters: letters(), spent: voiced(), trouble: tongueTrouble(), makers: Object.entries(MAKERS).map(([k, m]) => ({ k, name: m.name, per: m.per })) }; };
+GET('/api/admin/tongue', { admin: 'settings' }, () => tongue());
+GET('/api/admin/tongue/voices', { admin: 'settings', limit: [60, 600] }, async () => { const t = S().tongue; if (!t.key) return { list: [] }; try { return { list: await voicesOf(t.by, t.key) }; } catch (e) { return { list: [], say: e.say || 'ما قدرنا نجيب الأصوات.' }; } });
+POST('/api/admin/tongue', { admin: 'settings', limit: [60, 600] }, async (c) => {
+  const cur = S().tongue, out = { ...cur }, b = c.body; let list; if ('on' in b) out.on = !!b.on; if ('cap' in b) out.cap = num(b.cap, 0, 5000, 20); if ('up' in b) out.up = Math.round(num(b.up, 0.9, 1.35, 1.06) * 100) / 100; if (b.by in MAKERS && b.by !== cur.by) { out.by = b.by; out.key = out.him = out.her = ''; } for (const k of ['him', 'her']) if (k in b) out[k] = text(b[k], 80);
+  if ('key' in b) { const k = String(b.key || '').trim(); if (k && !/^[\x21-\x7e]{12,300}$/.test(k)) bad('المفتاح ما هو صحيح. انسخه كامل من صفحة الشركة.'); out.key = k; }
+  if (out.key && (out.key !== cur.key || out.by !== cur.by)) { try { list = await voicesOf(out.by, out.key); } catch (e) { bad(e.say || 'ما نجحت تجربة المفتاح.'); } const has = (id) => list.some((v) => v.id === id), first = (s) => list.find((v) => v.sex === s)?.id || list[0]?.id || ''; if (!has(out.him)) out.him = first('m'); if (!has(out.her)) out.her = first('f'); } // the company itself says whether the key will do
+  save('tongue', out); audit(c, 'settings.tongue', '', Object.keys(b).join(' ')); return { ...tongue(), list };
+});
+POST('/api/admin/tongue/try', { admin: 'settings', limit: [40, 600] }, async (c) => { const t = text(c.body.text, 200) || 'هلا والله! أبشر من عيوني.'; let b; try { b = await speak(t, { her: !!c.body.her, voice: text(c.body.voice, 80) }); } catch (e) { bad(e.say || 'ما نجحت التجربة.'); } c.res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': b.length, 'Cache-Control': 'no-store' }); c.res.end(b); });
 
 // ---- the robot that answers first: lib/robot.js
 const robot = (u) => { const r = S().robot; return { on: r.on, key: r.key ? '••••' + r.key.slice(-4) : '', cap: r.cap, extra: r.extra, ai: aiOn(), ...numbers(), may: can(u, 'settings'), list: facts(true).map((x) => ({ k: x.k, t: x.t, w: x.w, a: x.a, hand: !!x.hand, off: x.off, own: x.own, changed: x.changed })) }; };

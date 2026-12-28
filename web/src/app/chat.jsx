@@ -22,6 +22,8 @@ import { reportSheet } from './report.jsx';
 import { startCall } from './call.jsx';
 
 const EMOJI = '😂 😍 ❤️ 🙏 👍 😭 🥰 😎 🔥 🎉 😅 🤲 👏 💔 😴 🤔 😡 🥳 👀 💪 🌹 ☕ 🌙 ✨ 🫶 😮 🙃 😢 🤝 🏆 🐪 🇸🇦'.split(' ');
+/** what stands ready in the field of a chat, to be sent by hand */
+export const prepare = (id, text) => drafts.set(id, text);
 const drafts = new Map(), GOES = { day: 'الرسائل تختفي بعد 24 ساعة من قراءتها', view: 'الرسائل تختفي بعد قراءتها' };
 export function Chat({ id, active }) {
   const me = useMe(), [d, set] = useState(null), [err, bad] = useState(null), [typing, setTyping] = useState(null), [reply, setReply] = useState(null), [more, setMore] = useState(false), [far, setFar] = useState(false), [mark, setMark] = useState(0), box = useRef(), stick = useRef(true), old = useRef(null), tt = useRef(), goal = useRef(0), busy = useRef(0);
@@ -116,7 +118,7 @@ function Game({ m, me }) { const g = m.meta, mine = g.x === me.id ? 'x' : g.o ==
 
 // ---- writing
 function Composer({ id, conv, reply, name, clear, post, people }) {
-  const us = !!conv.user?.host, [t, set] = useState(drafts.get(id) || ''), [emo, setEmo] = useState(false), [rec, setRec] = useState(null), box = useRef(), last = useRef(0); useEffect(() => { if (t) drafts.set(id, t); else drafts.delete(id); }, [t]); useEffect(() => { if (reply) box.current?.focus(); }, [reply]); useLayoutEffect(() => { const b = box.current; if (!b) return; b.style.height = 'auto'; b.style.height = Math.min(120, b.scrollHeight) + 'px'; }, [t, rec]);
+  const us = !!conv.user?.host, [t, set] = useState(drafts.get(id) || ''), [emo, setEmo] = useState(false), [rec, setRec] = useState(null), box = useRef(), last = useRef(0); useEffect(() => bus.on('write', (e) => { if (e.id === id) set(e.text); }), [id]); useEffect(() => { if (t) drafts.set(id, t); else drafts.delete(id); }, [t]); useEffect(() => { if (reply) box.current?.focus(); }, [reply]); useLayoutEffect(() => { const b = box.current; if (!b) return; b.style.height = 'auto'; b.style.height = Math.min(120, b.scrollHeight) + 'px'; }, [t, rec]);
   const [cur, setCur] = useState(0), who = us ? undefined : naming(t, cur), pickName = (u) => { const [v, at] = named(t, cur, u); set(v); setCur(at); requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(at, at); }); }; // who is being named with an @
   const send = useRef(); useEffect(() => { const b = box.current, on = (e) => { if (/^insert(LineBreak|Paragraph)$/.test(e.inputType) && matchMedia('(pointer: coarse)').matches) { e.preventDefault(); send.current(); } }; b?.addEventListener('beforeinput', on); return () => b?.removeEventListener('beforeinput', on); }, [rec]); // some keyboards tell of their return key only this way
   const ping = (voice) => { if (Date.now() - last.current < 3000) return; last.current = Date.now(); api(`/api/chats/${id}/typing`, { voice }).catch(() => {}); }, go_ = () => { const body = (box.current?.value ?? t).trim(); if (!body) return; box.current?.focus(); set(''); post({ body, reply: reply?.id, show: reply ? { reply: { id: reply.id, from: reply.from, text: reply.body || '...' } } : {} }); };

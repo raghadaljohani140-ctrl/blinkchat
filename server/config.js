@@ -29,6 +29,8 @@ export const cfg = {
   robotWait: Number(env.ROBOT_WAIT_MS || 1600),
   // what is put before everybody is looked at first (lib/guard.js): the longest it is held for that, how long short texts are gathered, when a failed question is asked again, and how often the owner hears of it
   guardWait: Number(env.GUARD_WAIT_MS || 60e3), guardGather: Number(env.GUARD_GATHER_MS || 700), guardAgain: Number(env.GUARD_AGAIN_MS || 12e3), guardTell: Number(env.GUARD_TELL_MS || 30 * 60e3),
+  // the voice of the character (lib/tongue.js): the two companies one may take it from, and how long a sentence may take
+  humain: env.HUMAIN_URL || 'https://api.voice.humain.com', eleven: env.ELEVEN_URL || 'https://api.elevenlabs.io', voiceMs: Number(env.VOICE_MS || 12e3),
   brevo: env.BREVO_URL || 'https://api.brevo.com/v3/smtp/email',
   apns: env.APNS_URL || 'https://api.push.apple.com',
   apnsTopic: env.APNS_TOPIC || 'org.duckdns.blinkchat',

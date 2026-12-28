@@ -17,3 +17,8 @@ test('what it does not know the ready answers know; with a key Claude answers an
     const m = await say('ياليت توريني خريطة'); assert.equal(m.say, 'أبشر، أفتحها لك.'); assert.equal(m.act, 'map'); await owner.ok(owner.post('/api/admin/settings/flags', { buddy: false })); assert.equal((await u.post('/api/buddy', { text: 'هلا' })).status, 403);
   } finally { owner.close(); await S.stop(); S.wipe?.(); claude.close(); }
 });
+
+test('with somebody cleverer to ask, only plain orders are taken on the phone', () => {
+  for (const [said, k] of Object.entries({ 'افتح الخريطة': 'map', 'الخريطة': 'map', 'روح لبلينك': 'blink', 'ارقص': 'dance', 'مين متصل': 'online', 'مين أرسل لي': 'unread', 'عندي رسايل؟': 'unread', 'كم الساعة': 'time', 'خل الوضع داكن': 'dark', 'السلام عليكم': 'salam', 'وش رايك في الملابس هذي': '', 'وش رايك في اللون الأسود للسيارة': '', 'تعرف مقاطع حلوة عن السفر والرحلات': '', 'دور لي فكرة هدية لأمي': '', 'كيف أسوي قهوة عربية': '', 'عطني اسم مطعم حلو في المدينة': '' })) assert.equal(meant(said, true).k, k, said);
+  assert.equal(meant('ابحث عن قهوة', true).q, 'قهوة');
+});

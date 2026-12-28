@@ -26,11 +26,12 @@ export const DEFAULTS = {
   keep: { snapHours: 24, snapDays: 30, backups: 7 },
   hello: { on: true, pic: '', text: 'أهلًا {الاسم} 👋\nمعك فريق بلينك. اكتب هنا أي سؤال أو مشكلة ونرد عليك.\n\nابدأ بهذه الثلاث:\n1. افتح اللقطة في الأسفل، وشاهدها وهي تختفي.\n2. أضف أصدقاءك من زر الأصدقاء في الأعلى.\n3. افتح «الخريطة» وشاهد العروض القريبة منك.' }, // what a new account finds in its chats: lib/host.js
   robot: { on: true, key: '', cap: 5, extra: '', own: null, off: null }, // who answers first when somebody writes to the team: lib/robot.js. cap: dollars in a month
+  tongue: { on: true, by: 'humain', key: '', him: '', her: '', cap: 20, up: 1.06 }, // the voice of the character: lib/tongue.js. by: which company; him, her: its voices; cap: riyals in a month; up: how much higher than the voice itself, as in a cartoon
   guard: { on: false, day: 1, hold: true }, // Claude looks at what people put before everybody: lib/guard.js. day: dollars in a day; hold: what it is not sure of waits for the team, unseen
   filter: { on: true, words: '' },
 };
 // never sent to the app, and shown masked in the admin panel
-export const SECRET = new Set(['mail', 'store', 'apple', 'robot']);
+export const SECRET = new Set(['mail', 'store', 'apple', 'robot', 'tongue']);
 
 let cur;
 export function load() {
