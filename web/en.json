@@ -2415,5 +2415,6 @@
 "تكلّم": "Talk",
 "اكتب": "Write",
 "لا": "No",
-"عندما تكلّم شخصيتك يحوّل جوالك كلامك إلى نص، وقد يستعين في ذلك بخدمة Apple أو بخدمة متصفحك. لا يصلنا صوتك ولا نحفظه. وتنفّذ الشخصية ما تطلبه داخل جوالك، وما لا تفهمه وحدها يصل نصه إلى الخادم لتجيبك، وقد يقرؤه نموذج الذكاء الاصطناعي من شركة Anthropic دون اسمك ولا رقمك، ولا نحفظه.": "When you talk to your character, your phone turns what you say into text, and may use a service of Apple or of your browser for that. Your voice doesn't reach us and we don't keep it. The character does what you ask on your phone. What it doesn't understand by itself goes to the server as text so that it can answer you, where an AI model from Anthropic may read it without your name or number, and we don't keep it."
+"عندما تكلّم شخصيتك يحوّل جوالك كلامك إلى نص، وقد يستعين في ذلك بخدمة Apple أو بخدمة متصفحك. لا يصلنا صوتك ولا نحفظه. وتنفّذ الشخصية ما تطلبه داخل جوالك، وما لا تفهمه وحدها يصل نصه إلى الخادم لتجيبك، وقد يقرؤه نموذج الذكاء الاصطناعي من شركة Anthropic دون اسمك ولا رقمك، ولا نحفظه.": "When you talk to your character, your phone turns what you say into text, and may use a service of Apple or of your browser for that. Your voice doesn't reach us and we don't keep it. The character does what you ask on your phone. What it doesn't understand by itself goes to the server as text so that it can answer you, where an AI model from Anthropic may read it without your name or number, and we don't keep it.",
+"شخصية مجسّمة تلف بإصبعك": "3D character you can turn"
 }

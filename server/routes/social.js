@@ -48,10 +48,12 @@ GET('/api/people/suggest', (c) => {
   return { list: near.filter(({ u }) => u && u.state === 'active' && prefs(u).privacy.find && !blocked(c.me, u.id)).slice(0, 20).map(({ u, n }) => ({ ...card(u), mutual: n, rel: rel(c.me, u.id) })) };
 });
 
+/** out of which pieces the figure is put together: whoever sees its picture sees it as a body (web/src/app/solid.js), and nothing more is told than the picture shows */
+const worn = (u) => { const o = json(u.looks, null); if (!o) return undefined; const { pic, place, ...rest } = o; return rest; };
 export function profile(u, me) {
   const r = rel(me, u.id), n = counts(u.id), mine = u.id === me, seeAll = mine || r.friend === 'friends', open = !!u.open || seeAll, fans = mine || prefs(u).privacy.count ? n.followers : undefined; // whoever wants to keeps the number of followers to themselves
   const shop = u.account === 'merchant' ? one("SELECT id,name FROM places WHERE owner=? AND state='live' ORDER BY id LIMIT 1", u.id) : null;
-  return { ...card(u), bio: open ? (u.account === 'host' ? say(u.bio) : u.bio) : '', status: seeAll ? u.status : '', cover: open ? u.cover : null, figure: (open && u.figure) || undefined, spot: (open && u.figure && json(u.looks, {}).place) || undefined, open, score: u.score, city: open ? u.city : '', ...seenFor(u, me), rel: r, place: shop || undefined,
+  return { ...card(u), bio: open ? (u.account === 'host' ? say(u.bio) : u.bio) : '', status: seeAll ? u.status : '', cover: open ? u.cover : null, figure: (open && u.figure) || undefined, spot: (open && u.figure && json(u.looks, {}).place) || undefined, wears: (open && u.figure && worn(u)) || undefined, open, score: u.score, city: open ? u.city : '', ...seenFor(u, me), rel: r, place: shop || undefined,
     counts: open ? { friends: seeAll ? n.friends : undefined, followers: fans, stories: n.stories, views: n.views } : { followers: fans } };
 }
 GET('/api/people/:id', (c) => {
