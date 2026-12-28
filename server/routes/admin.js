@@ -28,7 +28,7 @@ import { checkKey, readKey } from '../lib/apns.js';
 import { demoState } from '../demo.js';
 import { answer, hello, helloPic, host, tell } from '../lib/host.js';
 import { aiOn, decide, facts, numbers, tryKey } from '../lib/robot.js';
-import { MAKERS, letters, speak, speaks, spent as voiced, tongueTrouble, voicesOf } from '../lib/tongue.js';
+import { MAKERS, letters, sampleOf, speak, speaks, spent as voiced, takeVoice, tongueTrouble, voicesOf } from '../lib/tongue.js';
 import { opinion, waits } from '../lib/guard.js';
 import { dropComment } from '../lib/talk.js';
 import * as store from '../lib/store.js';
@@ -278,10 +278,11 @@ GET('/api/admin/tongue/voices', { admin: 'settings', limit: [60, 600] }, async (
 POST('/api/admin/tongue', { admin: 'settings', limit: [60, 600] }, async (c) => {
   const cur = S().tongue, out = { ...cur }, b = c.body; let list; if ('on' in b) out.on = !!b.on; if ('cap' in b) out.cap = num(b.cap, 0, 5000, 20); if ('up' in b) out.up = Math.round(num(b.up, 0.9, 1.35, 1.06) * 100) / 100; if (b.by in MAKERS && b.by !== cur.by) { out.by = b.by; out.key = out.him = out.her = ''; } for (const k of ['him', 'her']) if (k in b) out[k] = text(b[k], 80);
   if ('key' in b) { const k = String(b.key || '').trim(); if (k && !/^[\x21-\x7e]{12,300}$/.test(k)) bad('المفتاح ما هو صحيح. انسخه كامل من صفحة الشركة.'); out.key = k; }
-  if (out.key && (out.key !== cur.key || out.by !== cur.by)) { try { list = await voicesOf(out.by, out.key); } catch (e) { bad(e.say || 'ما نجحت تجربة المفتاح.'); } const has = (id) => list.some((v) => v.id === id), first = (s) => list.find((v) => v.sex === s)?.id || list[0]?.id || ''; if (!has(out.him)) out.him = first('m'); if (!has(out.her)) out.her = first('f'); } // the company itself says whether the key will do
+  if (out.key && (out.key !== cur.key || out.by !== cur.by)) { try { list = await voicesOf(out.by, out.key); } catch (e) { bad(e.say || 'ما نجحت تجربة المفتاح.'); } const has = (id) => list.some((v) => v.id === id), first = (s) => list.find((v) => v.sex === s && !v.far)?.id || list.find((v) => !v.far)?.id || ''; for (const [k, s] of [['him', 'm'], ['her', 'f']]) if (!has(out[k])) { const near = list.find((v) => v.far && v.sex === s && /saudi|najd|hijaz/i.test(`${v.from} ${v.name}`)); out[k] = near ? await takeVoice(out.by, near.id, out.key).catch(() => first(s)) : first(s); } } // the company itself says whether the key will do
+  else if (out.key) for (const k of ['him', 'her']) if (out[k] && out[k] !== cur[k]) try { out[k] = await takeVoice(out.by, out[k], out.key); } catch (e) { bad(e.say || 'ما قدرنا نختار هذا الصوت.'); }
   save('tongue', out); audit(c, 'settings.tongue', '', Object.keys(b).join(' ')); return { ...tongue(), list };
 });
-POST('/api/admin/tongue/try', { admin: 'settings', limit: [40, 600] }, async (c) => { const t = text(c.body.text, 200) || 'هلا والله! أبشر من عيوني.'; let b; try { b = await speak(t, { her: !!c.body.her, voice: text(c.body.voice, 80) }); } catch (e) { bad(e.say || 'ما نجحت التجربة.'); } c.res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': b.length, 'Cache-Control': 'no-store' }); c.res.end(b); });
+POST('/api/admin/tongue/try', { admin: 'settings', limit: [40, 600] }, async (c) => { const t = text(c.body.text, 200) || 'هلا والله! أبشر من عيوني.', pre = c.body.voice && (await sampleOf(text(c.body.voice, 80))); if (pre) { c.res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': pre.length, 'Cache-Control': 'no-store' }); c.res.end(pre); return; } let b; try { b = await speak(t, { her: !!c.body.her, voice: text(c.body.voice, 80) }); } catch (e) { bad(e.say || 'ما نجحت التجربة.'); } c.res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': b.length, 'Cache-Control': 'no-store' }); c.res.end(b); });
 
 // ---- the robot that answers first: lib/robot.js
 const robot = (u) => { const r = S().robot; return { on: r.on, key: r.key ? '••••' + r.key.slice(-4) : '', cap: r.cap, extra: r.extra, ai: aiOn(), ...numbers(), may: can(u, 'settings'), list: facts(true).map((x) => ({ k: x.k, t: x.t, w: x.w, a: x.a, hand: !!x.hand, off: x.off, own: x.own, changed: x.changed })) }; };

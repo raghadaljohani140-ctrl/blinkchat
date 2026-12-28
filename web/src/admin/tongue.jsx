@@ -5,12 +5,12 @@ import { Btn, Field, In, Row, Seg, Wait, useLoad } from '../shared/ui.jsx';
 import { ago, cx, full } from '../shared/util.js';
 import { A, Card, Page, act, ask, oops, tryIt } from './kit.jsx';
 
-const SITE = { humain: 'https://voice.humain.com', eleven: 'https://elevenlabs.io/app/settings/api-keys' }, HELLO = 'هلا والله! أبشر من عيوني، هذي الخريطة.', riyal = (v) => `${v.toFixed(2)} ريال`;
+const SITE = { humain: 'https://voice.humain.com', eleven: 'https://elevenlabs.io/app/developers/api-keys' }, HELLO = 'هلا والله! أبشر من عيوني، هذي الخريطة.', riyal = (v) => `${v.toFixed(2)} ريال`;
 const lineOf = (d) => (!d.on ? 'موقف: ترد كتابة بس.' : !d.key ? 'ينتظر المفتاح. لين تحطه ترد كتابة بس.' : d.trouble ? d.trouble.say : d.speaks ? `شغال. صرف هذا الشهر ${riyal(d.spent)}.` : 'وصل حد الصرف الشهري: ترد كتابة بس.');
 let ac = null, now = null; const LAW = Float32Array.from({ length: 256 }, (_, i) => { const u = ~i & 255, e = (u >> 4) & 7, s = (((u & 15) << 3) + 132 << e) - 132; return (u & 128 ? -s : s) / 32768; });
 async function hearIt(body, up) {
   ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); const r = await fetch('/api/admin/tongue/try', { method: 'POST', headers: { 'x-blink': '1', 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' }); if (!r.ok) throw new Error((await r.json().catch(() => null))?.message || 'ما نجحت التجربة.');
-  const b = new Uint8Array(await r.arrayBuffer()), a = ac.createBuffer(1, b.length, 24000), f = a.getChannelData(0); for (let i = 0; i < b.length; i++) f[i] = LAW[b[i]]; try { now?.stop(); } catch { /* it was over */ } now = ac.createBufferSource(); now.buffer = a; now.playbackRate.value = up; now.connect(ac.destination); now.start();
+  const raw = await r.arrayBuffer(); let a; if (r.headers.get('content-type') === 'audio/mpeg') a = await ac.decodeAudioData(raw); else { const b = new Uint8Array(raw); a = ac.createBuffer(1, b.length, 24000); const f = a.getChannelData(0); for (let i = 0; i < b.length; i++) f[i] = LAW[b[i]]; } try { now?.stop(); } catch { /* it was over */ } now = ac.createBufferSource(); now.buffer = a; now.playbackRate.value = up; now.connect(ac.destination); now.start();
 }
 export function TongueAdmin() {
   const q = useLoad('tongue', () => A('tongue')), put = (r) => q.patch(() => r);
@@ -30,7 +30,7 @@ function Key({ d, put }) {
 }
 function Voices({ d, put }) {
   const [l, setL] = useState(null), [say, setSay] = useState(''), [text, setText] = useState(HELLO), [up, setUp] = useState(d.up); useEffect(() => { A('tongue/voices').then((r) => { setL(r.list); setSay(r.say || ''); }).catch((e) => { setL([]); setSay(e.message); }); }, []);
-  const play = (body) => hearIt({ text, ...body }, up).catch(oops), part = (k, title, sex) => <><h4 className="a-voice-h">{title}</h4><div className="a-voices">{[...(l || [])].sort((a, b) => (b.sex === sex) - (a.sex === sex)).map((v) => <span key={v.id} className={cx('a-voice', d[k] === v.id && 'on')}><Btn cls="small soft" label={`اسمع ${v.name}`} icon={<PiPlayFill />} onClick={() => play({ voice: v.id })} /><button onClick={() => act(async () => put(await A('tongue', { [k]: v.id })), 'تم')}><b dir="auto">{v.name}</b>{v.from && <small dir="auto">{v.from}</small>}</button></span>)}</div></>;
+  const play = (body) => hearIt({ text, ...body }, up).catch(oops), part = (k, title, sex) => <><h4 className="a-voice-h">{title}</h4><div className="a-voices">{[...(l || [])].sort((a, b) => (b.sex === sex) - (a.sex === sex)).map((v) => <span key={v.id} className={cx('a-voice', d[k] === v.id && 'on')}><Btn cls="small soft" label={`اسمع ${v.name}`} icon={<PiPlayFill />} onClick={() => play({ voice: v.id })} /><button onClick={() => act(async () => { const r = await A('tongue', { [k]: v.id }); put(r); if (v.far) A('tongue/voices').then((x) => setL(x.list)).catch(() => {}); }, 'تم')}><b dir="auto">{v.name}</b>{(v.from || v.far) && <small dir="auto">{v.from}{v.far ? ' · من المكتبة' : ''}</small>}</button></span>)}</div></>;
   return <Card title="الأصوات" icon={<PiWaveform />}>
     <Field label="جملة التجربة"><In value={text} onText={setText} maxLength={200} /></Field>
     <label className="a-pitch"><span>رفع النبرة (كرتوني أكثر)</span><input type="range" min="0.9" max="1.35" step="0.01" value={up} onChange={(e) => setUp(+e.target.value)} onPointerUp={() => up !== d.up && act(async () => put(await A('tongue', { up })), 'انحفظت')} /><b className="ltr">{Math.round((up - 1) * 100)}%</b></label>
