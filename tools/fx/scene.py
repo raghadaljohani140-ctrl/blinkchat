@@ -3,13 +3,14 @@
 import os
 from dress import *
 X0,X1=108,756; CW=X1-X0 # what fits a phone's screen
+ROOM=None # another place than the picture's own (rooms.py)
 def cheeks(n): a=pic(n).astype(np.float32); p=np.array(PTS[n]); return np.mean([a[int(p[i][1])-7:int(p[i][1])+8,int(p[i][0])-7:int(p[i][0])+8].mean((0,1)) for i in (50,280)],0)/255
 def empty(c,far):
     """the room without the one who stood in it: what is around him carried on, soft as the rooms are"""
     q=cv2.resize(np.dstack([c*far[...,None],far]).astype(np.float32),(W//4,H//4),interpolation=cv2.INTER_AREA); k=q[...,3]; r=fill(q[...,:3]/np.maximum(k,1e-3)[...,None],(k>.97).astype(np.float32),10); r=cv2.resize(r.astype(np.float32),(W,H),interpolation=cv2.INTER_CUBIC); near=fill(c,(far>.98).astype(np.float32),5); m=blur(far.astype(np.float32),10)[...,None]; ok=np.isfinite(near).all(2,keepdims=True)&(near.sum(2,keepdims=True)>1); return np.where(ok,near*np.clip(m*2.2,0,1)+r*(1-np.clip(m*2.2,0,1)),r)
 def finish(name,src,man,d,Hm,chin,wide,air,wear,own=None,keep=None,slim=.8,fur=None):
     """d: parts of the costume; Hm: all that belongs to the drawn head and is taken out of the room; chin: where the face ends; wide: its half width"""
-    c=d['raw']; w2,m2=d['body']; ref=cheeks(src); Hm=np.maximum(Hm,cv2.resize(cv2.morphologyEx((cv2.resize(Hm,(W//8,H//8),interpolation=cv2.INTER_AREA)>.3).astype(np.uint8),cv2.MORPH_CLOSE,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(13,13))).astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR)); person=np.maximum(Hm,m2); far=1-dil(person,7); room=empty(c,far); g=np.random.default_rng(4).normal(0,2.2,(H//2,W//2,1)).astype(np.float32); room=np.clip(room+cv2.resize(g,(W,H))[...,None],0,255); nk=d.get('neck'); base=w2*m2[...,None]+room*(1-m2[...,None]); fl=np.zeros((H,W),np.float32)
+    c=d['raw']; w2,m2=d['body']; ref=cheeks(src); Hm=np.maximum(Hm,cv2.resize(cv2.morphologyEx((cv2.resize(Hm,(W//8,H//8),interpolation=cv2.INTER_AREA)>.3).astype(np.uint8),cv2.MORPH_CLOSE,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(13,13))).astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR)); person=np.maximum(Hm,m2); far=1-dil(person,7); room=empty(c,far) if ROOM is None else ROOM; g=np.random.default_rng(4).normal(0,2.2,(H//2,W//2,1)).astype(np.float32); room=np.clip(room+cv2.resize(g,(W,H))[...,None],0,255); nk=d.get('neck'); base=w2*m2[...,None]+room*(1-m2[...,None]); fl=np.zeros((H,W),np.float32)
     if fur is not None: # the inner side of a fur collar, in the shadow behind the neck: the fur beside it, mirrored
         hole=dil(np.maximum(Hm,nk),7)>.5; rng=np.random.default_rng(7); cols=np.arange(W)
         for y in range(int(fur*Z),min(H,int((fur+120)*Z))):
@@ -19,7 +20,7 @@ def finish(name,src,man,d,Hm,chin,wide,air,wear,own=None,keep=None,slim=.8,fur=N
                 n=int(74*Z); x=a+way*np.arange(n); ok=(x>=0)&(x<W); x=x[ok]; far_=np.arange(n)[ok]/Z; lift=6*np.sin(x*.19)+4*np.sin(x*.47+2)+3*np.sin(x*.83+1); t_=step((y/Z-fur)-far_*.62-lift/Z,-3,6)*step(76-far_,0,16); src_=np.clip(a-way*(far_*Z).astype(int)-way*9*Z,0,W-1); base[y,x]=base[y,x]*(1-t_[:,None])+c[y,src_]*(.66-.3*step(far_,0,34))[:,None]*t_[:,None]
     if nk is not None:
         cx=float(np.array(PTS[src])[152][0]); y=(yy/Z-chin)/(wide*2); x=(xx/Z-cx)/wide; lim=slim+(1.06-slim)*step(y,.02,.36); sh=(.56+.36*step(y,-.02,.42))*(1-.34*np.clip(np.abs(x)/lim,0,1.1)**3); neck=ref[None,None]*255*sh[...,None]; fl=np.clip(nk,0,1)*step(yy,(chin-wide*.8)*Z,(chin-wide*.3)*Z)*step(lim-np.abs(x),0,.09)*(1-m2); base=base*(1-fl[...,None])+neck*fl[...,None]
-    zone=dil(np.maximum(Hm,nk if nk is not None else 0),7); sc=c*(1-zone[...,None])+base*zone[...,None]
+    zone=dil(np.maximum(Hm,nk if nk is not None else 0),7); sc=c*(1-zone[...,None])+base*zone[...,None] if ROOM is None else base
     f=lambda v: v[:, ::-1]; q=f(sc[:,X0*Z:X1*Z]); q=cv2.resize(np.ascontiguousarray(q),(972,1728),interpolation=cv2.INTER_AREA); Image.fromarray(np.clip(q,0,255).round().astype(np.uint8)).save(f'ship/{name}-scene.webp','WEBP',quality=84,method=6); q=cv2.resize(np.ascontiguousarray(f(fl[:,X0*Z:X1*Z])),(324,576),interpolation=cv2.INTER_AREA); Image.fromarray((np.repeat(q[...,None],3,2)*255).round().astype(np.uint8)).save(f'ship/{name}-flesh.webp','WEBP',quality=88,method=6)
     (kx,tx),(ky,ty)=fit(man,src+'F'); p=MAN(man); k=(kx+ky)/2; p=np.stack([(p[:,0]-tx)/kx,(p[:,1]-ty)/ky,p[:,2]/k],1); C,A,I,b,lay=wear; x0,y0,x1,y1=b; q=[f(v) for v in crop(C,A,b,I)]; dd,n=sheet(name,'wear',np.ascontiguousarray(q[0]),np.ascontiguousarray(q[1]),((1,0),(1,0)),(W0-x1,y0,W0-x0,y1),np.ascontiguousarray(q[2]),1.0,**lay)
     code=lambda p: base64.b64encode(np.round(np.asarray(p)*8).astype('<i2').tobytes()).decode(); o=dict(p=code(p),ref=ref.round(4).tolist(),sheets=['scene','flesh','wear','info'],wear=dd,place=dict(k=1/CW,x=-X0/CW,y=0,air=air,lum=round(float(ref@np.array([.299,.587,.114])),4)))
