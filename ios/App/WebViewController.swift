@@ -42,7 +42,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
       var post = function (m) { window.webkit.messageHandlers.blink.postMessage(m); }, cbs = {}, n = 0;
       var ask = function (t, o) { return new Promise(function (ok) { var id = ++n; cbs[id] = ok; post(Object.assign({ t: t, id: id }, o)); }); };
       window.__blink = function (id, v) { var c = cbs[id]; if (c) { delete cbs[id]; c(v); } };
-      window.BLINK_APP = { v: 11, team: '\(team)', lang: '\(tongue)', push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
+      window.BLINK_APP = { v: 12, team: '\(team)', lang: '\(tongue)', push: function (what) { return ask(what); }, settings: function (w) { post({ t: 'settings', id: 0, app: w === 'app' }); },
         cam: function (a, o) { return ask('cam', Object.assign({ a: a }, o)); }, bar: function (on) { post({ t: 'bar', id: 0, light: !!on }); }, ready: function () { post({ t: 'ready', id: 0 }); },
         vid: function (a, o) { return ask('vid', Object.assign({ a: a }, o)); }, album: function (a, o) { return ask('album', Object.assign({ a: a }, o)); }, ear: function (a, o) { return ask('ear', Object.assign({ a: a }, o)); }, voice: function (a, o) { return ask('voice', Object.assign({ a: a }, o)); }, book: function (a, o) { return ask('book', Object.assign({ a: a }, o)); }, tap: function (k) { post({ t: 'tap', id: 0, k: k || '' }); }, badge: function (n) { post({ t: 'badge', id: 0, n: n }); }, awake: function (on) { post({ t: 'awake', id: 0, on: !!on }); }, near: function (on) { post({ t: 'near', id: 0, on: !!on }); } };
       var once = function (s, e) { ask('place').then(function (v) {

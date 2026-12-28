@@ -44,6 +44,8 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
   xcrun simctl spawn "$dev" notifyutil -s com.apple.system.lowpowermode 1 -p com.apple.system.lowpowermode || true; walk low "window.__walk = 'low-'; $(cat trial-album.js)" 260; xcrun simctl spawn "$dev" notifyutil -s com.apple.system.lowpowermode 0 -p com.apple.system.lowpowermode || true   # and on a phone that saves its battery, if the simulator can play one
   walk walk "$(cat trial-walk.js)" 200   # the character at the head of a page
   walk voice "$(cat trial-voice.js)" 200   # what the character says and hears
+  tcc="$HOME/Library/Developer/CoreSimulator/Devices/$dev/data/Library/TCC/TCC.db"; sqlite3 "$tcc" "create temp table t as select * from access where service='kTCCServiceMicrophone' and client='$ID'; update t set service='kTCCServiceSpeechRecognition'; insert or replace into access select * from t;" || true
+  walk hear "$(cat trial-hear.js)" 120   # its ear
   walk lens "$(cat trial-lens.js)" 1000   # the row of filters, looks and games
   xcrun simctl addmedia "$dev" "$O/friends.vcf"; xcrun simctl privacy "$dev" revoke contacts "$ID"; walk refused "$(cat trial-book.js)" 120   # the address book: refused, and then all of it
   xcrun simctl privacy "$dev" grant contacts "$ID"; walk book "$(cat trial-book.js)" 200
