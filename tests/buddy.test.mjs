@@ -109,3 +109,9 @@ test('small sums, days that are left, and names: worked out here, with words tha
   for (const [n, w] of Object.entries({ 'أحمد الجهني': 'أحمد', 'Ahmed A': 'أحمد', 'عبد الله': 'عبدالله', 'أم قمر': 'أم قمر', 'Abu Fahad': 'أبو فهد', '🌹 ساره': 'سارة', 'زعبور': '', '': '' })) assert.equal(called(n), w, n); assert.ok(GREETS.includes('هلا يا أحمد!'));
   const { S, owner, u, say } = await begin(''); try { const a = await say('كم سبعة في ثمانية'); assert.equal(a.say, 'الناتج 56'); assert.equal(a.v, 'ستة وخمسين.'); const b = await say('وش اسمي'); assert.match(b.say, /سارة محمد/); assert.equal(b.v, 'هلا يا سارة!'); assert.equal((await say('نادي قمر يا سيف')).act, ''); assert.equal((await u.ok(u.get('/api/me'))).config?.hi, undefined, 'nothing is spoken yet'); } finally { owner.close(); await S.stop(); S.wipe?.(); }
 });
+
+test('Saif and Qamar are called by name, and only then', async () => {
+  const { called } = await import('../web/src/app/orders.js');
+  for (const [said, who, rest] of [['يا سيف', 'saif', ''], ['مرحبا سيف', 'saif', ''], ['مرحباً يا سيف، افتح الخريطة', 'saif', 'افتح الخريطة'], ['ياسيف كم الساعة؟', 'saif', 'كم الساعة؟'], ['طيب يا صيف افتح المحادثات', 'saif', 'افتح المحادثات'], ['السلام عليكم يا قمر', 'qamar', ''], ['هلا قمر وش الأخبار', 'qamar', 'وش الأخبار'], ['Hey Saif, open the map', 'saif', 'open the map']]) assert.deepEqual(called(said), { who, rest }, said);
+  for (const said of ['', 'سيف', 'كان سيف عندنا أمس', 'يا سيفين', 'القمر طالع', 'يا ولد', 'ليلة قمر يا سلام', 'سوريا سيف']) assert.equal(called(said), null, said);
+});

@@ -46,3 +46,12 @@ function known(said, sure) {
 }
 /** the one in a list whose name was said. l: [{ name, … }] */
 export function named(l, who, as = who) { const say = [who, as].map(plainly).filter(Boolean); let best = null, top = 0; for (const x of l) for (const nm of [x.name, x.nick, x.username].filter(Boolean)) { const n = plainly(nm); for (const s of say) { const a = s.split(' '), b = n.split(' '), hit = a.filter((p) => b.some((q) => q === p || (p.length > 2 && (q.startsWith(p) || p.startsWith(q)) && Math.abs(q.length - p.length) < 3))).length, v = n === s ? 9 : hit ? hit / Math.max(a.length, 1) + hit / b.length : n.replace(/ /g, '') === s.replace(/ /g, '') ? 8 : 0; if (v > top) { top = v; best = x; } } } return top >= 0.75 ? best : null; }
+
+// ---- calling them by name (wake.js)
+const HEY = /* ar */ 'يا|ايا|هيا|مرحبا|مرحبتين|مرحبا يا|هلا|هلا يا|هلا والله|هلا والله يا|اهلا|اهلا يا|اهلين|اهلين يا|حيا الله|هاي|هاي يا|الو|الو يا|اسمع|اسمع يا|اسمعي|اسمعي يا|سلام|سلام يا|السلام عليكم|السلام عليكم يا|صباح الخير|صباح الخير يا|مساء الخير|مساء الخير يا|hey|hi|hello|ok|okay', HIM = /* ar */ 'سيف|سيفي|صيف|سايف|saif|safe|seif|sayf|saife', HER = /* ar */ 'قمر|قمري|كمر|قمار|جمر|qamar|kamar|gamar|camar';
+const CALL = new RegExp(`(?:^| )(?:(?:${HEY}) |${/* ar */ 'يا|مرحبا|هلا|اهلا'})(?:(${HIM})|(${HER}))(?= |$)`);
+/** → { who, rest }: who was called in what was said, and what came after the name, or nothing */
+export function called(text) {
+  const w = String(text || '').split(/\s+/).map((x) => [x, plainly(x)]).filter((x) => x[1]), t = w.map((x) => x[1]).join(' '), m = CALL.exec(t); if (!m) return null;
+  let n = m.index + m[0].length, i = 0; while (i < w.length && n > 0) n -= w[i++][1].length + 1; return { who: m[1] ? 'saif' : 'qamar', rest: w.slice(i).map((x) => x[0]).join(' ') };
+}
