@@ -16,7 +16,7 @@ import { toHost, whereAmI } from './bits.jsx';
 import { setLoc, tellPlace } from './map.jsx';
 import { WORDS, heardAs, named, plainly } from './orders.js';
 import { ahead, canHear, canSharp, cloud, enough, free, hear, murmur, sharp, tell, unhum } from './voice.js';
-import { PAGES, SAID, SMALL, TRICKS, WAIT, WEEK, clock, form, one, yes } from './lines.js';
+import { MORE_WAIT, PAGES, SAID, SMALL, TRICKS, WAIT, WEEK, clock, form, one, yes } from './lines.js';
 import { prepare } from './chat.jsx';
 
 const bud = createStore({ open: false, talk: false }), any = (l) => l[Math.floor(Math.random() * l.length)], still = () => keep.get('still') || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -95,8 +95,8 @@ function Stage({ me, from }) {
   }
   /** Whatever is not done here the server answers: with a sentence they know by heart, or with one it writes. small: what the phone itself took it for, if the server cannot be asked */
   async function ask_(t, small, or = [], where = null) {
-    setMode('think'); b.current?.does('nod'); const d = new Date(), at = `${d.toLocaleString(EN ? 'en-US' : 'ar-SA-u-ca-gregory-nu-latn', { dateStyle: 'full', timeStyle: 'short' })} (${d.toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { dateStyle: 'long' })})`, turns = keep.get('budturns', {}); let off = false; /* nobody likes to wait in silence */ const hm = !EN && cloud() && !quiet.current ? setTimeout(() => { const w = F(wait_()); murmur(w, her, { onStart: (secs) => b.current?.says(w, 1.06, secs), onLevel: (x) => b.current?.loud(x), onDone: () => { b.current?.hush(); waits.current++; ahead(F(wait_()), her); } }); }, 1100) : 0;
-    const r = await api('/api/buddy', { text: t, ...(or.length ? { or } : {}), said: said.current.slice(-13, -1), at, her, she, last: was.current, game: game.current, turns, ...(where || {}) }).catch(() => { off = true; return null; }); clearTimeout(hm); if (!alive.current) return;
+    setMode('think'); b.current?.does('nod'); const d = new Date(), at = `${d.toLocaleString(EN ? 'en-US' : 'ar-SA-u-ca-gregory-nu-latn', { dateStyle: 'full', timeStyle: 'short' })} (${d.toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { dateStyle: 'long' })})`, turns = keep.get('budturns', {}); let off = false; /* nobody likes to wait in silence */ let hm = 0, still = false; const hum = (w, next) => murmur(w, her, { onStart: (secs) => b.current?.says(w, 1.06, secs), onLevel: (x) => b.current?.loud(x), onDone: () => { b.current?.hush(); next?.(); } }); if (!EN && cloud() && !quiet.current) hm = setTimeout(() => hum(F(wait_()), () => { waits.current++; ahead(F(wait_()), her); if (!still) hm = setTimeout(() => hum(F(MORE_WAIT)), 5500); }), 1100);
+    const r = await api('/api/buddy', { text: t, ...(or.length ? { or } : {}), said: said.current.slice(-13, -1), at, her, she, last: was.current, game: game.current, turns, ...(where || {}) }).catch(() => { off = true; return null; }); still = true; clearTimeout(hm); if (!alive.current) return;
     if (r?.need === 'place') { // the weather, or a prayer: roughly where the phone is, if it may say so, or a city
       const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, city = keep.get('budcity', ''), g = !where && keep.get('geo') === 1 ? await Promise.race([whereAmI(true).catch(() => null), new Promise((ok) => setTimeout(ok, 5000, null))]) : null; if (!alive.current) return; if (g) { await ask_(t, small, or, { place: [Math.round(g.lat * 10) / 10, Math.round(g.lng * 10) / 10], zone }); return; } if (city && !where?.city) { await ask_(t, small, or, { city, zone }); return; }
       keep.set('budcity', ''); pend.current = { k: 'city', t }; say(F(r.lost ? SAID.nocity : SAID.city), { c: CITIES(), then: again }); return;

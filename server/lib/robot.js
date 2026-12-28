@@ -111,11 +111,16 @@ export async function call(body, signal, purse = 'ai_micro') {
   const u = j.usage || {}, micro = Math.ceil((u.input_tokens || 0) * PRICE.in + (u.cache_creation_input_tokens || 0) * PRICE.wrote + (u.cache_read_input_tokens || 0) * PRICE.read + (u.output_tokens || 0) * PRICE.out); count(purse, micro, dayOf()); j.micro = micro; if (purse === 'ai_micro') last = now();
   return j;
 }
-/** Looks something up and says what it found: { say, links: [{ url, title }] }, or nothing. rules: who speaks, and how */
-export async function lookUp(question, query, rules, signal) {
-  const j = await call({ model: MODEL, max_tokens: 4000, system: [{ type: 'text', text: rules }], messages: [{ role: 'user', content: query && query !== question ? `${question}\n(عبارة البحث: ${query})` : question }], tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 1, user_location: { type: 'approximate', country: 'SA', timezone: 'Asia/Riyadh' } }], output_config: { effort: 'low' } }, signal), n = j.usage?.server_tool_use?.web_search_requests || 0; if (n) { count('web', n, dayOf()); count('ai_micro', n * 10000, dayOf()); }
-  const all_ = j.content || [], at = all_.map((x) => x.type).lastIndexOf('web_search_tool_result'), l = all_.slice(at + 1).filter((x) => x.type === 'text'), say = tidy(l.map((x) => x.text).join('')).replace(/\n+/g, ' '), seen = new Set(), links = l.flatMap((x) => x.citations || []).filter((x) => /^https?:\/\//.test(x.url || '') && !seen.has(x.url) && seen.add(x.url)).slice(0, 3).map((x) => ({ url: x.url, title: String(x.title || '').slice(0, 90) }));
-  return say && j.stop_reason !== 'refusal' ? { say: say.slice(0, 500), links, n } : null;
+/** Looks something up and says what it found: { say, links: [{ url, title }] }, or nothing. rules: who speaks, and how. What went wrong the last time stands in the panel */
+let blind = null; export const lookTrouble = () => blind;
+export async function lookUp(question, query, rules, ms = 25e3) {
+  const till = Date.now() + ms, body = { model: MODEL, max_tokens: 4000, system: [{ type: 'text', text: rules }], messages: [{ role: 'user', content: query && query !== question ? `${question}\n(عبارة البحث: ${query})` : question }], tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 1, user_location: { type: 'approximate', country: 'SA', timezone: 'Asia/Riyadh' } }], output_config: { effort: 'low' } }, ask = async () => { const j = await call(body, AbortSignal.timeout(Math.max(3000, till - Date.now()))), n = j.usage?.server_tool_use?.web_search_requests || 0; if (n) { count('web', n, dayOf()); count('ai_micro', n * 10000, dayOf()); } return j; };
+  try {
+    let j; try { j = await ask(); } catch (e) { if (!e.odd || /not enabled/i.test(e.message)) throw e; log('web', e.message); delete body.tools[0].user_location; delete body.output_config; j = await ask(); } // the simplest way it can be asked
+    if (j.stop_reason === 'pause_turn') { body.messages = [...body.messages, { role: 'assistant', content: j.content }]; j = await ask(); }
+    const l0 = j.content || [], at = l0.map((x) => x.type).lastIndexOf('web_search_tool_result'), bad = l0[at]?.content?.error_code, l = l0.slice(at + 1).filter((x) => x.type === 'text'), say = tidy(l.map((x) => x.text).join('')).replace(/\n+/g, ' '), seen = new Set(), links = l.flatMap((x) => x.citations || []).filter((x) => /^https?:\/\//.test(x.url || '') && !seen.has(x.url) && seen.add(x.url)).slice(0, 3).map((x) => ({ url: x.url, title: String(x.title || '').slice(0, 90) }));
+    blind = bad ? { say: `خدمة البحث ما ردت (${bad}).`, at: now() } : !say ? { say: `رجع البحث بدون جواب (${j.stop_reason}).`, at: now() } : null; return say && !bad && j.stop_reason !== 'refusal' ? { say: say.slice(0, 500), links } : null;
+  } catch (e) { blind = { say: /not enabled/i.test(e.message) ? 'البحث مقفل في حسابك عند Anthropic. افتحه من Settings ثم Capabilities.' : e.name === 'TimeoutError' ? 'البحث طوّل وما رجع جواب.' : e.say || 'صار خلل غير متوقع.', at: now() }; log('web', e.message); throw Object.assign(e, { say: blind.say }); }
 }
 const tidy = (s) => String(s || '').replace(/\*\*|__|^#+\s*/gm, '').replace(/^\s*[*•]\s+/gm, '- ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1500);
 // turns: [{ me: the team wrote it, text, pics: ids }], the oldest first

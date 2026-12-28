@@ -62,7 +62,7 @@ function Free({ d, put }) {
 /** what is new: they look it up in the web, for a cent each time */
 function Look({ d, put }) {
   const w = d.web, [cap, setCap] = useState(String(w.cap)); return <Card title="البحث في الإنترنت" icon={<PiGlobeSimple />}><p className="hint">يجاوبون على الأشياء الجديدة: خبر اليوم، نتيجة المباراة، سعر الذهب. كل بحث بـ 4 هللات تقريبًا، من رصيدك في Claude. وتحت الجواب يطلع رابط المصدر.</p>
-    <Row title="البحث في الإنترنت" sub={w.on ? `شغال، ${full(w.used)} بحث هذا الشهر` : w.ready ? 'مقفل' : 'يحتاج مفتاح Claude في «الرد الآلي»'} on={w.on} onChange={(web) => act(async () => put(await A('tongue', { web })), web ? 'شغال' : 'توقف')} />
+    <Row title="البحث في الإنترنت" sub={w.on ? `شغال، ${full(w.used)} بحث هذا الشهر` : w.ready ? 'مقفل' : 'يحتاج مفتاح Claude في «الرد الآلي»'} on={w.on} onChange={(web) => act(async () => put(await A('tongue', { web })), web ? 'شغال' : 'توقف')} />{w.on && w.trouble && <p className="a-warn"><PiWarning /><span>آخر بحث ما نجح: {w.trouble.say} <small>{ago(w.trouble.at)}</small></span></p>}
     {w.on && <><Field label="أكثر عدد بحث في الشهر" hint={`${full(+cap || 0)} بحث، تقريبًا ${((+cap || 0) * 0.0375).toFixed(0)} ريال`}><In className="in ltr" inputMode="numeric" value={cap} onText={(v) => setCap(v.replace(/\D/g, '').slice(0, 6))} /></Field><div className="a-btns"><Btn cls="small" disabled={+cap === w.cap} onClick={() => act(async () => put(await A('tongue', { webcap: +cap || 0 })), 'انحفظ')}>حفظ</Btn></div></>}</Card>;
 }
 /** what they were asked and holds for everybody: kept with its answer, so that nobody is paid for it twice */
