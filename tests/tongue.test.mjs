@@ -74,3 +74,10 @@ test('an answer that is asked for a second time is recorded, and from then on it
     await owner.ok(owner.post('/api/admin/tongue', { free: 'none' })); assert.equal((await ask('عاصمة فرنسا')).v, a.say, 'what is recorded everybody may hear'); await owner.ok(owner.post('/api/admin/tongue', { key: '' })); assert.equal((await post(u, { text: a.say, own: true })).status, 200); assert.equal((await owner.ok(owner.get('/api/admin/tongue/lines'))).list.filter((x) => x.t === a.say).length, 2, 'and it is among those that the button records');
   } finally { owner.close(); await S.stop(); S.wipe?.(); el.close(); cl.closeAllConnections?.(); cl.close(); }
 });
+
+test('the recording leaves enough of the month for the ears and for whole answers', async () => {
+  const el = await eleven({ most: 9000 }), { S, owner } = await begin(el), T = (b) => owner.ok(owner.post('/api/admin/tongue', b)), done = async () => { await owner.ok(owner.post('/api/admin/tongue/record', {})); await until(async () => !(await owner.ok(owner.get('/api/admin/tongue/pack'))).pack.on); await new Promise((ok) => setTimeout(ok, 300)); return (await owner.ok(owner.get('/api/admin/tongue'))); }; try {
+    assert.equal((await T({ key: 'eleven-key-1234567' })).hold, 0); assert.equal((await T({ ear: true })).hold, 5000); assert.equal((await T({ free: 'all' })).hold, 13000); const none = await done(); assert.equal(none.pack.have, 0); assert.match(none.pack.say, /13,000 نقطة/);
+    await T({ free: 'none' }); const a = await done(); assert.ok(a.pack.have > 20); assert.ok(el.got.used > 3000 && el.got.used <= 4000, String(el.got.used)); assert.match(a.pack.say, /5,000/); assert.equal((await T({ hold: 2000 })).hold, 2000); await done(); assert.ok(el.got.used > 6000 && el.got.used <= 7000, String(el.got.used)); await T({ hold: 0 }); const z = await done(); assert.match(z.pack.say, /خلصت/); assert.ok(el.got.used > 8000);
+  } finally { owner.close(); await S.stop(); S.wipe?.(); el.close(); }
+});

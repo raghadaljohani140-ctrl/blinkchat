@@ -17,7 +17,7 @@ export function TongueAdmin() {
   return <Page title="صوت سيف وقمر" sub="جمل مسجلة بصوت سعودي طبيعي، تنسجل مرة وحدة وتبقى عندك"><Wait q={q}>{(d) => <div className="a-cols"><div className="a-col"><Main d={d} put={put} />{d.key && d.by === 'eleven' && <Ears d={d} put={put} />}<Key key={d.by} d={d} put={put} /></div><div className="a-col">{d.key && <Voices key={d.by + d.key} d={d} put={put} />}{d.key && <Free d={d} put={put} />}<Look d={d} put={put} /><Learned d={d} put={put} /></div></div>}</Wait></Page>;
 }
 function Main({ d, put }) {
-  const p = d.pack, [open, setOpen] = useState(false), short = d.left && p.rate && p.letters * p.rate > d.left.left;
+  const p = d.pack, [open, setOpen] = useState(false), [hold, setHold] = useState(String(d.hold)), short = d.left && p.rate && p.letters * p.rate > d.left.left - d.hold; useEffect(() => setHold(String(d.hold)), [d.hold]);
   useEffect(() => { if (!p.on) return undefined; const t = setInterval(() => A('tongue/pack').then((x) => { put(x); if (!x.pack.on) A('tongue').then(put).catch(() => {}); }).catch(() => {}), 1500); return () => clearInterval(t); }, [p.on]);
   const start = () => act(async () => put(await A('tongue/record', { on: true })), 'بدأ التسجيل'), stop = () => act(async () => put(await A('tongue/record', { on: false })), 'توقف التسجيل');
   return <Card title="جمل سيف وقمر" icon={<PiMicrophoneStage />}><Row title="الصوت في التطبيق" sub={<span className={cx(d.on && d.trouble && !p.on && 'bad')}>{lineOf(d)}</span>} on={d.on} onChange={(on) => act(async () => put(await A('tongue', { on })), on ? 'شغال' : 'توقف')} />
@@ -25,6 +25,7 @@ function Main({ d, put }) {
     {p.say && <p className="a-warn"><PiWarning /><span>{p.say}</span></p>}
     <div className="a-three"><span><b>{full(p.letters)}</b><small>حرف باقي للتسجيل{p.rate && p.letters ? `، تقريبًا ${full(Math.round(p.letters * p.rate))} نقطة` : ''}</small></span><span><b>{d.left ? full(d.left.left) : '—'}</b><small>نقطة باقية في اشتراكك</small></span><span><b>{full(d.letters)}</b><small>حرف للأجوبة الجديدة</small></span></div>
     {short && !p.on && <p className="hint">الباقي في اشتراكك ما يكفي كل الجمل. نسجّل الأهم أول، والباقي مع الشهر الجديد.</p>}
+    {d.left && !!p.letters && (d.ear || d.free !== 'none' || d.hold > 0) && <><Field label="نقاط نتركها للسماع وللأجوبة الجديدة" hint="التسجيل يوقف قبلها، عشان يكمل السماع والصوت بقية الشهر"><In className="in ltr" inputMode="numeric" value={hold} onText={(v) => setHold(v.replace(/\D/g, '').slice(0, 7))} /></Field>{+hold !== d.hold && <div className="a-btns"><Btn cls="small" onClick={() => act(async () => put(await A('tongue', { hold: +hold || 0 })), 'انحفظ')}>حفظ</Btn></div>}</>}
     <div className="a-btns">{p.on ? <Btn cls="soft" icon={<PiStopFill />} onClick={stop}>إيقاف</Btn> : <Btn icon={<PiMicrophoneStage />} disabled={!d.key || !p.letters} onClick={start}>{p.have && p.letters ? 'كمّل التسجيل' : p.letters ? 'سجّل كل الجمل' : 'كلها مسجلة'}</Btn>}<Btn cls="soft small" icon={<PiPlayFill />} onClick={() => setOpen(!open)}>{open ? 'إخفاء الجمل' : 'اسمع الجمل'}</Btn></div>
     {open && <Lines d={d} />}</Card>;
 }
