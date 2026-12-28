@@ -13,6 +13,26 @@ project() { # the ready-made tool: Homebrew compiles it on Intel Macs, which tak
 }
 
 if [ "${1:-}" = compile ]; then # a quick look: does it build for a real iPhone?
+  { cat <<'S'
+import AVFoundation
+final class T { var kept: [AVAudioPCMBuffer] = []; let line = DispatchQueue(label: "x")
+S
+  sed -n '/private func pcm()/,/^    }/p' App/Voice.swift | sed 's/private func/func/'
+  cat <<'S'
+}
+func one(_ rate: Double, _ hz: Double) {
+  let t = T(), f = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1)!, total = Int(rate * 4)
+  var at = 0
+  while at < total { let n = min(4800, total - at), b = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: AVAudioFrameCount(n))!; b.frameLength = AVAudioFrameCount(n); for i in 0..<n { let s = Double(at + i) / rate, on = s > 1 && s < 2.5; b.floatChannelData![0][i] = Float((on ? 0.3 : 0.0004) * sin(2 * .pi * hz * s)) }; t.kept.append(b); at += n }
+  let d = Data(base64Encoded: t.pcm())!, x = d.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }
+  var cross = 0; for i in 1..<x.count where (x[i - 1] < 0) != (x[i] < 0) { cross += 1 }
+  let loud = x.filter { $0 > 3000 || $0 < -3000 }.count
+  print("PCM", rate, hz, "bytes", d.count, "secs", Double(x.count) / 16000, "top", x.max()!, "crossings a second", Double(cross) / 1.5 / 2, "loud", Double(loud) / 16000)
+}
+one(48000, 440); one(44100, 440); one(24000, 440); one(16000, 440); one(48000, 200)
+let e = T(); print("PCM empty", e.pcm().count)
+S
+  } > "$T/pcm.swift"; swift "$T/pcm.swift" || true
   project; xcodebuild -project BLINKCHAT.xcodeproj -scheme BLINKCHAT -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$T/dd" CODE_SIGNING_ALLOWED=NO -quiet build; for l in en ar; do [ -s "$T/dd/Build/Products/Release-iphoneos/BLINKCHAT.app/$l.lproj/InfoPlist.strings" ] && [ -s "$T/dd/Build/Products/Release-iphoneos/BLINKCHAT.app/$l.lproj/Localizable.strings" ] || { echo "::error::the words in $l are not in the app"; exit 1; }; done; echo "it builds"; exit 0
 fi
 
@@ -44,6 +64,8 @@ if [ "${1:-}" = check ]; then # on a simulator, beside a server of its own with 
   xcrun simctl spawn "$dev" notifyutil -s com.apple.system.lowpowermode 1 -p com.apple.system.lowpowermode || true; walk low "window.__walk = 'low-'; $(cat trial-album.js)" 260; xcrun simctl spawn "$dev" notifyutil -s com.apple.system.lowpowermode 0 -p com.apple.system.lowpowermode || true   # and on a phone that saves its battery, if the simulator can play one
   walk walk "$(cat trial-walk.js)" 200   # the character at the head of a page
   walk voice "$(cat trial-voice.js)" 200   # what the character says and hears
+  tcc="$HOME/Library/Developer/CoreSimulator/Devices/$dev/data/Library/TCC/TCC.db"; sqlite3 "$tcc" "create temp table t as select * from access where service='kTCCServiceMicrophone' and client='$ID'; update t set service='kTCCServiceSpeechRecognition'; insert or replace into access select * from t; select service, client, auth_value from access;" || true
+  walk hear "$(cat trial-hear.js)" 120   # its ear
   walk lens "$(cat trial-lens.js)" 1000   # the row of filters, looks and games
   xcrun simctl addmedia "$dev" "$O/friends.vcf"; xcrun simctl privacy "$dev" revoke contacts "$ID"; walk refused "$(cat trial-book.js)" 120   # the address book: refused, and then all of it
   xcrun simctl privacy "$dev" grant contacts "$ID"; walk book "$(cat trial-book.js)" 200
