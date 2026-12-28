@@ -8,9 +8,14 @@ const phone = native?.voice ? native : null, Ear = !native && (window.SpeechReco
 window.blinkVoice = (e) => on?.(e);
 export const canHear = () => !!(phone || Ear);
 /** Listens until somebody has finished a sentence. words: names that may come. → stop() */
-export function hear({ words = [], onStart, onText, onLevel, onEnd, onErr }) {
+/** the app from version 12 on can hand over what it heard as sound, too */
+export const canSharp = () => (phone?.v || 0) >= 12 && !!app.get().config?.ear;
+/** Sound → words, made by the company of the voices, which hardly ever gets one wrong. Only with the leave of whoever speaks (buddy.jsx) */
+export async function sharp(pcm) { const s = atob(pcm), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); const stop = new AbortController(), t = setTimeout(() => stop.abort(), 5000); try { const r = await fetch(`/api/buddy/ear${EN ? '?l=en' : ''}`, { method: 'POST', headers: { 'x-blink': '1', 'content-type': 'application/octet-stream' }, body: b, credentials: 'same-origin', signal: stop.signal }); return r.ok ? (await r.json()).text || '' : ''; } catch { return ''; } finally { clearTimeout(t); } }
+/** raw: hand over the sound as well */
+export function hear({ words = [], raw, onStart, onText, onLevel, onEnd, onErr }) {
   const my = ++turn, mine = () => my === turn; let last = '', or = [];
-  if (phone) { on = (e) => { if (!mine()) return; if (e.k === 'heard') { last = e.text; onText?.(last); } else if (e.k === 'level') onLevel?.(e.v); else if (e.k === 'end') { on = null; or = (e.or || []).filter((x) => x && x !== e.text); onEnd?.(e.text || last, or); } }; phone.voice('hear', { lang: LANG, words }).then((r) => { if (!mine()) return; if (r?.err) { on = null; onErr?.(r.err); } else onStart?.(); }); return () => { if (mine()) { turn++; on = null; phone.voice('stop'); } }; }
+  if (phone) { on = (e) => { if (!mine()) return; if (e.k === 'heard') { last = e.text; onText?.(last); } else if (e.k === 'level') onLevel?.(e.v); else if (e.k === 'end') { on = null; or = (e.or || []).filter((x) => x && x !== e.text); onEnd?.(e.text || last, or, e.pcm); } }; phone.voice('hear', { lang: LANG, words, raw: !!raw }).then((r) => { if (!mine()) return; if (r?.err) { on = null; onErr?.(r.err); } else onStart?.(); }); return () => { if (mine()) { turn++; on = null; phone.voice('stop'); } }; }
   if (!Ear) { onErr?.('none'); return () => {}; } const r = new Ear(); r.lang = LANG; r.interimResults = true; r.maxAlternatives = 1; r.onstart = () => mine() && onStart?.(); r.onresult = (e) => { if (!mine()) return; last = [...e.results].map((x) => x[0].transcript).join(' '); onText?.(last); }; r.onerror = (e) => { if (!mine() || ['no-speech', 'aborted'].includes(e.error)) return; turn++; onErr?.(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'denied' : 'busy'); }; r.onend = () => { if (mine()) { turn++; onEnd?.(last); } }; try { r.start(); } catch { onErr?.('busy'); } return () => { if (mine()) { turn++; try { r.abort(); } catch { /* it was over already */ } } };
 }
 /** Whoever listens has heard enough */

@@ -23,7 +23,7 @@ import { VERSION, cfg } from '../config.js';
 import { LIFE, ROW } from '../lib/pool.js';
 import { face } from '../lib/faces.js';
 import { on as guarded } from '../lib/guard.js';
-import { speaks } from '../lib/tongue.js';
+import { speaks, hears } from '../lib/tongue.js';
 import { knows, packed } from '../lib/pack.js';
 import { called, greets } from '../lib/called.js';
 import { aiOn } from '../lib/robot.js';
@@ -42,7 +42,7 @@ export function meView(u) {
 export function publicConfig(u) {
   const s = S(), t = s.tongue, loud = t.on && (packed() || speaks());
   const by = loud && u ? called(u.name) : '', hi = by ? greets(by) : '';
-  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, blink: s.blink, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, app: { ios: s.app.ios, links: !!s.apple.teamId }, pay: s.pay.iban ? s.pay : null, earn: s.earn.on || undefined, guard: guarded() || undefined, tongue: loud ? t.up : undefined, hi: hi && (t.key || knows(hi, false) || knows(hi, true)) ? hi : undefined, tongueFree: (loud && speaks() && (t.free === 'all' || (t.free === 'plus' && u && isPlus(u)))) || undefined, clever: aiOn() || undefined, prizes: told(), looks: most(), mail: mailOn(), pushKey: publicKey,
+  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, blink: s.blink, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, app: { ios: s.app.ios, links: !!s.apple.teamId }, pay: s.pay.iban ? s.pay : null, earn: s.earn.on || undefined, guard: guarded() || undefined, tongue: loud ? t.up : undefined, ear: (u && hears()) || undefined, hi: hi && (t.key || knows(hi, false) || knows(hi, true)) ? hi : undefined, tongueFree: (loud && speaks() && (t.free === 'all' || (t.free === 'plus' && u && isPlus(u)))) || undefined, clever: aiOn() || undefined, prizes: told(), looks: most(), mail: mailOn(), pushKey: publicKey,
     ready: !!owner(), ice: undefined };
 }
 const passRule = (p) => { if (typeof p !== 'string' || [...p].length < 8) bad('كلمة المرور 8 أحرف على الأقل'); if (p.length > 200) bad('كلمة المرور طويلة'); if (/^(\d)\1+$|^12345678|^password/i.test(p)) bad('كلمة المرور سهلة. اختر كلمة أصعب'); return p; };
@@ -65,7 +65,7 @@ export function birthRule(v) {
 }
 
 GET('/api/config', { auth: false, always: true }, () => publicConfig());
-GET('/api/me', { auth: false, always: true }, (c) => { if (c.user && c.user.lang !== lang()) run('UPDATE users SET lang=? WHERE id=?', lang(), c.me); return { user: c.user ? meView(c.user) : null, unread: c.user ? unread(c.me) : 0, config: publicConfig() }; }); // the language is asked for with every start: what is sent to them by itself is in it
+GET('/api/me', { auth: false, always: true }, (c) => { if (c.user && c.user.lang !== lang()) run('UPDATE users SET lang=? WHERE id=?', lang(), c.me); return { user: c.user ? meView(c.user) : null, unread: c.user ? unread(c.me) : 0, config: publicConfig(c.user) }; }); // the language is asked for with every start: what is sent to them by itself is in it
 GET('/api/names/check', { auth: false, limit: [90, 60] }, (c) => look(c.query.name || '', c.me));
 
 POST('/api/auth/register', { auth: false, flag: 'signup', limit: [60, 3600] }, async (c) => {

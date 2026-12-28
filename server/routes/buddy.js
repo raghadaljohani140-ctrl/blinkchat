@@ -2,14 +2,14 @@
 // and costs nothing. Then, with the key of the robot (lib/robot.js), Claude: it may choose one of those sentences too, name one deed out of a list, which the phone then does, or write an answer, before which a sentence out of
 // «open» is spoken. Without a key the ready answers about the app do. Nothing of it is kept.
 import fs from 'node:fs';
-import { POST, limit } from '../lib/http.js';
+import { POST, limit, readBody } from '../lib/http.js';
 import { count } from '../db.js';
 import { isPlus } from '../lib/people.js';
 import { dayOf, fail, int, log, text } from '../lib/util.js';
 import { S } from '../lib/settings.js';
 import { aiOn, call, ready } from '../lib/robot.js';
 import { langOf } from '../lib/lang.js';
-import { speak, speaks } from '../lib/tongue.js';
+import { hears, speak, speaks, wordsOf } from '../lib/tongue.js';
 import { heard, ours, put } from '../lib/pack.js';
 import { BANK, TOPICS, form } from '../lib/bank.js';
 import { meantBy, next, played } from '../lib/mind.js';
@@ -68,6 +68,12 @@ POST('/api/buddy', { limit: [60, 60] }, async (c) => {
   } catch (e) { log('buddy', e.message); }
   if (r?.reply && !['hi', 'thanks'].includes(r.k)) return { say: short(r.reply), v: ar ? give(BANK.has(`app:${r.k}`) ? `app:${r.k}` : 'open:how')?.t : '', more: r.reply, act: '' };
   return { say: '', act: '' };
+});
+
+/** What somebody said, as sound, which they allowed: the company of the voices makes words of it. Neither is kept */
+POST('/api/buddy/ear', { raw: true, limit: [40, 60] }, async (c) => {
+  if (S().flags.buddy === false || !hears()) fail(403, 'off', 'السماع الدقيق متوقف حاليًا'); limit(`ear|${c.me}`, 500, 86400); const b = await readBody(c.req, 1500000); if (b.length < 6400 || b.length % 2) fail(400, 'bad_input', 'لا يوجد كلام');
+  try { return { text: await wordsOf(b, undefined, c.query.l === 'en' ? 'en' : 'ar') }; } catch { fail(503, 'mute', 'السماع غير متاح الآن'); }
 });
 
 /** The voice. own: a sentence they know by heart, which is spoken once and kept (lib/pack.js); anything else only for those who may hear whole answers */

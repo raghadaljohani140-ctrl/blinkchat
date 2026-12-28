@@ -6,6 +6,7 @@ import { cfg } from '../config.js';
 import { count, val } from '../db.js';
 import { DAY, dayOf, log, now, sha } from './util.js';
 import { S } from './settings.js';
+import { WORDS } from './ears.js';
 
 export const RATE = 24000, MAKERS = { humain: { name: 'HUMAIN Voice', per: 0.224 }, eleven: { name: 'ElevenLabs', per: 0.15 } }; // per: about how many riyals a thousand letters cost
 const month = () => { const d = dayOf(); return d - new Date(d * DAY).getUTCDate() + 1; };
@@ -71,6 +72,20 @@ export async function voicesOf(by, key) { const near = (v) => (/saudi|najd|hijaz
 const LAW = (() => { const t = new Uint8Array(65536); for (let i = -32768; i < 32768; i++) { let s = i, sign = 0; if (s < 0) { s = -s; sign = 0x80; } s = Math.min(32635, s) + 132; let e = 7; for (let m = 0x4000; e > 0 && !(s & m); m >>= 1) e--; t[i & 0xffff] = ~(sign | (e << 4) | ((s >> (e + 3)) & 15)) & 0xff; } return t; })();
 /** bare sound → mu-law, without the silence before and after it */
 export function law(pcm) { const n = pcm.length >> 1, a = new Int16Array(n); for (let i = 0; i < n; i++) a[i] = pcm.readInt16LE(i * 2); let p = 0, q = n; while (p < n && Math.abs(a[p]) < 260) p++; while (q > p && Math.abs(a[q - 1]) < 200) q--; p = Math.max(0, p - 700); q = Math.min(n, q + 2600); const o = Buffer.alloc(q - p); for (let i = p; i < q; i++) o[i - p] = LAW[a[i] & 0xffff]; return o; }
+
+// ---- its ears. The phone writes down what it hears, and in Arabic often something else; the company hardly ever gets a word wrong. Only for whoever has allowed it (web/src/app/buddy.jsx), and only while the owner has it switched on. Neither the sound nor the words are kept
+const EARS = ['scribe_v3', 'scribe_v2'], HOUR = 0.94; let ear = 0; // riyals for an hour, with the words of the app
+export const heardSecs = () => val("SELECT COALESCE(SUM(n),0) FROM counters WHERE name='ear' AND day>=?", month()), earSpent = () => Math.round((heardSecs() / 3600) * HOUR * 100) / 100;
+export const hears = () => { const t = S().tongue; return !!(t.on && t.ear && t.by === 'eleven' && t.key && earSpent() < t.earcap); };
+/** pcm: 16000 numbers a second, 16 bits each → the words */
+export async function wordsOf(pcm, key = S().tongue.key, lang = 'ar') {
+  for (; ;) {
+    const f = new FormData(), m = EARS[ear]; f.set('model_id', m); f.set('file', new Blob([pcm]), 'said.pcm'); f.set('file_format', 'pcm_s16le_16'); f.set('language_code', lang); f.set('tag_audio_events', 'false'); f.set('timestamps_granularity', 'none'); if (m === 'scribe_v3') f.set('numbers_format', 'digits'); if (lang === 'ar') for (const w of WORDS) f.append('keyterms', w);
+    let r; try { r = await fetch(`${cfg.eleven}/v1/speech-to-text`, { method: 'POST', headers: { 'xi-api-key': key }, body: f, signal: AbortSignal.timeout(Math.min(cfg.voiceMs, 7000)) }); } catch { throw broke('ما قدرنا نوصل لشركة الصوت.', { away: true }); }
+    if (r.ok) { count('ear', Math.max(1, Math.round(pcm.length / 32000)), dayOf()); return String((await r.json().catch(() => null))?.text || '').replace(/\s+/g, ' ').trim().slice(0, 300); }
+    const t = await r.text(), code = /"(?:status|code)"\s*:\s*"([^"]+)"/.exec(t)?.[1] || ''; log('ear', r.status, code || t.slice(0, 160)); if ([400, 404, 422].includes(r.status) && !/key|permission|quota|credit/i.test(code) && ear < EARS.length - 1) { ear++; continue; } const e = broke(WHY(code, r.status), { st: r.status, code }); if ([401, 402, 403].includes(r.status)) trouble = { say: e.say, at: now() }; throw e;
+  }
+}
 
 /** a sentence for good: → { b, ext } */
 export async function fine(text, voice) { const t = S().tongue; if (!t.key) throw broke('ما فيه مفتاح.'); try { const o = BY[t.by].fine ? await BY[t.by].fine(text, voice, t.key, t.how) : { b: law(await BY[t.by].say(text, voice, t.key)), ext: 'law' }; if (o.b.length < 1200) throw broke('شركة الصوت ما رجعت صوت.'); count('tongued', text.length, dayOf()); return o; } catch (e) { trouble = { say: e.say || 'صار خلل غير متوقع.', at: now() }; throw e; } }

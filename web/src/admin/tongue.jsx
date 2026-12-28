@@ -1,6 +1,6 @@
 // The voices of Saif and Qamar (server/lib/tongue.js) and what they have by heart (server/lib/pack.js): the key of the company, the two voices, and one button that has every sentence spoken and kept for good.
 import { useEffect, useMemo, useState } from 'react';
-import { PiArrowClockwise, PiArrowSquareOut, PiKey, PiMicrophoneStage, PiPlayFill, PiStopFill, PiTrash, PiWarning, PiWaveform } from 'react-icons/pi';
+import { PiArrowClockwise, PiArrowSquareOut, PiEar, PiKey, PiMicrophoneStage, PiPlayFill, PiStopFill, PiTrash, PiWarning, PiWaveform } from 'react-icons/pi';
 import { Btn, Field, In, Row, Seg, Wait, useLoad } from '../shared/ui.jsx';
 import { ago, cx, full } from '../shared/util.js';
 import { A, Card, Page, act, ask, oops, tryIt } from './kit.jsx';
@@ -14,7 +14,7 @@ async function hearIt(body, up, path = 'try') {
 }
 export function TongueAdmin() {
   const q = useLoad('tongue', () => A('tongue')), put = (r) => q.patch((d) => ({ ...d, ...r }));
-  return <Page title="صوت سيف وقمر" sub="جمل مسجلة بصوت سعودي طبيعي، تنسجل مرة وحدة وتبقى عندك"><Wait q={q}>{(d) => <div className="a-cols"><div className="a-col"><Main d={d} put={put} /><Key key={d.by} d={d} put={put} /></div><div className="a-col">{d.key && <Voices key={d.by + d.key} d={d} put={put} />}{d.key && <Free d={d} put={put} />}</div></div>}</Wait></Page>;
+  return <Page title="صوت سيف وقمر" sub="جمل مسجلة بصوت سعودي طبيعي، تنسجل مرة وحدة وتبقى عندك"><Wait q={q}>{(d) => <div className="a-cols"><div className="a-col"><Main d={d} put={put} />{d.key && d.by === 'eleven' && <Ears d={d} put={put} />}<Key key={d.by} d={d} put={put} /></div><div className="a-col">{d.key && <Voices key={d.by + d.key} d={d} put={put} />}{d.key && <Free d={d} put={put} />}</div></div>}</Wait></Page>;
 }
 function Main({ d, put }) {
   const p = d.pack, [open, setOpen] = useState(false), short = d.left && p.rate && p.letters * p.rate > d.left.left;
@@ -23,7 +23,7 @@ function Main({ d, put }) {
   return <Card title="جمل سيف وقمر" icon={<PiMicrophoneStage />}><Row title="الصوت في التطبيق" sub={<span className={cx(d.on && d.trouble && !p.on && 'bad')}>{lineOf(d)}</span>} on={d.on} onChange={(on) => act(async () => put(await A('tongue', { on })), on ? 'شغال' : 'توقف')} />
     <div className="a-pack"><p><b className="ltr">{full(p.have)}</b><span>من {full(p.all)} جملة مسجلة</span></p><i><u style={{ width: `${(p.have / Math.max(1, p.all)) * 100}%` }} /></i><small>سيف {full(p.him.have)} من {full(p.him.all)} · قمر {full(p.hers.have)} من {full(p.hers.all)}</small></div>
     {p.say && <p className="a-warn"><PiWarning /><span>{p.say}</span></p>}
-    <div className="a-three"><span><b>{full(p.letters)}</b><small>حرف باقي للتسجيل</small></span><span><b>{d.left ? full(d.left.left) : '—'}</b><small>نقطة باقية في اشتراكك</small></span><span><b>{full(d.letters)}</b><small>حرف للأجوبة الجديدة</small></span></div>
+    <div className="a-three"><span><b>{full(p.letters)}</b><small>حرف باقي للتسجيل{p.rate && p.letters ? `، تقريبًا ${full(Math.round(p.letters * p.rate))} نقطة` : ''}</small></span><span><b>{d.left ? full(d.left.left) : '—'}</b><small>نقطة باقية في اشتراكك</small></span><span><b>{full(d.letters)}</b><small>حرف للأجوبة الجديدة</small></span></div>
     {short && !p.on && <p className="hint">الباقي في اشتراكك ما يكفي كل الجمل. نسجّل الأهم أول، والباقي مع الشهر الجديد.</p>}
     <div className="a-btns">{p.on ? <Btn cls="soft" icon={<PiStopFill />} onClick={stop}>إيقاف</Btn> : <Btn icon={<PiMicrophoneStage />} disabled={!d.key || !p.letters} onClick={start}>{p.have && p.letters ? 'كمّل التسجيل' : p.letters ? 'سجّل كل الجمل' : 'كلها مسجلة'}</Btn>}<Btn cls="soft small" icon={<PiPlayFill />} onClick={() => setOpen(!open)}>{open ? 'إخفاء الجمل' : 'اسمع الجمل'}</Btn></div>
     {open && <Lines d={d} />}</Card>;
@@ -58,4 +58,10 @@ function Free({ d, put }) {
   const [cap, setCap] = useState(String(d.cap)); return <Card title="الأجوبة اللي تتغيّر كل مرة"><p className="hint">الجمل المسجلة ينسمع صوتها للكل ومجانًا. والجواب الجديد اللي ما له تسجيل ينكتب، إلا إذا سمحت بصوته هنا، وكل مرة تصرف من اشتراكك.</p>
     <Seg value={d.free} onChange={(free) => act(async () => put(await A('tongue', { free })), 'انحفظت')} items={[{ v: 'none', label: 'كتابة بس' }, { v: 'plus', label: 'صوت لـ PLUS' }, { v: 'all', label: 'صوت للكل' }]} />
     {d.free !== 'none' && <><Field label="أعلى صرف في الشهر بالريال" hint={`انصرف هذا الشهر ${d.spent.toFixed(2)} ريال تقريبًا`}><In className="in ltr" inputMode="decimal" value={cap} onText={(v) => setCap(v.replace(/[^\d.]/g, '').slice(0, 6))} /></Field><div className="a-btns"><Btn cls="small" disabled={+cap === d.cap} onClick={() => act(async () => put(await A('tongue', { cap: +cap || 0 })), 'انحفظ')}>حفظ</Btn></div></>}</Card>;
+}
+/** its ears: the phone's own hearing is weak in Arabic; the company's hardly ever gets a word wrong */
+function Ears({ d, put }) {
+  const [cap, setCap] = useState(String(d.earcap)), h = d.heard; return <Card title="السماع الدقيق" icon={<PiEar />}><p className="hint">الجوال يغلط كثير في العربي. هنا شركة ElevenLabs هي اللي تكتب كلام المستخدم. كل ألف جملة تقريبًا ريال، من نفس اشتراكك.</p><p className="hint">صوت المستخدم يروح للشركة، فالتطبيق يسأله أول مرة: موافق؟ واللي ما يوافق يبقى على سماع جواله.</p>
+    <Row title="السماع الدقيق" sub={d.ear ? 'شغال، مع نسخة الآيفون الجديدة' : 'مقفل'} on={d.ear} onChange={(ear) => act(async () => put(await A('tongue', { ear })), ear ? 'شغال' : 'توقف')} />
+    {d.ear && <><Field label="أعلى صرف للسماع في الشهر بالريال" hint={`هذا الشهر: ${Math.round(h.secs / 60)} دقيقة، تقريبًا ${h.spent.toFixed(2)} ريال. إذا وصل الحد، يرجعون لسماع الجوال.`}><In className="in ltr" inputMode="decimal" value={cap} onText={(v) => setCap(v.replace(/[^\d.]/g, '').slice(0, 6))} /></Field><div className="a-btns"><Btn cls="small" disabled={+cap === d.earcap} onClick={() => act(async () => put(await A('tongue', { earcap: +cap || 0 })), 'انحفظ')}>حفظ</Btn></div></>}</Card>;
 }

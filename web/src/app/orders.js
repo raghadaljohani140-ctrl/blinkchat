@@ -1,5 +1,6 @@
 // What one can say to the character (buddy.jsx) and what it takes it for. Nothing leaves the phone for this: the words are looked for in the sentence as people say them, in the dialect, in proper Arabic and in English.
 import { ears } from '../../../server/lib/ears.js';
+export { WORDS } from '../../../server/lib/ears.js';
 /** a sentence as plain letters: without the small marks, one alef, one ya */
 export const plainly = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u064b-\u065f\u0670\u0640]/g, '').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ٱ/g, 'ا').replace(/[٠-٩]/g, (d) => (/* ar */ '٠١٢٣٤٥٦٧٨٩').indexOf(d)).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const has = (t, r) => r.test(` ${t} `), P = /* ar */ '(?: |^)(?:و|ف)?(?:ل|ب|لل|بال|عال|ال)?', w = (l) => new RegExp(`${P}(?:${l})(?= |$)`); // a word by itself, whatever small word hangs on it
@@ -31,8 +32,6 @@ export const heardAs = (said, or = [], sure = false) => { const m = meant(said, 
 export function meant(said, sure = false) { const m = known(said, sure); if (m.k && m.k !== 'map') return m; const x = mended(said); if (!x) return m; const n = known(x, true); return DEEDS.has(n.k) && (!m.k || n.k === 'seen' || n.k === 'ghost') ? { ...n, mended: x } : m; }
 /** the words of the orders, for a phone that wrote down only what sounds like them */
 const ORDER = /* ar */ 'افتح افتحي روح ودني وريني فعل فعلي عطل شغل اظهرني اخفي اخفيني ظهوري موقعي خريطه محادثات محادثه دردشه كاميرا بلينك بلينكسات بلينكستي توب لمه اشعارات اصدقائي اصدقاء اعدادات ذكريات ذكرياتي اماكن ملابس شخصيتي ملفي حسابي الدعم داكن فاتح ارقص ارقصي اقفز لوح متصل ارسلي نادي سيف قمر الساعه التاريخ', catchIt = ears([ORDER]), DEEDS = new Set(['map', 'chats', 'blinks', 'blink', 'camera', 'lamma', 'me', 'settings', 'notes', 'friends', 'ten', 'looks', 'wear', 'places', 'plus', 'memories', 'liked', 'support', 'seen', 'ghost', 'dark', 'light', 'swap', 'dance', 'jump', 'wave', 'online', 'unread', 'time', 'date']);
-/** the words an order may hold: a phone that is told them hears them better */
-export const LISTEN = () => (/* ar */ 'بلينك|البلينكسات|بلينكستي|توب عشرة|لمّة|الخريطة|المحادثات|الكاميرا|الإشعارات|الإعدادات|أصدقائي|أعز الأصدقاء|الذكريات|ملفي|سيف|قمر|نادي قمر|نادي سيف|فعّل ظهوري على الخريطة|أظهرني على الخريطة|أخفِ موقعي|الوضع الداكن|الوضع الفاتح|نكتة|لغز|قصة|معلومة|مسابقة|تحدي|وش أطبخ|وحدة ثانية|ما أدري|مين متصل|مين أرسل لي|كم الساعة|ارقص|اتصل على|اكتب لـ').split('|');
 function mended(said) { const w = plainly(said).split(' '); if (w.length > 6) return ''; let n = 0; const o = w.map((x) => { const y = catchIt(x); if (!y) return x; n++; return y; }); return n ? o.join(' ') : ''; }
 function known(said, sure) {
   const t = plainly(said); if (!t) return { k: '' }; const short = t.split(' ').length, asks = has(t, ASKS), one = (l) => l.find(([, r]) => has(t, r))?.[0], star = SWAP.exec(t) || HEARD.exec(t); if (star) return { k: 'swap', who: /مر|qamar/.test(star[1]) ? 'qamar' : 'saif' }; if (OWN_.test(t)) return { k: 'swap', who: 'me' };
