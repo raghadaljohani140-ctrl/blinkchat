@@ -34,6 +34,7 @@ import { Legal, legalTitle } from './legal.jsx';
 import { Lamma, LammaShots } from './lamma.jsx';
 import { Looks } from './looks.jsx';
 import { Film } from './film.jsx';
+import { Buddy } from './buddy.jsx';
 
 const SCREENS = { chat: Chat, chatinfo: ChatInfo, snap: SnapView, photo: Photo, story: StoryView, camera: Camera, me: Me, user: User, friends: Friends, follows: Follows, editme: EditMe, stats: Stats, memories: Memories, map: MapView, places: Places, place: Place, addplace: AddPlace, myplaces: MyPlaces, merchant: Merchant, store: Store, offers: Offers, addoffer: AddOffer, shopreviews: ShopReviews, ad: AdView, adlist: AdList, adsmap: AdsMap, myads: MyAds, newad: NewAd, myad: MyAd, adreport: AdReport, topup: Topup, plus: Plus, settings: Settings, notes: Notes, search: Search, tag: Tag, liked: Liked, sound: SoundPage, contacts: Contacts, prize: Prize, framed: Framed, lamma: Lamma, lammashot: LammaShots, film: Film, looks: Looks };
 const PAGES = { explore: memo(Explore), blinks: memo(Blinks), camera: Camera, chats: memo(Chats), ads: memo(Last) };
@@ -80,7 +81,7 @@ function Root() {
   if (paper) return <main className="home"><div className="screen"><header className="bar"><span /><div className="bar-t"><h1>{legalTitle(paper)}</h1></div><span /></header><div className="body pad"><Legal page={paper} /></div></div></main>;
   if (err) return <div className="boot"><Logo h={34} /><Empty icon={<PiWifiSlashBold />} title={err.message}><Btn onClick={start}>إعادة المحاولة</Btn></Empty></div>; if (me === undefined) return <div className="boot splash" role="img" aria-label="BLINKCHAT"><Face cls="alive" /></div>;
   if (config?.maintenance.on && !me?.admin) return <div className="boot"><Logo h={34} /><Empty icon={<PiWrenchBold />} title="التطبيق تحت الصيانة" text={config.maintenance.message}><Btn cls="soft" onClick={start}>تحديث</Btn></Empty></div>; if (!me) return <><Auth /><Layers /></>;
-  return <><main className={cx('home', stack.length > 0 && 'covered')}><Pager pages={PAGES} /><TabBar /></main><Stack screens={SCREENS} /><Sending /><Preparing />{newBuild && <button className="offline new" onClick={() => location.reload()}><PiArrowClockwiseBold />تحديث جديد، اضغط للتحديث</button>}<Tips /><Congrats /><CallView /><Layers /></>;
+  return <><main className={cx('home', stack.length > 0 && 'covered')}><Pager pages={PAGES} /><TabBar /></main><Stack screens={SCREENS} /><Sending /><Preparing />{newBuild && <button className="offline new" onClick={() => location.reload()}><PiArrowClockwiseBold />تحديث جديد، اضغط للتحديث</button>}<Tips /><Congrats /><CallView /><Buddy /><Layers /></>;
 }
 // a notification or a link tapped on the iPhone. false: not now, and the app asks again
 window.blinkSaved = () => toast('تم الحفظ في صورك'); window.blinkNew = () => app.set({ newBuild: true });

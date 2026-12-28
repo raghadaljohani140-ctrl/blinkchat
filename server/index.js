@@ -30,6 +30,7 @@ import './routes/earn.js';
 import './routes/prize.js';
 import './routes/lamma.js';
 import './routes/guard.js';
+import './routes/buddy.js';
 import { startJobs } from './jobs.js';
 import { resume } from './lib/guard.js';
 
