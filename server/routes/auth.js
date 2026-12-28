@@ -24,7 +24,8 @@ import { LIFE, ROW } from '../lib/pool.js';
 import { face } from '../lib/faces.js';
 import { on as guarded } from '../lib/guard.js';
 import { speaks } from '../lib/tongue.js';
-import { packed } from '../lib/pack.js';
+import { knows, packed } from '../lib/pack.js';
+import { called, greets } from '../lib/called.js';
 import { aiOn } from '../lib/robot.js';
 
 
@@ -40,7 +41,8 @@ export function meView(u) {
 }
 export function publicConfig(u) {
   const s = S(), t = s.tongue, loud = t.on && (packed() || speaks());
-  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, blink: s.blink, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, app: { ios: s.app.ios, links: !!s.apple.teamId }, pay: s.pay.iban ? s.pay : null, earn: s.earn.on || undefined, guard: guarded() || undefined, tongue: loud ? t.up : undefined, tongueFree: (loud && speaks() && (t.free === 'all' || (t.free === 'plus' && u && isPlus(u)))) || undefined, clever: aiOn() || undefined, prizes: told(), looks: most(), mail: mailOn(), pushKey: publicKey,
+  const by = loud && u ? called(u.name) : '', hi = by ? greets(by) : '';
+  return { version: VERSION, site: cfg.siteUrl, flags: s.flags, blink: s.blink, maintenance: s.maintenance, names: s.names, minAge: s.signup.minAge, plus: s.plus, ads: s.ads, map: s.map, support: s.support, app: { ios: s.app.ios, links: !!s.apple.teamId }, pay: s.pay.iban ? s.pay : null, earn: s.earn.on || undefined, guard: guarded() || undefined, tongue: loud ? t.up : undefined, hi: hi && (t.key || knows(hi, false) || knows(hi, true)) ? hi : undefined, tongueFree: (loud && speaks() && (t.free === 'all' || (t.free === 'plus' && u && isPlus(u)))) || undefined, clever: aiOn() || undefined, prizes: told(), looks: most(), mail: mailOn(), pushKey: publicKey,
     ready: !!owner(), ice: undefined };
 }
 const passRule = (p) => { if (typeof p !== 'string' || [...p].length < 8) bad('كلمة المرور 8 أحرف على الأقل'); if (p.length > 200) bad('كلمة المرور طويلة'); if (/^(\d)\1+$|^12345678|^password/i.test(p)) bad('كلمة المرور سهلة. اختر كلمة أصعب'); return p; };

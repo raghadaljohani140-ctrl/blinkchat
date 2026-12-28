@@ -7,6 +7,8 @@ import { log, sha } from './util.js';
 import { S, save } from './settings.js';
 import { fine, left } from './tongue.js';
 import { bankLines, form, forms } from './bank.js';
+import { GREETS } from './called.js';
+import { NUMBERS } from './sums.js';
 
 const DIR = path.join(cfg.dataDir, 'voice'), PHONE = JSON.parse(fs.readFileSync(new URL('./lines.json', import.meta.url), 'utf8')), TYPE = { mp3: 'audio/mpeg', law: 'application/octet-stream' };
 const name = (t) => sha(t).slice(0, 24), good = (v) => /^[\w-]{4,80}$/.test(v || ''), shelves = new Map();
@@ -30,10 +32,10 @@ const odd = (text, { b, ext }) => { const secs = ext === 'mp3' ? b.length / 1600
 /** every sentence that is to be spoken, those that are needed most first: { t, her } */
 export function everything() {
   const two = [voiceOf(false), voiceOf(true)], seen = new Set(), out = [], add = (l, cross) => { for (const s of l) if (!cross || forms(s)) for (const her of [false, true]) { const v = two[her ? 1 : 0], t = form(s, her, cross ? !her : her), k = v + t; if (!v || seen.has(k)) continue; seen.add(k); out.push({ t, her }); } }, { need, rest } = bankLines(), first = [...PHONE.lines, ...need];
-  add(first); add(first, true); add(rest); add(rest, true); add(PHONE.hours); return out;
+  add(first); add(first, true); add(rest); add(rest, true); add(NUMBERS); add(PHONE.hours); add(GREETS); return out;
 }
 let own = null; /** is this one of their sentences? Nobody else's words are spoken for good */
-export const ours = (text, her) => { own ||= new Map([false, true].map((h) => [h, new Set([...PHONE.lines, ...PHONE.hours, ...Object.values(bankLines()).flat()].flatMap((s) => [form(s, h, false), form(s, h, true)]))])); return own.get(!!her).has(text); };
+export const ours = (text, her) => { own ||= new Map([false, true].map((h) => [h, new Set([...PHONE.lines, ...PHONE.hours, ...NUMBERS, ...GREETS, ...Object.values(bankLines()).flat()].flatMap((s) => [form(s, h, false), form(s, h, true)]))])); return own.get(!!her).has(text); };
 const missing = () => everything().filter((x) => !knows(x.t, x.her)), sum = (l) => l.reduce((n, x) => n + x.t.length, 0);
 let job = null, rate = null; /* how much of the subscription a letter takes: the company counts in points of its own */
 export const pack = () => { const all = everything(), no = all.filter((x) => !knows(x.t, x.her)), one = (h) => { const l = all.filter((x) => x.her === h); return { all: l.length, have: l.filter((x) => knows(x.t, h)).length }; }; return { all: all.length, have: all.length - no.length, him: one(false), hers: one(true), letters: sum(no), rate, on: !!job?.on, say: job?.say || '' }; };

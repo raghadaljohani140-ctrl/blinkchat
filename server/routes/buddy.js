@@ -13,6 +13,8 @@ import { speak, speaks } from '../lib/tongue.js';
 import { heard, ours, put } from '../lib/pack.js';
 import { BANK, TOPICS, form } from '../lib/bank.js';
 import { meantBy, next, played } from '../lib/mind.js';
+import { calc, until } from '../lib/sums.js';
+import { called, greets } from '../lib/called.js';
 
 export const DEEDS = ['map', 'chats', 'blinks', 'blink', 'camera', 'lamma', 'me', 'settings', 'notes', 'friends', 'ten', 'looks', 'wear', 'places', 'plus', 'memories', 'liked', 'support', 'dark', 'light', 'seen', 'ghost', 'dance', 'jump', 'spin', 'wave', 'laugh', 'walk', 'close', 'unread', 'online', 'search', 'chat', 'call', 'write'];
 const TONES = ['fact', 'how', 'idea', 'joke', 'sad', 'unsure', 'chat', 'opinion', 'math', 'words', 'no'], RULES = (her, she) => `أنت «${her ? 'قمر' : 'سيف'}»، شخصية ${her ? 'بنت' : 'رجل'} مجسّمة في تطبيق بلينك شات (BLINKCHAT)، ومعك في التطبيق «${her ? 'سيف' : 'قمر'}». ${her ? 'تكلّمي عن نفسك بصيغة المؤنث. ' : ''}${she ? 'اللي تكلمك امرأة: خاطبها بصيغة المؤنث (شوفي، تبغين).' : 'اللي يكلمك رجل: خاطبه بصيغة المذكر.'} الكلام معك بالصوت أو بالكتابة، وجوابك ينكتب على الشاشة.
@@ -39,10 +41,10 @@ ${TOPICS.map((k) => `${k} ${BANK.get(k).about}`).join('، ')}.
 إذا طلب شيئًا من هذه القائمة فضع اسمه في act، وقل في say جملة قصيرة تناسبه. غير ذلك اجعل act فارغًا، ولا تقل إنك فعلت شيئًا ليس فيها:
 map الخريطة، chats المحادثات، blinks البلينكسات (القصص)، blink مقاطع بلينك، camera الكاميرا، lamma لمّة، me الملف الشخصي، settings الإعدادات، notes الإشعارات، friends الأصدقاء، ten توب 10، looks ملامح الشخصية، wear ملابس الشخصية، places المحلات والعروض، plus الاشتراك، memories الذكريات، liked ما أعجبه، support فريق بلينك، dark الوضع الداكن، light الوضع الفاتح، seen الظهور على الخريطة، ghost الاختفاء منها، dance ارقص، jump اقفز، spin لف حول نفسك، wave لوّح، laugh اضحك، walk تمشَّ، close اختفِ، unread من أرسل له ولم يقرأ، online من متصل الآن.
 ومع هذه ضع في who الاسم أو الكلمة كما قالها: search البحث، chat فتح محادثة شخص، call الاتصال بشخص (التطبيق يسأله قبل الاتصال)، write كتابة رسالة لشخص، وضع نصها في text كما يريدها هو. الرسالة تُكتب له في المحادثة وهو من يضغط إرسال، فقل ذلك في say. غير ذلك اجعل who وtext فارغين.`;
-const SHAPE = { type: 'object', properties: { say: { type: 'string' }, act: { type: 'string', enum: ['', ...DEEDS] }, who: { type: 'string' }, text: { type: 'string' }, pick: { type: 'string', enum: ['', ...TOPICS] }, tone: { type: 'string', enum: TONES } }, required: ['say', 'act', 'who', 'text', 'pick', 'tone'], additionalProperties: false };
+const SHAPE = { type: 'object', properties: { say: { type: 'string' }, act: { type: 'string', enum: ['', ...DEEDS] }, who: { type: 'string' }, text: { type: 'string' }, pick: { type: 'string' }, tone: { type: 'string', enum: TONES } }, required: ['say', 'act', 'who', 'text', 'pick', 'tone'], additionalProperties: false };
 /** what time it is where somebody is, as their phone says it. Who it is stays here */
 const around = (c) => `الآن: ${text(c.body.at, 120) || new Date().toLocaleString('ar-SA-u-ca-gregory-nu-latn', { timeZone: 'Asia/Riyadh', dateStyle: 'full', timeStyle: 'short' })}.`;
-const MORE = { emergency: 'الإسعاف 997 · الدفاع المدني 998 · الشرطة 999' };
+const WHOAMI = /^\s*(?:وش|ايش|إيش|ما|تعرف|تعرفين|قول|قولي|ناد|نادني|ناديني)\s*(?:هو\s*|لي\s*)?(?:اسمي|باسمي|إسمي)\s*[؟?!.]*\s*$/, MORE = { emergency: 'الإسعاف 997 · الدفاع المدني 998 · الشرطة 999' };
 /** the first sentences of a long answer: as much as one likes to be told */
 const short = (s) => { const l = s.replace(/\n+/g, ' ').match(/[^.؟!?]+[.؟!?]?/g) || [s]; let o = ''; for (const x of l) { if (o && (o + x).length > 170) break; o += x; } return o.trim(); };
 
@@ -54,6 +56,7 @@ POST('/api/buddy', { limit: [60, 60] }, async (c) => {
   const heart = (k) => { const n = give(k); if (!n) return null; const { c: kind, i, x, t: s } = n; return { say: s, v: s, k, act: x.go || kind.act || '', ...(MORE[k] ? { more: `${s}\n${MORE[k]}` } : {}), ...(x.a ? { game: { k, i } } : {}) }; };
   if (ar) {
     const g = b.game && typeof b.game === 'object' ? played({ k: String(b.game.k), i: int(b.game.i, 0, 999, -1) }, t, { her, she }) : null, m0 = meantBy(t, String(b.last || '')), m = m0?.sure ? m0 : or.map((x) => meantBy(x, String(b.last || ''))).find((x) => x?.sure) || m0; if (g && !(g.wrong && m?.sure && !['yes', 'no', 'laughs'].includes(m.k))) { const n = give(g.right ? 'right' : 'wrong'); return g.given ? { say: g.a, v: g.a, k: b.game.k, act: 'nod', over: true } : { say: g.right ? `${n.t} ${g.a}` : n.t, v: n.t, k: g.right ? b.game.k : '', act: g.right ? 'cheer' : '', ...(g.right ? { over: true, mark: 'right' } : { game: b.game, mark: 'wrong' }) }; }
+    const sum = calc(t) || until(t); if (sum) return { say: sum.text, v: sum.v || give('open:math')?.t || '', k: '', act: 'nod' }; if (WHOAMI.test(t)) { const n = called(c.user.name); return { say: `اسمك ${c.user.name}!`, v: n ? greets(n) : give('hello').t, act: 'wave' }; }
     const app = r && BANK.has(`app:${r.k}`); if (m?.sure && !(app && r.n > 12)) return heart(m.k);
     if (app && (r.n > 6 || r.urgent) && (r.urgent || t.split(/\s+/).length < 9)) return { ...heart(`app:${r.k}`), more: r.reply }; if (!aiOn() && m) return heart(m.k);
   }

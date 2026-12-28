@@ -6,6 +6,7 @@
 //   ? a question = its answer = the words that answer it
 //
 // They speak as people here do. Numbers are written as words: the voice reads letters. Facts in here are such as every book agrees on.
+import { MORE } from './more.js';
 export const TEXT = `
 ## salam | السلام عليكم | السلام عليكم,السلام عليكم ورحمه الله,سلام,سلام عليكم,السلام
 - وعليكم السلام ورحمة الله.
@@ -702,20 +703,21 @@ export const TEXT = `
 `;
 
 /** a sentence as this one says it to that one. her: Qamar speaks; she: a woman listens */
-export const form = (s, her = false, she = false) => s.replace(/<([^<>|]*)\|([^<>|]*)>/g, (_, a, b) => (her ? b : a)).replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, a, b) => (she ? b : a)).replace(/^\[[a-z]+\]\s*/, '');
+export const form = (s, her = false, she = false) => s.replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, a, b) => (she ? b : a)).replace(/<([^<>|]*)\|([^<>|]*)>/g, (_, a, b) => (her ? b : a)).replace(/^\[[a-z]+\]\s*/, '');
 export const forms = (s) => /\{[^{}|]*\|[^{}|]*\}/.test(s);
 
 export const BANK = (() => {
   const all = new Map(); let c = null;
-  for (const raw of TEXT.split('\n')) {
+  for (const raw of `${TEXT}\n${MORE}`.split('\n')) {
     const l = raw.trim(); if (!l) continue;
-    if (l.startsWith('## ')) { const [k, about = '', asks = '', act = ''] = l.slice(3).split(' | ').map((x) => x.replace(/^\||\|$/g, '').trim()); c = { k, about, asks, act, lines: [] }; all.set(k, c); }
+    if (l.startsWith('## ')) { const [k, about = '', asks = '', act = ''] = l.slice(3).split('|').map((x) => x.trim()); const was = all.get(k); if (was) { c = was; if (asks) c.asks += `,${asks}`; } else { c = { k, about, asks, act, lines: [] }; all.set(k, c); } }
     else if (l.startsWith('- ')) { const t = l.slice(2), go = /^\[([a-z]+)\]/.exec(t)?.[1]; c.lines.push({ t, ...(go ? { go } : {}) }); }
     else if (l.startsWith('? ')) { const [q, a, ok = ''] = l.slice(2).split(' = ').map((x) => x.trim()); c.lines.push({ t: q, a, ok }); c.game = true; }
   }
   return all;
 })();
-/** what Claude may choose from */
-export const TOPICS = [...BANK.values()].filter((c) => c.about && !c.about.startsWith('(') && !c.k.includes(':')).map((c) => c.k);
-/** every sentence: those that are needed most, and the others */
-export const bankLines = () => { const first = ['salam', 'hello', 'how', 'name', 'thanks', 'yes', 'no', 'bye', 'can', 'morning', 'evening', 'night', 'praise', 'insult', 'love', 'laughs', 'repeat', 'emergency', 'right', 'wrong'], early = (c) => first.includes(c.k) || c.k.includes(':'), of = (l) => l.flatMap((c) => c.lines.flatMap((x) => (x.a ? [x.t, x.a] : [x.t]))), all = [...BANK.values()]; return { need: of(all.filter(early)), rest: of(all.filter((c) => !early(c))) }; };
+/** what Claude may choose from: not all of it, for every kind named costs something each time it is asked */
+const TOO = 'either twister animal capital tables opposite english poem dhikr dua kidstory breakfast outing trip gift study job tip guests lonely quarrel shy nervous sleepless lazy bully stranger scam condole to_mum to_dad to_friend to_love'.split(' '), OLD = new Set([...TEXT.matchAll(/^## (\S+)/gm)].map((m) => m[1]));
+export const TOPICS = [...BANK.values()].filter((c) => (OLD.has(c.k) || TOO.includes(c.k)) && c.about && !c.about.startsWith('(') && !c.k.includes(':')).map((c) => c.k);
+/** every sentence: those that are needed most, and the others, one of each kind after the other: whatever a month of the subscription holds, there is something of everything */
+export const bankLines = () => { const first = ['salam', 'hello', 'how', 'name', 'thanks', 'yes', 'no', 'bye', 'can', 'morning', 'evening', 'night', 'praise', 'insult', 'love', 'laughs', 'repeat', 'emergency', 'right', 'wrong'], early = (c) => first.includes(c.k) || c.k.includes(':'), of = (x) => (x.a ? [x.t, x.a] : [x.t]), all = [...BANK.values()], late = all.filter((c) => !early(c)), rest = []; for (let i = 0; late.some((c) => c.lines.length > i); i++) for (const c of late) if (c.lines[i]) rest.push(...of(c.lines[i])); return { need: all.filter(early).flatMap((c) => c.lines.flatMap(of)), rest }; };
