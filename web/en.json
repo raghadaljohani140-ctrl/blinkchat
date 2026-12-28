@@ -2453,5 +2453,19 @@
 "يرد إذا ناديته": "Answers when called",
 "يبقى الميكروفون يستمع ما دام التطبيق مفتوحًا أمامك، وتظهر نقطة الميكروفون أعلى الشاشة. يتعرّف جوالك وحده على النداء، ولا نحفظ شيئًا مما يُقال.": "The microphone keeps listening while the app is open in front of you, and the microphone dot shows at the top of the screen. Your phone recognises the call by itself, and we keep nothing of what is said.",
 "يبقى الميكروفون يستمع ما دام التطبيق مفتوحًا أمامك، وتظهر نقطة الميكروفون أعلى الشاشة. لا يتعرّف جوالك وحده على العربية، فيصل ما يُقال قربه إلى Apple لتحوّله إلى نص. لا نحفظ شيئًا منه.": "The microphone keeps listening while the app is open in front of you, and the microphone dot shows at the top of the screen. Your phone can't recognise this language by itself, so what is said near it goes to Apple to be turned into text. We keep nothing of it.",
-"يرد على «يا سيف» و«يا قمر»": "Answers to “Hey Saif” or “Hey Qamar”"
+"يرد على «يا سيف» و«يا قمر»": "Answers to “Hey Saif” or “Hey Qamar”",
+"إذا فعّلت الدخول ببصمة الوجه أو الإصبع أو قفل التطبيق بها، فإن جوالك وحده يتعرّف عليك ويخبر التطبيق بنعم أو لا. لا يصلنا وجهك ولا بصمتك، ولا يراهما التطبيق. يحفظ جوالك مفتاحًا للدخول لا يفتحه إلا وجهك أو بصمتك، ونحفظ نحن ما يكفي للتحقق منه فقط. وتوقف ذلك متى شئت من الإعدادات، ثم «حسابي».": "If you turn on signing in by your face or finger, or lock the app with it, your phone alone recognises you and tells the app yes or no. Neither your face nor your fingerprint reaches us, and the app doesn't see them. Your phone keeps a key for signing in that only your face or finger opens, and we keep just enough to check it. You can turn this off at any time in Settings, then “My account”.",
+"بصمة الوجه": "Face ID",
+"أضف بصمة وجهك من إعدادات جوالك أولًا": "Set up Face ID in your phone's settings first",
+"أضف بصمة إصبعك من إعدادات جوالك أولًا": "Set up Touch ID in your phone's settings first",
+"ضع رمز دخول لجوالك من إعداداته أولًا": "Set a passcode in your phone's settings first",
+"لم يتم التحقق. حاول مرة أخرى.": "That didn't work. Try again.",
+"نتأكد من هويتك مرة واحدة فقط.": "We only need to check that it's you once.",
+"تم التفعيل": "Turned on",
+"الدخول ببصمة الوجه": "Sign in with Face ID",
+"الدخول ببصمة الإصبع": "Sign in with Touch ID",
+"قفل التطبيق ببصمة الوجه": "Lock the app with Face ID",
+"قفل التطبيق ببصمة الإصبع": "Lock the app with Touch ID",
+"اكتب كلمة المرور مرة أخرى": "Enter your password again",
+"استخدام كلمة المرور": "Use password"
 }

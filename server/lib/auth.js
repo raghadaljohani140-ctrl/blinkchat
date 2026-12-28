@@ -69,13 +69,17 @@ export function savedHere(ctx) { // → the newest first
   return out;
 }
 const writeSaved = (ctx, l) => put(ctx.res, l.length ? cookie(l.map((x) => x.token).join('.'), KEEP, KEPT, '/api/auth') : cookie('', 0, KEPT, '/api/auth'));
-export function saveHere(ctx, user) {
+export function saveHere(ctx, user, face = false) { // face: only the face opens it, or the password
   const token = rid(32), t = now(), here = savedHere(ctx); for (const x of here.filter((k, i) => k.user === user || i >= MANY)) run('DELETE FROM saved WHERE id=?', x.id);
-  run('INSERT INTO saved(id,user,created_at,used_at,agent,ip) VALUES(?,?,?,?,?,?)', sha(token), user, t, t, String(ctx.req.headers['user-agent'] || '').slice(0, 300), ctx.ip); run('DELETE FROM saved WHERE id IN (SELECT id FROM saved WHERE user=? ORDER BY used_at DESC LIMIT -1 OFFSET 10)', user);
+  run('INSERT INTO saved(id,user,created_at,used_at,agent,ip,face) VALUES(?,?,?,?,?,?,?)', sha(token), user, t, t, String(ctx.req.headers['user-agent'] || '').slice(0, 300), ctx.ip, face ? 1 : 0); run('DELETE FROM saved WHERE id IN (SELECT id FROM saved WHERE user=? ORDER BY used_at DESC LIMIT -1 OFFSET 10)', user);
   const l = [{ token, user }, ...here.filter((x) => x.user !== user)]; for (const x of l.slice(MANY)) run('DELETE FROM saved WHERE id=?', x.id); writeSaved(ctx, l.slice(0, MANY)); return l.slice(0, MANY).map((x) => x.user);
 }
+// ---- signing in by the face or the finger. The phone keeps a long random word that iOS gives out only to the face it knows (ios/App/Lock.swift); here lies its hash. The face itself nobody but the phone ever sees.
+// Whatever ends the accounts that a phone keeps ends this too (forgetSaved)
+export function faceKey(ctx, user, word) { const t = now(), id = sha(word); run('DELETE FROM facekeys WHERE id IN (SELECT id FROM facekeys WHERE user=? ORDER BY used_at DESC LIMIT -1 OFFSET 9)', user); run('INSERT INTO facekeys(id,user,created_at,used_at,agent,ip) VALUES(?,?,?,?,?,?)', id, user, t, t, String(ctx.req.headers['user-agent'] || '').slice(0, 300), ctx.ip); return id.slice(0, 16); }
+export function byFace(word) { const x = /^[A-Za-z0-9_-]{43}$/.test(word) ? one('SELECT * FROM facekeys WHERE id=? AND used_at>?', sha(word), now() - KEEP) : null; if (x) run('UPDATE facekeys SET used_at=? WHERE id=?', now(), x.id); return x?.user || 0; }
 export function dropHere(ctx, user) { const here = savedHere(ctx), l = here.filter((x) => x.user !== user); for (const x of here) if (x.user === user) run('DELETE FROM saved WHERE id=?', x.id); writeSaved(ctx, l); return l.map((x) => x.user); }
-export const forgetSaved = (user) => run('DELETE FROM saved WHERE user=?', user); // on every phone
+export const forgetSaved = (user, but = '') => { run('DELETE FROM saved WHERE user=?', user); run('DELETE FROM facekeys WHERE user=? AND substr(id,1,16)<>?', user, String(but || '')); }; // on every phone
 export const usedSaved = (id) => run('UPDATE saved SET used_at=? WHERE id=?', now(), id);
 
 // ---- one-time codes (email confirmation, password reset, first setup)

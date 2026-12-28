@@ -2,7 +2,7 @@ import { all, count, one, run, tx, val } from '../db.js';
 import { DAY, ageFrom, bad, dayOf, denied, email, fail, fold, int, json, latinDigits, log, now, oneOf, phone, text } from '../lib/util.js';
 import { DEL, GET, PATCH, POST, forget, limit } from '../lib/http.js';
 import { S, save } from '../lib/settings.js';
-import { checkPass, checkTotp, clearCookie, dropHere, endOthers, endSession, forgetSaved, hashPass, makeCode, newTotp, saveHere, savedHere, startSession, useCode, usedSaved } from '../lib/auth.js';
+import { byFace, checkPass, checkTotp, clearCookie, dropHere, endOthers, endSession, faceKey, forgetSaved, hashPass, makeCode, newTotp, saveHere, savedHere, startSession, useCode, usedSaved } from '../lib/auth.js';
 import { card, counts, friendIds, isPlus, mergePrefs, owner, pair, prefs, shown, user } from '../lib/people.js';
 import { dropUser, emit, online } from '../lib/live.js';
 import { look, mustBeFree } from '../lib/names.js';
@@ -110,10 +110,10 @@ POST('/api/auth/login', { auth: false, always: true, limit: [40, 600] }, async (
   if (!ok || !u || u.state === 'deleted') fail(401, 'wrong', 'بيانات الدخول غير صحيحة');
   return letIn(c, u);
 });
-function letIn(c, u) { // whoever has shown that the account is theirs
+function letIn(c, u, face) { // whoever has shown that the account is theirs
   if (u.state === 'suspended' && u.state_until && u.state_until < now()) run("UPDATE users SET state='active' WHERE id=?", u.id);
   else if (u.state !== 'active') fail(403, u.state, STOP[u.state] + (u.state_note ? `: ${u.state_note}` : ''), { until: u.state_until || undefined });
-  if (u.totp_on) {
+  if (u.totp_on && !face) { // a phone that is theirs, and their face: that is two steps already
     if (!c.body.code) fail(401, 'need_code', 'اكتب رمز تطبيق المصادقة');
     if (!checkTotp(u.id, u.totp, latinDigits(c.body.code))) fail(401, 'wrong_code', 'رمز المصادقة غير صحيح');
   }
@@ -124,13 +124,16 @@ function letIn(c, u) { // whoever has shown that the account is theirs
 }
 // save: the account stays on this phone and comes back with one touch (lib/auth.js). Not said, as by a page from before: what is kept stays as it is
 POST('/api/auth/logout', { always: true }, (c) => {
-  endSession(c.session.id); clearCookie(c.res); const l = c.body.save === true ? saveHere(c, c.me) : c.body.save === false ? dropHere(c, c.me) : savedHere(c).map((x) => x.user); return { ok: true, saved: l.map(savedView).filter(Boolean) };
+  endSession(c.session.id); clearCookie(c.res); const l = c.body.save === true ? saveHere(c, c.me, c.body.face === true) : c.body.save === false ? dropHere(c, c.me) : savedHere(c).map((x) => x.user); return { ok: true, saved: l.map((id) => { const v = savedView(id); return v && id === c.me && c.body.face === true ? { ...v, face: true } : v; }).filter(Boolean) };
 });
 const savedView = (id) => { const u = user(id); return u && u.state !== 'deleted' ? card(u) : null; };
-GET('/api/auth/saved', { auth: false, always: true, limit: [120, 60] }, (c) => ({ list: savedHere(c).map((x) => savedView(x.user)).filter(Boolean) }));
+GET('/api/auth/saved', { auth: false, always: true, limit: [120, 60] }, (c) => ({ list: savedHere(c).map((x) => { const v = savedView(x.user); return v && x.face ? { ...v, face: true } : v; }).filter(Boolean) }));
 POST('/api/auth/saved', { auth: false, always: true, limit: [40, 600] }, (c) => {
-  const id = int(c.body.user, 1, 1e12), x = savedHere(c).find((k) => k.user === id), u = x && user(id); if (!u || u.state === 'deleted') fail(401, 'gone', 'اكتب كلمة المرور مرة أخرى');
+  const id = int(c.body.user, 1, 1e12), x = savedHere(c).find((k) => k.user === id), u = x && user(id); if (!u || u.state === 'deleted') fail(401, 'gone', 'اكتب كلمة المرور مرة أخرى'); if (x.face) fail(401, 'gone', 'اكتب كلمة المرور مرة أخرى');
   limit(`login|${u.id}`, 10, 900, 'محاولات دخول كثيرة. حاول بعد ربع ساعة.'); const r = letIn(c, u); usedSaved(x.id); return r;
+});
+POST('/api/auth/face', { auth: false, always: true, limit: [40, 600] }, (c) => {
+  const id = byFace(String(c.body.key ?? '')), u = id && user(id); if (!u || u.state === 'deleted') fail(401, 'gone', 'اكتب كلمة المرور مرة أخرى'); return letIn(c, u, true);
 });
 DEL('/api/auth/saved/:id', { auth: false, always: true, limit: [60, 600] }, (c) => ({ list: dropHere(c, int(c.params.id, 1, 1e12)).map(savedView).filter(Boolean) }));
 
@@ -259,9 +262,16 @@ POST('/api/me/names', { limit: [6, 86400] }, (c) => {
 POST('/api/me/password', { limit: [10, 3600] }, async (c) => {
   if (!(await checkPass(c.body.old, c.user.pass))) fail(403, 'wrong', 'كلمة المرور الحالية غير صحيحة');
   passRule(c.body.pass); if (c.user.admin_role && [...c.body.pass].length < 10) bad('كلمة مرور الإدارة 10 أحرف على الأقل');
-  run('UPDATE users SET pass=? WHERE id=?', await hashPass(c.body.pass), c.me); forgetSaved(c.me); endOthers(c.me, c.session.id);
+  run('UPDATE users SET pass=? WHERE id=?', await hashPass(c.body.pass), c.me); forgetSaved(c.me, c.body.face); endOthers(c.me, c.session.id); // face: the phone in hand goes on knowing them
   return { ok: true };
 });
+// signing in by the face: this phone's word is made only by somebody who also knows the password
+GET('/api/me/face', (c) => ({ list: all('SELECT id FROM facekeys WHERE user=?', c.me).map((x) => x.id.slice(0, 16)) }));
+POST('/api/me/face', { limit: [10, 3600] }, async (c) => {
+  if (!(await checkPass(c.body.pass, c.user.pass))) fail(403, 'wrong', 'كلمة المرور غير صحيحة');
+  if (!/^[A-Za-z0-9_-]{43}$/.test(String(c.body.key ?? ''))) bad('تعذّر التفعيل. حاول مرة أخرى.'); return { id: faceKey(c, c.me, c.body.key) };
+});
+DEL('/api/me/face/:id', (c) => { for (const x of all('SELECT id FROM facekeys WHERE user=?', c.me)) if (x.id.slice(0, 16) === c.params.id) run('DELETE FROM facekeys WHERE id=?', x.id); return { ok: true }; });
 POST('/api/me/totp', { limit: [20, 3600] }, async (c) => {
   if (!(await checkPass(c.body.pass, c.user.pass))) fail(403, 'wrong', 'كلمة المرور غير صحيحة');
   const secret = newTotp(); run('UPDATE users SET totp=?, totp_on=0 WHERE id=?', secret, c.me);
@@ -277,7 +287,7 @@ POST('/api/me/totp/off', { limit: [20, 3600] }, async (c) => {
 });
 GET('/api/me/sessions', (c) => ({ list: all('SELECT id,created_at,used_at,ip,agent FROM sessions WHERE user=? ORDER BY used_at DESC', c.me).map((s) => ({ id: s.id.slice(0, 16), at: s.used_at, since: s.created_at, ip: s.ip, agent: s.agent, here: s.id === c.session.id })), saved: all('SELECT id,used_at,ip,agent FROM saved WHERE user=? ORDER BY used_at DESC', c.me).map((s) => ({ id: 's' + s.id.slice(0, 16), at: s.used_at, ip: s.ip, agent: s.agent })) })); // saved: phones that are signed out and may come back without the password
 DEL('/api/me/sessions/:id', (c) => {
-  if (c.params.id === 'others') { endOthers(c.me, c.session.id); forgetSaved(c.me); }
+  if (c.params.id === 'others') { endOthers(c.me, c.session.id); forgetSaved(c.me, c.body?.face); }
   else for (const s of all('SELECT id FROM sessions WHERE user=?', c.me)) if (s.id.slice(0, 16) === c.params.id && s.id !== c.session.id) endSession(s.id);
   for (const s of all('SELECT id FROM saved WHERE user=?', c.me)) if ('s' + s.id.slice(0, 16) === c.params.id) run('DELETE FROM saved WHERE id=?', s.id);
   return { ok: true };
@@ -302,7 +312,7 @@ GET('/api/me/export', { limit: [4, 3600] }, (c) => {
     location: one('SELECT lat,lng,at FROM locations WHERE user=?', id) || null,
     sounds: all('SELECT title,secs,open,uses,created_at FROM sounds WHERE owner=?', id),
     explore: all('SELECT what,score,at FROM tastes WHERE user=?', id).map((r) => ({ what: r.what.startsWith('u:') ? '@' + (user(+r.what.slice(2))?.username || '') : r.what, score: Math.round(r.score * 10) / 10 })), // what explore learnt from what was watched
-    devices: all('SELECT created_at,used_at,ip,agent FROM sessions WHERE user=?', id), saved_logins: all('SELECT created_at,used_at,ip,agent FROM saved WHERE user=?', id), phones: all('SELECT first_at,last_at FROM phones WHERE user=?', id),
+    devices: all('SELECT created_at,used_at,ip,agent FROM sessions WHERE user=?', id), face_logins: all('SELECT created_at,used_at,ip,agent FROM facekeys WHERE user=?', id), saved_logins: all('SELECT created_at,used_at,ip,agent FROM saved WHERE user=?', id), phones: all('SELECT first_at,last_at FROM phones WHERE user=?', id),
   };
   const b = Buffer.from(JSON.stringify(data, null, 2));
   c.res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': b.length, 'Content-Disposition': `attachment; filename="blinkchat-${u.username}.json"`, 'Cache-Control': 'no-store' });
@@ -323,7 +333,7 @@ export function eraseUser(id) {
     run("UPDATE ads SET state='ended' WHERE owner=?", id); run('UPDATE places SET owner=NULL WHERE owner=?', id); run('DELETE FROM merchants WHERE user=?', id);
     run("UPDATE users SET state='deleted', deleted_at=?, username=?, ukey=?, name='حساب محذوف', search='', phone=NULL, email=NULL, pass=NULL, birth=NULL, gender=NULL, city='', bio='', status='', avatar=NULL, cover=NULL, character=NULL, looks=NULL, figure=NULL, prefs='{}', interests='[]', totp=NULL, totp_on=0, admin_role=NULL WHERE id=?", now(), `deleted-${id}`, `deleted-${id}`, id);
     for (const f of files) run('DELETE FROM media_refs WHERE media=?', f);
-    run('DELETE FROM sessions WHERE user=?', id); run('DELETE FROM saved WHERE user=?', id);
+    run('DELETE FROM sessions WHERE user=?', id); run('DELETE FROM saved WHERE user=?', id); run('DELETE FROM facekeys WHERE user=?', id);
     for (const p of rated) recount(p.place); for (const s of said) recountTalk(s.story); for (const x of liked) run('UPDATE story_comments SET likes=(SELECT COUNT(*) FROM comment_likes WHERE comment=?1) WHERE id=?1', x.comment);
     return files;
   }).forEach((f) => media.removeFile(f));

@@ -1,5 +1,6 @@
 import { createStore, bus } from '../shared/store.js';
 import { api, live, onSignedOut, stopLive } from '../shared/api.js';
+import { faceDrop } from './faceid.js';
 import { closeSheets, forgetAll, toast } from '../shared/ui.jsx';
 import { keep } from '../shared/util.js';
 
@@ -67,7 +68,8 @@ export function start() {
 }
 export async function signOut(local, save) { // save: this phone keeps the account, and one touch brings it back (auth.jsx)
   stopLive(); try { const r = await navigator.serviceWorker?.getRegistration(), s = await r?.pushManager?.getSubscription(); if (s) { if (!local) await api('/api/push', { endpoint: s.endpoint }, 'DELETE').catch(() => {}); await s.unsubscribe(); } } catch { /* no notifications on this device */ }
-  if (!local) await api('/api/auth/logout', { save }).then((r) => keep.set('saved', r.saved)).catch(() => {});
+  const id = me()?.id, face = !!keep.get('facekey', {})[id]; if (face && (save === false || local === 'gone')) await faceDrop(id);
+  if (!local) await api('/api/auth/logout', { save, face: face && save === true }).then((r) => keep.set('saved', r.saved)).catch(() => {});
   forgetAll(); closeSheets(); keep.set('chats', null); keep.set('me', null); keep.set('tales', 0); app.set({ me: null, chats: null, unread: 0, reqs: 0, pals: undefined, wall: 'ten', talk: 'chats', lammas: null, people: null, tales: 0, talesSeen: 0, call: null, online: new Set() }); history.replaceState(null, '', '/');
 }
 onSignedOut(() => { if (me()) { signOut(true); toast('انتهت جلستك على هذا الجهاز. سجّل الدخول مرة أخرى.', 'bad'); } });
