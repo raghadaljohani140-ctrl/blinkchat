@@ -567,7 +567,6 @@
 "٠١٢٣٤٥٦٧٨٩": null,
 "نجوم بلينك: {0}": "Blink Stars: {0}",
 "نجوم بلينك": "Blink Stars",
-"منها توب 10: {0}": "Top 10 share: {0}",
 "تحويل إلى ريال": "Convert to riyals",
 "التحويل من {0} نجمة": "You can convert from {0} stars",
 "السجل": "History",
@@ -830,7 +829,6 @@
 "كل ما تضع له قلبًا تجده هنا ما دام منشورًا.": "Everything you like stays here as long as it's posted.",
 "من أتابعهم": "Following",
 "صور": "Photos",
-"توب 10": "Top 10",
 "أتابعهم": "Following",
 "عرض الكل": "See all",
 "بلينكسات أصدقائك تظهر هنا": "Your friends' Blinks appear here",
@@ -949,7 +947,6 @@
 "الخدمة": "The service",
 "نحرص على استمرار التطبيق، وقد يتوقف للصيانة أو لظروف خارجة عن إرادتنا. لا تعتمد عليه في حالات الطوارئ.": "We work to keep the app running. It may stop for maintenance or for reasons beyond our control. Don't rely on it in emergencies.",
 "الفكرة": "The idea",
-"«نجوم بلينك» ميزة يفتحها فريق بلينك لحسابات يختارها. إذا كانت مفتوحة لك تصلك نجوم بعد نهاية كل شهر على مشاهدات مقاطعك في «بلينك»، ونجوم إضافية على أيامك في «توب 10»، ويمكنك تحويل نجومك إلى ريالات.": "“Blink Stars” is a feature that the Blink team opens for accounts it chooses. If it's open for you, you get stars after the end of each month for the views of your clips in “Blink”, and extra stars for your days in the “Top 10”. You can turn your stars into riyals.",
 "كم يصلك": "How much you get",
 "تأتي النجوم من صندوق فيه نسبة من صافي دخل التطبيق، وهو ما يدخل من الإعلانات والاشتراكات بعد رسوم المتاجر والضريبة وتكلفة التشغيل، في ذلك الشهر، وتُقسَّم حسب المشاهدات. فعددها يتغير من شهر إلى آخر، ولا يوجد عدد مضمون، وإذا لم يدخل للتطبيق شيء في الشهر فلا تُضاف نجوم. ولكل شخص ولكل مشاهدة حد أعلى.": "Stars come from a fund that holds a share of the app's net income for that month: what ads and subscriptions bring in after store fees, tax and running costs. It's divided by views. So the number changes from month to month, no number is guaranteed, and if the app earns nothing in a month there are no stars. There's an upper limit per person and per view.",
 "المشاهدة الصحيحة": "What counts as a view",
@@ -2468,6 +2465,8 @@
 "قفل التطبيق ببصمة الإصبع": "Lock the app with Touch ID",
 "اكتب كلمة المرور مرة أخرى": "Enter your password again",
 "استخدام كلمة المرور": "Use password",
-"لا توجد بلينكسات بعد": "No Blinks yet",
-"وكل ما ينشرونه تشاهده فوق المحادثات": "and see everything they post above your chats"
+"وكل ما ينشرونه تشاهده فوق المحادثات": "and see everything they post above your chats",
+"منها توب: {0}": "Top share: {0}",
+"توب": "Top",
+"«نجوم بلينك» ميزة يفتحها فريق بلينك لحسابات يختارها. إذا كانت مفتوحة لك تصلك نجوم بعد نهاية كل شهر على مشاهدات مقاطعك في «بلينك»، ونجوم إضافية على أيامك في «توب»، ويمكنك تحويل نجومك إلى ريالات.": "“Blink Stars” is a feature that the Blink team opens for accounts it chooses. If it's open for you, you get stars after the end of each month for the views of your clips in “Blink”, and extra stars for your days in the “Top”. You can turn your stars into riyals."
 }

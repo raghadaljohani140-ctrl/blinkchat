@@ -15,12 +15,13 @@ export const face = (l) => l.find((s) => !s.seen) || l.at(-1); // the picture th
 // a story in the ring of whoever posted it; mine takes the place of my own picture while it lasts
 export const Tale = ({ s, size, seen, ring }) => <span className={cx('av tale', ring ? 'ring-' + ring : seen ? 'ring-dim' : 'ring-story', size > 53 && 'wideg')} style={{ width: size, height: size }}><Thumb m={s.media} fx={s.fx} overlay={s.overlay} /></span>;
 export function Mine({ size }) { const me = useMe(), t = me.tale; return t && t.exp > Date.now() ? <Tale s={t} size={size} /> : <Avatar u={me} s={size} ring="gold" />; }
-export function TabHead({ title, news, glass, pull }) { // glass: over a picture, where it stays; pull: how the page answers to being pulled down (move.js)
+export function TabHead({ title, news, glass, rolls = !glass, pull }) { // rolls: it goes away with the page, and comes back with the first move up
+  // glass: over a picture, where it stays; pull: how the page answers to being pulled down (move.js)
   const unread = app.use((s) => s.unread), reqs = app.use((s) => s.reqs), box = useRef(), mark = useRef(), get = useRef(news); get.current = news;
   useEffect(() => {
     const h = box.current, b = h.parentElement.querySelector('.body, .feed'); if (!b) return undefined; let last = b.scrollTop, up = 0;
     const on = () => { const y = b.scrollTop < 2 ? 0 : Math.min(b.scrollTop, b.scrollHeight - b.clientHeight); up = y ? Math.max(0, Math.min(h.offsetHeight, up + y - last)) : 0; last = y; h.style.transform = up ? `translateY(${-up}px)` : ''; h.classList.toggle('over', y > 4); };
-    if (!glass) b.addEventListener('scroll', on, { passive: true }); const off = get.current ? pullDown(b, mark.current, () => get.current(), pull) : null; return () => { b.removeEventListener('scroll', on); off?.(); };
+    if (rolls) b.addEventListener('scroll', on, { passive: true }); const off = get.current ? pullDown(b, mark.current, () => get.current(), pull) : null; return () => { b.removeEventListener('scroll', on); off?.(); };
   }, []);
   return <><i className="clockbg" /><i className="pullmark" ref={mark}><u /></i><header className={cx('tabhead', glass && 'glass')} ref={box}><div className="ends"><IconBtn label="الأصدقاء" onClick={() => go('friends', { tab: reqs ? 'got' : 'add' })}><PiUserPlusBold />{reqs > 0 && <b className="bub">{reqs}</b>}</IconBtn><IconBtn label="الإشعارات" onClick={() => go('notes')}><PiBellBold />{unread > 0 && <b className="bub">{unread > 99 ? '99+' : unread}</b>}</IconBtn></div>{typeof title === 'string' ? <h1>{title}</h1> : title}<div className="ends"><IconBtn label="بحث" onClick={() => go('search')}><PiMagnifyingGlassBold /></IconBtn><button className="mebtn" aria-label="حسابي" onClick={() => go('me')}><Mine size={44} /></button></div></header></>;
 }

@@ -22,14 +22,16 @@ function Living({ s, live }) {
 }
 // a photo of theirs fills the place too; a character or a letter stands in the middle of it
 const Own = ({ u, first }) => (u.avatar ? <span className="thumb"><img src={media(u.avatar, !first)} alt="" onError={(e) => { if (/thumb/.test(e.target.src)) e.target.src = media(u.avatar); }} /></span> : <span className="tenown"><Avatar u={u} s={first ? 148 : 62} /></span>);
-export function Ten({ list, live }) { // without a list: it is on its way, and the ten places stand there already
-  const me = useMe(); if (!list) return <div className="tens" role="progressbar" aria-label="جاري التحميل">{PLACES.map((p) => <span key={p} className={cx('tenc', p === 1 && 'first', 'p' + p)}><b className="tenn">{p}</b></span>)}</div>;
+const Rest = ({ l }) => <><span className="tentop">{l[0]}</span><div className="hs tenrow">{l.slice(1)}</div></>;
+/** half: only the upper half of the page: the first is large, and the others stand in one row that goes on sideways */
+export function Ten({ list, live, half }) { // without a list: it is on its way, and the ten places stand there already
+  const me = useMe(); const all = (l) => (half ? <Rest l={l} /> : l); if (!list) return <div className={cx('tens', half && 'half')} role="progressbar" aria-label="جاري التحميل">{all(PLACES.map((p) => <span key={p} className={cx('tenc', p === 1 && 'first', 'p' + p)}><b className="tenn">{p}</b></span>))}</div>;
   const by = new Map(list.map((x) => [x.place, x])), up = list.filter((x) => x.stories?.length), places = PLACES.filter((p) => !by.has(p) || by.get(p).user); // left out: one of us two has blocked the other
-  return <div className="tens">{places.map((p, i) => {
+  return <div className={cx('tens', half && 'half')}>{all(places.map((p, i) => {
     const x = by.get(p), first = !i, lit = p === 1 && x?.days > 1, mine = x?.user.id === me.id, s = x?.stories?.at(-1); // always the newest of theirs, seen or not: it is what makes one curious
     if (!x) return <button key={p} className={cx('tenc free', first && 'first', 'p' + p)} aria-label={`المركز ${p} شاغر`} onClick={toAll}><i className="ringed"><PiPlusBold /></i><b className="tenn">{p}</b></button>;
     return <button key={p} className={cx('tenc', first && 'first', 'p' + p, mine && 'mine')} aria-label={`المركز ${p}: ${x.user.name}${lit ? `، ${plural(x.days, '', 'يومان', 'أيام', 'يومًا')} على التوالي` : ''}`} onClick={() => (up.includes(x) ? go('story', { list: up.slice(up.indexOf(x)) }) : mine ? go('me') : go('user', { name: x.user.username }))}>
       {!up.includes(x) ? <Own u={x.user} first={first} /> : first ? <Living key={s.id} s={s} live={live} /> : <Thumb m={s.media} fx={s.fx} overlay={s.overlay} />}
       {lit && <span className="tend"><Flame /><b>{x.days}</b></span>}<b className="tenn">{p}</b><span className="tenw"><b dir={first ? undefined : 'auto'}>{mine ? 'أنت' : first ? <Name u={x.user} tag={false} /> : x.user.name}</b>{first && x.n > 0 && <small><PiEyeBold />{n(x.n)}</small>}</span></button>;
-  })}</div>;
+  }))}</div>;
 }
