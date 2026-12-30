@@ -1,10 +1,11 @@
 // «لمّة»: one camera for a gathering, behind the second word of the chats section. As long as it is shut, all there is of a shot is a face of ours that sleeps, in the colour of
 // whoever took it, and everybody sees only their own ones in it; at its hour the eyes open, for everybody at once, and the film of the evening begins (film.jsx).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PiCameraBold, PiClockBold, PiCopyBold, PiDotsThreeBold, PiDownloadSimpleBold, PiEyeBold, PiEyeSlashBold, PiFlagBold, PiHashBold, PiLockOpenBold, PiPencilSimpleBold, PiPlayFill, PiPlusBold, PiShareNetworkBold, PiSignOutBold, PiTrashBold, PiUserBold, PiUserPlusBold, PiUserMinusBold, PiXBold } from 'react-icons/pi';
+import { PiCalendarBlankBold, PiCameraBold, PiCheckBold, PiClockBold, PiCopyBold, PiDotsThreeBold, PiDownloadSimpleBold, PiEyeBold, PiEyeSlashBold, PiFlagBold, PiHashBold, PiLockOpenBold, PiPencilSimpleBold, PiPlayFill, PiPlusBold, PiShareNetworkBold, PiSignOutBold, PiTrashBold, PiUserBold, PiUserPlusBold, PiUserMinusBold, PiUsersThreeFill, PiVideoCameraFill, PiXBold } from 'react-icons/pi';
 import { api, del, media, put as patch } from '../shared/api.js';
 import { Arrow, BODY, Avatar, Back, Btn, Chips, Empty, Eyes, IconBtn, Name, Qr, Row, Seg, Spin, ask, oops, pick, recall, remember, sheet, toast, tryIt } from '../shared/ui.jsx';
 import { EN } from '../shared/lang.js';
+import { Fwd } from '../shared/side.jsx';
 import { DAY, HOUR, MIN, buzz, cap, clock, copy, cx, date, plural } from '../shared/util.js';
 import { app, bus, lamBar, lammaNews, loadLammas, me, playNote } from './state.js';
 import { back, go, leave as slip } from './nav.jsx';
@@ -34,9 +35,29 @@ bus.on('lamma', (e) => { if (e.what === 'open' && !document.querySelector('.laye
 
 // ---- the two words above the chats, and the page of the gatherings. alone: it is a section of its own
 export const TalkSeg = () => { const at = app.use((s) => s.talk), news = app.use((s) => lammaNews(s.lammas)), two = app.use(lamBar) ? { v: 'map', label: 'الخريطة' } : { v: 'lamma', label: 'لمّة', dot: news && at !== 'lamma' }; return <Seg cls="quiet pairw" value={at === two.v ? at : 'chats'} onChange={(v) => app.set({ talk: v })} items={[{ v: 'chats', label: 'المحادثات' }, two]} />; };
+// as the owner drew it: a picture with a waving edge to begin a new one, then my own, those of my friends, and at last whoever calls me
+const WAVE = 'M0 .13Q0 .045 .06 .045C.2 .045 .33 .115 .5 .11C.68 .105 .8 .01 .92 .005Q1 0 1 .09V.92Q1 .985 .94 .985C.82 1 .7 .97 .5 .962C.33 .955 .2 .965 .06 .965Q0 .965 0 .88Z', PICS = ['/art/lamma-1.jpg', ...['palms', 'city', 'arch', 'camel', 'canyon', 'moon'].map((x) => `/art/cover-${x}.jpg`)];
+const Hero = () => <section className="lhero"><svg width="0" height="0" aria-hidden="true"><clipPath id="lwave" clipPathUnits="objectBoundingBox"><path d={WAVE} /></clipPath></svg><span className="lhero-p" /><i className="lhero-r" dir="ltr" aria-hidden="true"><u />REC</i><i className="lhero-c" aria-hidden="true" />
+  <div className="lhero-t"><svg viewBox="0 0 44 34" aria-hidden="true"><path d="M5 29 17 27M13 15l9 6M29 4l2 11" /></svg><h2>أنشئ لمّة..<br />وصوّر ذكرياتك مع من تحب</h2><div><Btn icon={<PiPlusBold />} onClick={() => { newLamma(); }}>إنشاء لمّة</Btn><Btn cls="soft" onClick={() => { byCode(); }}>لدي رمز</Btn></div></div></section>;
+function Tile({ l, big }) {
+  const f = l.opened && l.face?.[0], k = big ? 4 : 3; return <section className={cx('ltile', big && 'big')} {...tap(() => go('lamma', { id: l.id }))}>{f ? <Thumb m={f.media} fx={f.fx} overlay={f.overlay} /> : <span className="thumb"><img src={PICS[l.id % PICS.length]} alt="" /></span>}
+    {l.opened ? <span className="ltile-s">{big && 'مكتملة'}<PiCheckBold /></span> : <span className="ltile-s on"><Eyes /><Count to={l.opens} zero={() => setTimeout(loadLammas, 400)} /></span>}
+    {l.opened ? l.n > 0 && <i className="ltile-v"><PiVideoCameraFill />{!l.seen && <u title="جديدة" />}</i> : <button className="ltile-v cam_" aria-label="التقط" onClick={(e) => { e.stopPropagation(); shoot(l); }}><PiCameraBold /></button>}
+    <div className="ltile-t"><b>{l.name}</b><div><span className="lamf">{l.people.slice(0, k).map((u) => <Avatar key={u.id} u={u} s={big ? 34 : 28} />)}{l.size > k && <b><bdi dir="ltr">+{l.size - k}</bdi></b>}</span>{big ? l.opened ? l.n > 0 && <em><PiPlayFill />{shotsWord(l.n)}</em> : <em>{cap(hourOf(l.opens))}</em> : null}</div></div></section>;
+}
+function Part({ icon, title, list, big }) { // the first ones, and with «عرض الكل» every one of them
+  const [all, set] = useState(false), n = big ? 1 : 2, more = list.length > n; return <><div className="lpart"><h2>{icon}{title}</h2>{more && <button onClick={() => set(!all)}>{all ? 'عرض أقل' : 'عرض الكل'}<Fwd /></button>}</div><div className={cx('ltiles', big && 'big')}>{(all ? list : list.slice(0, n)).map((l) => <Tile key={l.id} l={l} big={big} />)}</div></>;
+}
+const Called = ({ l }) => <section className="linv" {...tap(() => go('lamma', { id: l.id }))}><img src={PICS[l.id % PICS.length]} alt="" /><div><b>دعوة لمّة جديدة</b><small>{`من ${(l.asker || l.by).name}`}</small><small><PiCalendarBlankBold />{l.opened ? 'فُتحت' : cap(hourOf(l.opens))}</small></div><Btn>عرض الدعوة</Btn></section>;
+function Page({ l }) {
+  const mine = l.filter((x) => x.in && x.mine), theirs = l.filter((x) => x.in && !x.mine), calls = l.filter((x) => !x.in);
+  return <><Hero />{mine.length > 0 && <Part icon={<Eyes open />} title="لمّتي" list={mine} big />}{theirs.length > 0 && <Part icon={<PiUsersThreeFill />} title="لمّات الأصدقاء" list={theirs} big={theirs.length === 1 && !mine.length} />}{calls.map((x) => <Called key={x.id} l={x} />)}{!l.length && <div className="lnone"><Eyes /></div>}</>;
+}
+const Title = () => <div className="ltitle"><h1>لمّة<Eyes open /></h1><small>وثّق أجمل مناسباتك</small></div>;
 export function Lammas({ here, alone }) {
+  const fresh = app.use((s) => s.config?.flags.lamlook);
   const l = app.use((s) => s.lammas), calls = (l || []).filter((x) => !x.in), shut = (l || []).filter((x) => x.in && !x.opened), open = (l || []).filter((x) => x.in && x.opened); useEffect(() => { if (here) loadLammas(); }, [here]);
-  return <><TabHead key="lamma" title={alone ? 'لمّة' : <TalkSeg />} news={loadLammas} /><div className="body pad lams">{!l ? <div className="center"><Spin big /></div> : !l.length ? <div className="lam0"><Eyes /><h2>كاميرا واحدة لكل من معك</h2><Btn cls="wide" icon={<PiPlusBold />} onClick={() => { newLamma(); }}>لمّة جديدة</Btn><Btn cls="soft wide" icon={<PiHashBold />} onClick={() => { byCode(); }}>الدخول برمز</Btn></div>
+  return <><TabHead key="lamma" title={!alone ? <TalkSeg /> : fresh ? <Title /> : 'لمّة'} news={loadLammas} /><div className="body pad lams">{!l ? <div className="center"><Spin big /></div> : fresh ? <Page l={l} /> : !l.length ? <div className="lam0"><Eyes /><h2>كاميرا واحدة لكل من معك</h2><Btn cls="wide" icon={<PiPlusBold />} onClick={() => { newLamma(); }}>لمّة جديدة</Btn><Btn cls="soft wide" icon={<PiHashBold />} onClick={() => { byCode(); }}>الدخول برمز</Btn></div>
     : <><div className="two"><Btn icon={<PiPlusBold />} onClick={() => { newLamma(); }}>لمّة جديدة</Btn><Btn cls="soft" icon={<PiHashBold />} onClick={() => { byCode(); }}>الدخول برمز</Btn></div>{calls.map((x) => <Call key={x.id} l={x} />)}{shut.map((x) => <Shut key={x.id} l={x} />)}{open.length > 0 && <div className="lamo">{open.map((x) => <Opened key={x.id} l={x} />)}</div>}</>}</div></>;
 }
 const tap = (fn) => ({ role: 'button', tabIndex: 0, onClick: fn, onKeyDown: (e) => e.key === 'Enter' && fn() });
