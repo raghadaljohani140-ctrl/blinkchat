@@ -48,6 +48,8 @@ async function loadTales() { try { app.set({ tales: (await api('/api/stories/new
 bus.on('seen', () => { if (me()) loadTales(); });
 // the gatherings I am in, or was called to (lamma.jsx)
 let t3; export async function loadLammas() { try { app.set({ lammas: (await api('/api/lamma')).list }); } catch (e) { if (e.code === 'off') app.set({ lammas: [] }); } }
+export const taleRow = (s) => !!(s.config?.flags.stories && s.config.flags.talerow); // the stories of friends stand above the chats, or in their own section, as the owner has it
+export const talesRead = (at) => { if (at) { keep.set('tales', at); app.set({ talesSeen: at }); } }; // what is new has been looked at: its point goes
 export const lamBar = (s) => !!(s.config?.flags.lamma && s.config.flags.lambar); // «لمّة» in the bar below and the map above the chats, or the other way round, as the owner has it
 export const lammaNews = (l) => (l || []).some((x) => !x.in || (x.opened && !x.seen && x.n > 0));
 

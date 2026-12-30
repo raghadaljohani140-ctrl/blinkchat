@@ -4,7 +4,7 @@ import { Fwd } from '../shared/side.jsx';
 import { api, del, put } from '../shared/api.js';
 import { Avatar, Btn, Empty, IconBtn, Name, Seg, Spin, Wait, ask, pick, tryIt, useInfinite, useLoad } from '../shared/ui.jsx';
 import { cx, full, keep, mmss, n, plural, views } from '../shared/util.js';
-import { app, bus, me, useMe } from './state.js';
+import { app, bus, me, talesRead, taleRow, useMe } from './state.js';
 import { back, go, tab } from './nav.jsx';
 import { Bars, Cover } from './sounds.jsx';
 import { hear, silence } from './tune.js';
@@ -65,22 +65,28 @@ export function Liked() {
   const q = useLoad('liked', () => api('/api/stories/liked'));
   return <Screen title="المفضلة"><div className="pad"><Wait q={q}>{({ list }) => (list.length ? <div className="grid2">{list.map((s, i) => <Card key={s.id} s={s} seen onClick={() => go('story', { list: list.slice(i).map(one) })} />)}</div> : <Empty icon={<PiHeartBold />} title="لا توجد لديك مفضلات بعد" text="كل ما تضع له قلبًا تجده هنا ما دام منشورًا." />)}</Wait></div></Screen>;
 }
+/** the stories of my friends above the chats, with my own place at their head */
+export function Mates({ here }) {
+  const my = useMe(), q = useLoad('stories', () => api('/api/stories')), d = q.d, tales = app.use((s) => s.tales); useEffect(() => { if (here) talesRead(tales); }, [here, tales]); useEffect(() => { if (here) q.reload(); }, [here]);
+  useEffect(() => { const off = ['story', 'open', 'seen', 'near', 'far', 'mates'].map((k) => bus.on(k, () => q.reload())); return () => off.forEach((f) => f()); }, []);
+  return <div className="hs bubbles mates_">{d ? <><Own my={my} mine={d.mine} size={68} /><People list={d.friends} size={68} /></> : null}</div>;
+}
 const KINDS = { all: 'الكل', friends: 'أصدقائي', subs: 'من أتابعهم', image: 'صور', video: 'فيديو' };
 // Two pages behind two words. «توب 10», on which the section opens, and «البلينكسات»: friends on top; whoever I follow has a row of their own; and under them the trend, which goes on
 // down: what went out as «عام», and the more it is watched, the higher it stands
 export function Blinks({ here, live }) {
-  const my = useMe(), part = app.use((s) => s.wall), ten = part === 'ten', q = useLoad('stories', () => api('/api/stories')), [f, setF] = useState('all'), mine = f === 'friends' || f === 'subs', d = q.d, body = useRef(), tales = app.use((s) => s.tales); useEffect(() => { if (here && tales) { keep.set('tales', tales); app.set({ talesSeen: tales }); } }, [here, tales]); /* what is new has been looked at: its point goes */
+  const my = useMe(), part = app.use((s) => s.wall), ten = part === 'ten', q = useLoad('stories', () => api('/api/stories')), [f, setF] = useState('all'), mine = f === 'friends' || f === 'subs', d = q.d, body = useRef(), tales = app.use((s) => s.tales), away = app.use(taleRow); /* away: my friends stand above the chats */ useEffect(() => { if (here && !away) talesRead(tales); }, [here, tales, away]);
   const t = useInfinite((at) => (mine ? Promise.resolve({ list: [], next: 0, more: false }) : api(`/api/stories/trend?off=${at}${f === 'all' ? '' : '&kind=' + f}`)), 'trend' + f), top = useRef(t.reload); top.current = t.reload; useNews(t.set); const fresh = () => Promise.all([q.reload(), top.current()]);
   useEffect(() => { if (!here) return; q.reload(); if (!(body.current?.scrollTop > 300)) top.current(); }, [here]); useEffect(() => bus.on('story', fresh), []); useEffect(() => bus.on('open', () => q.reload()), []); useEffect(() => bus.on('seen', () => q.reload()), []); useEffect(() => { const off = ['near', 'far'].map((k) => bus.on(k, () => q.reload())); return () => off.forEach((f) => f()); }, []); // each visit asks again, and so does following somebody; whoever is far down stays where they are
   const kind = () => pick(Object.entries(KINDS).map(([v, label]) => ({ label, on: f === v, do: () => setF(v) }))), people = mine && d ? byPerson(d.latest.filter((s) => (f === 'friends' ? s.friend : !s.friend))) : [];
   const items = mine ? people.map((g, i) => ({ k: 'u' + g.user.id, s: g.face, title: g.user.name, by: g.face.caption, parts: g.k, open: () => go('story', { list: people.slice(i) }) })) : t.list.map((s, i) => ({ k: 's' + s.id, s, title: s.caption || s.user.name, by: s.caption ? s.user.name : '', views: s.views, open: () => go('story', { list: t.list.slice(i, i + 60).map(one) }) })), none = !items.length && !(t.first && !mine), pals = app.use((s) => s.pals), quiet = !!d && !d.latest.length && !d.friends.length, empty = quiet && none && f === 'all' && !d.ten?.length; // empty: there is nothing to see at all
   const over = ten && (!!d || q.busy); useEffect(() => { if (here) bus.emit('sky'); }, [here, over, !!d]); // over: the head lies over the first one's picture, and so does the clock (main.jsx)
-  const head = <TabHead key={part + over} glass={over} title={<Seg cls="quiet pairw" value={part} onChange={(v) => app.set({ wall: v })} items={[{ v: 'ten', label: 'توب 10' }, { v: 'all', label: 'البلينكسات', dot: ten && !!d?.friends.some((g) => !g.seen) }]} />} news={fresh} />; // the dot: something new of my friends is behind the other word
+  const head = <TabHead key={part + over} glass={over} title={<Seg cls="quiet pairw" value={part} onChange={(v) => app.set({ wall: v })} items={[{ v: 'ten', label: 'توب 10' }, { v: 'all', label: 'البلينكسات', dot: ten && !away && !!d?.friends.some((g) => !g.seen) }]} />} news={fresh} />; // the dot: something new of my friends is behind the other word
   if (ten) return <>{head}<div className={cx('body', over ? 'tenpage' : 'pad')} ref={body}><Wait q={q} skeleton={<Ten />}>{() => <Ten list={d.ten || []} live={live} />}</Wait></div></>;
   return <>{head}<div className="body pad blinks" ref={body}><Wait q={q}>{() => <>
-    <div className="hs bubbles big"><Own my={my} mine={d.mine} size={86} /><People list={d.friends} size={86} /></div>
+    {!away && <div className="hs bubbles big"><Own my={my} mine={d.mine} size={86} /><People list={d.friends} size={86} /></div>}
     {d.subs.length > 0 && <><Head title="أتابعهم" more={d.subs.length > 3 ? 'عرض الكل' : null} onMore={() => go('story', { list: d.subs })} /><div className="hs slims">{d.subs.map((g, i) => <Tile key={g.user.id} g={g} slim onClick={() => go('story', { list: d.subs.slice(i) })} />)}</div></>}
-    {empty ? <Empty icon={<PiPlayFill />} title="بلينكسات أصدقائك تظهر هنا" text="أضف أصدقاءك، وكل ما ينشرونه تشاهده لمدة 24 ساعة."><Btn cls="small" icon={<PiUserPlusBold />} onClick={() => go('friends', { tab: 'add' })}>إضافة أصدقاء</Btn></Empty>
-      : quiet && pals === 0 && <button className="invite" onClick={() => go('friends', { tab: 'add' })}><PiUserPlusBold /><span><b>أضف أصدقاءك</b><small>وكل ما ينشرونه تشاهده هنا</small></span><Fwd /></button>}
+    {empty ? <Empty icon={<PiPlayFill />} title={away ? 'لا توجد بلينكسات بعد' : 'بلينكسات أصدقائك تظهر هنا'} text="أضف أصدقاءك، وكل ما ينشرونه تشاهده لمدة 24 ساعة."><Btn cls="small" icon={<PiUserPlusBold />} onClick={() => go('friends', { tab: 'add' })}>إضافة أصدقاء</Btn></Empty>
+      : quiet && pals === 0 && <button className="invite" onClick={() => go('friends', { tab: 'add' })}><PiUserPlusBold /><span><b>أضف أصدقاءك</b><small>{away ? 'وكل ما ينشرونه تشاهده فوق المحادثات' : 'وكل ما ينشرونه تشاهده هنا'}</small></span><Fwd /></button>}
     {!empty && <><Head title="الترند" more={KINDS[f]} down onMore={kind} />{none ? (f === 'all' ? <div className="wall"><Yours shoot={toWide} /></div> : <p className="hint">لا توجد بلينكسات من هذا النوع.</p>) : !items.length ? <div className="center"><Spin big /></div> : <Wall key={f} items={items} live={live} tail={items.length % 2 > 0 && !t.more && <Yours key="yours" shoot={toWide} />} />}</>}{!mine && t.end}</>}</Wait></div></>;
 }

@@ -17,6 +17,7 @@ import { setLoc, tellPlace } from './map.jsx';
 import { WORDS, heardAs, named, plainly } from './orders.js';
 import { ahead, canHear, canSharp, cloud, enough, free, hear, murmur, sharp, tell, unhum } from './voice.js';
 import { listenFor, wakeOn } from './wake.js';
+import { hush } from '../shared/hush.js';
 import { MORE_WAIT, PAGES, SAID, SMALL, TRICKS, WAIT, WEEK, clock, form, one, yes } from './lines.js';
 import { prepare } from './chat.jsx';
 
@@ -148,7 +149,7 @@ export function Buddy() {
   const { me, call, config } = app.use(), { open, mini, from, idle, talk, call: who } = bud.use(), { stack, tab: page } = nav.use(), [pic, setPic] = useState(null), on = !!(me?.id && config?.flags.buddy !== false && budOn()), v = on ? JSON.stringify(goesAlong(me)) : '';
   useEffect(() => { if (!on) { setPic(null); return undefined; } const old = keep.get('budpic', null); if (old?.k === `3${v}`) { setPic(old.u); return undefined; } if (drawn.has(v)) { setPic(drawn.get(v)); return undefined; } let dead = false; const t = setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { if (!dead) portrait(JSON.parse(v)).then((u) => { if (u) drawn.set(v, u); if (!dead) setPic(u); }).catch(() => {}); }), bud.get().mini ? 30 : 1800); return () => { dead = true; clearTimeout(t); }; }, [on, v]);
   const up = !!pic && !!config?.tongue; useEffect(() => { if (!up || keep.get('budmute')) return undefined; const t = setTimeout(() => { const h = goesAlong(me).sex === 'f', hi = !EN && keep.get('budhi', 0) % 3 === 0 && config.hi; ahead(hi || form(hello(), h, lady(me)), h); }, 3500); return () => clearTimeout(t); }, [up]); // its greeting is there before it is touched
-  const top_ = stack.at(-1)?.name, wake = on && wakeOn() && !call && !talk && (open || mini ? idle : !['snap', 'photo'].includes(top_)); useEffect(() => { // «يا سيف»
+  const top_ = stack.at(-1)?.name, wake = on && wakeOn() && !call && !talk && (open || mini ? idle : !['snap', 'photo'].includes(top_)); useEffect(() => { hush(!!(open || mini || talk) && !call); }, [open, mini, talk, call]); /* the clip behind them is not heard meanwhile */ useEffect(() => { // «يا سيف»
     if (!wake) return undefined; return listenFor({ lost: () => toast('لا يتعرّف جوالك على النداء وحده. فعّله مرة أخرى من الإعدادات، ثم «المظهر»'), call: (a) => { const u = app.get().me; if (whoGoes(u) !== 'me' && whoGoes(u) !== a.who) { setMe({ ...u, prefs: { ...u.prefs, buddy: a.who } }); put('/api/me/prefs', { buddy: a.who }).catch(() => {}); } bud.set({ call: a, mini: !bud.get().open }); } });
   }, [wake, page, stack.length]);
   if (!on || call || (!open && !mini && !pic)) return null; const top = stack.at(-1)?.name; if (open) return <Stage key={v} me={me} from={from} call={who} />; return <>{(mini || !['looks', 'snap', 'photo'].includes(top)) && pic && <Dot key="d" pic={pic} />}{mini && <Stage key={`s${v}`} me={me} call={who} small />}</>;

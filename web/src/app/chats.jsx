@@ -4,8 +4,9 @@ import { Fwd } from '../shared/side.jsx';
 import { api, del, put } from '../shared/api.js';
 import { Avatar, Btn, Chips, Empty, IconBtn, Name, Spin, Talk, ask, pick, sheet, toast, tryIt, useHold } from '../shared/ui.jsx';
 import { ago, cx, plural } from '../shared/util.js';
-import { app, lamBar, loadChats, loadReqs, useMe } from './state.js';
+import { app, bus, lamBar, loadChats, loadReqs, taleRow, useMe } from './state.js';
 import { go } from './nav.jsx';
+import { Mates } from './home.jsx';
 import { TabHead, share } from './bits.jsx';
 import { Around, NearOffer } from './around.jsx';
 import { BookBar, canBook } from './contacts.jsx';
@@ -44,8 +45,8 @@ function Pals({ few }) {
 export const Chats = ({ here, live }) => { const swap = app.use(lamBar), at = app.use((s) => (s.config?.flags.lamma ? s.talk : 'chats')); return swap && at === 'map' ? <Around here={here} live={live} words={<TalkSeg />} /> : !swap && at === 'lamma' ? <Lammas here={here} /> : <Talks here={here} />; };
 export const Last = ({ here, live }) => (app.use(lamBar) ? <Lammas here={here} alone /> : <Around here={here} live={live} />);
 function Talks({ here }) {
-  const { chats, reqs, pals } = app.use(), [f, set] = useState('all'), news = (c) => c.unread || c.snaps, list = (chats || []).filter((c) => (f === 'new' ? news(c) : f === 'groups' ? c.kind === 'group' : true));
-  return <><TabHead key="chats" title={app.get().config?.flags.lamma ? <TalkSeg /> : 'المحادثات'} news={() => Promise.all([loadChats(), loadReqs()])} /><div className="body pad chats">{pals > 0 && <BookBar here={here} />}<NearOffer here={here} /><Chips value={f} onChange={set} items={[{ v: 'all', label: 'الكل' }, { v: 'new', label: 'غير مقروءة', n: (chats || []).filter(news).length }, { v: 'groups', label: 'المجموعات' }]} />
+  const { chats, reqs, pals } = app.use(), row = app.use(taleRow), [f, set] = useState('all'), news = (c) => c.unread || c.snaps, list = (chats || []).filter((c) => (f === 'new' ? news(c) : f === 'groups' ? c.kind === 'group' : true));
+  return <><TabHead key="chats" title={app.get().config?.flags.lamma ? <TalkSeg /> : 'المحادثات'} news={() => { bus.emit('mates'); return Promise.all([loadChats(), loadReqs()]); }} /><div className="body pad chats">{row && <Mates here={here} />}{pals > 0 && <BookBar here={here} />}<NearOffer here={here} /><Chips value={f} onChange={set} items={[{ v: 'all', label: 'الكل' }, { v: 'new', label: 'غير مقروءة', n: (chats || []).filter(news).length }, { v: 'groups', label: 'المجموعات' }]} />
     {reqs > 0 && <button className="reqs" onClick={() => go('friends', { tab: 'got' })}><PiUserPlusBold /><b>{reqs === 1 ? 'لديك طلب صداقة' : `لديك ${plural(reqs, '', 'طلبا صداقة', 'طلبات صداقة', 'طلب صداقة')}`}</b><span>عرض</span></button>}
     {!chats ? <div className="center"><Spin big /></div> : list.length ? <div className="crows">{list.map((c) => <ChatRow key={c.id} c={c} />)}</div> : <Empty icon={<Talk />} title={f === 'new' ? 'لا جديد لديك' : f === 'groups' ? 'لا توجد لديك مجموعات' : 'محادثاتك تظهر هنا'} text={f === 'all' ? 'أضف أصدقاءك وابدأ المحادثة معهم.' : undefined}><Btn cls="small" icon={f === 'groups' ? <PiUsersThreeBold /> : <PiUserPlusBold />} onClick={() => (f === 'groups' ? newChat(true) : go('friends', { tab: 'add' }))}>{f === 'groups' ? 'مجموعة جديدة' : 'إضافة أصدقاء'}</Btn></Empty>}{f === 'all' && list.length > 0 && pals < 3 && <Pals few={pals > 0} />}</div><button className="fab" aria-label="محادثة جديدة" onClick={() => newChat()}><PiNotePencilBold /></button></>;
 }
