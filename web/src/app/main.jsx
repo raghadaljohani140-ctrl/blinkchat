@@ -1,3 +1,4 @@
+import { clock } from '../shared/overhead.js';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { PiWifiSlashBold, PiWrenchBold, PiDeviceMobileBold, PiBellBold, PiEnvelopeBold, PiXBold, PiExportBold, PiPlusSquareBold, PiArrowClockwiseBold } from 'react-icons/pi';
@@ -51,11 +52,6 @@ function fit() { // --h: what can be seen now, above the keyboard; --hh: the sam
   st.setProperty('--h', `${h}px`); st.setProperty('--hh', `${typing ? tallest : h}px`); st.setProperty('--top', `${Math.round(vv.offsetTop)}px`); document.documentElement.classList.toggle('typing-on', typing);
 }
 vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit); fit(); addEventListener('resize', fit); if (!native) for (const t of [60, 400, 1500]) setTimeout(fit, t); document.addEventListener('focusout', () => setTimeout(() => window.scrollTo(0, 0), 60));
-// the clock and battery of the iPhone app: white on dark headers and on pictures, dark on light pages. What counts is the topmost thing that covers
-function clock() {
-  const lit = (e) => { if (/^(IMG|VIDEO|CANVAS)$/.test(e.tagName)) return 0; const s = getComputedStyle(e), m = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)/.exec(s.backgroundImage.includes('gradient') ? s.backgroundImage : s.backgroundColor); return m && (m[4] === undefined || +m[4] > 0.6) ? +m[1] * 0.3 + +m[2] * 0.59 + +m[3] * 0.11 : null; };
-  let v = null; for (const e of document.elementsFromPoint(window.innerWidth * 0.3, 6)) { v = lit(e); if (v !== null) break; } native.bar(v === null || v < 140);
-}
 if (native?.bar) bus.on('sky', () => { for (const t of [30, 420]) setTimeout(clock, t); });
 // Pages that begin with a picture under the clock: once it has gone up, a strip in the colour of the page stands behind the clock, and its own colour is chosen again
 let soon = 0; document.addEventListener('scroll', ({ target: b }) => {

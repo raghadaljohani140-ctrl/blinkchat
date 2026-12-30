@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { clock } from '../shared/overhead.js';
 import { PiHouse, PiUsersThree, PiAt, PiStorefront, PiMapPin, PiMegaphone, PiTag, PiStar, PiPlayCircle, PiCreditCard, PiWaveform, PiChartBar, PiFlag, PiBell, PiHeadset, PiUserGear, PiListMagnifyingGlass, PiHardDrives, PiCloudArrowUp, PiGear, PiMagnifyingGlass, PiList, PiX, PiCrownFill, PiSignOut, PiDeviceMobile, PiLockKey, PiMusicNotes, PiTrophy, PiSparkle, PiCamera, PiShieldCheck } from 'react-icons/pi';
 import { api, live, onSignedOut } from '../shared/api.js';
 import { Btn, Empty, Field, In, Layers, Spin, pick } from '../shared/ui.jsx';
@@ -36,6 +37,7 @@ function Door({ me }) {
 function Root() {
   const { me, at, arg } = ad.use(), [err, bad] = useState(null), start = () => { bad(null); api('/api/admin/me').then((m) => ad.set({ me: m })).catch((e) => (e.status === 401 || e.status === 403 ? ad.set({ me: null }) : bad(e))); }; useEffect(() => { readUrl(); start(); }, []);
   useEffect(() => { if (!me?.open) return undefined; loadWaiting(); live((e) => { if (['admin', 'note'].includes(e.t)) loadWaiting(); }); const t = setInterval(() => !document.hidden && loadWaiting(), 45e3); return () => clearInterval(t); }, [me?.open]);
+  useEffect(() => { const t = [60, 700].map((ms) => setTimeout(clock, ms)); return () => t.forEach(clearTimeout); }, [me, at, arg]);
   if (err) return <div className="a-door"><Empty title={err.message}><Btn onClick={start}>إعادة المحاولة</Btn></Empty></div>; if (me === undefined) return <div className="a-door"><Spin big /></div>;
   if (me === null) return <div className="a-door"><Empty icon={<PiLockKey />} title="اللوحة للإدارة فقط" text="سجّل الدخول في التطبيق بحساب المالك أو مشرف، ثم افتح اللوحة من «حسابي»."><a className="btn" href="/">فتح التطبيق</a></Empty></div>; if (!me.open) return <><Door me={me} /><Layers /></>;
   const m = MENU.find((x) => x[0] === at) || MENU.find((x) => x[0] === 'home'), P = allowed(m) ? m[4] : null; return <div className="a-app"><Head /><Side /><main className="a-main">{P ? <P key={at + arg} id={arg} /> : <Empty title="هذا القسم مو ضمن صلاحياتك"><Btn onClick={() => nav('home')}>الرئيسية</Btn></Empty>}</main><Layers /></div>;

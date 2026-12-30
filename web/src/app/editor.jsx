@@ -18,15 +18,15 @@ import { soundFile, useTune } from './tune.js';
 import { COLORS, Writer, Written, layout, paint, ready, strip } from './type.jsx';
 import { useMe } from './state.js';
 
-const EMOJI = '😂 😍 🥰 😎 🤩 😭 🥲 😡 🤯 🥳 😴 🤲 👍 👏 🙏 💪 🫶 ✌️ 👀 🔥 ❤️ 💛 💔 ⭐ ✨ 🎉 🎂 🎁 ☕ 🍔 🍕 🍰 🍩 🥤 🌹 🌴 🌙 ☀️ 🌧️ ⛺ 🏕️ 🐪 🦅 🐈 🚗 ✈️ 🏖️ ⚽ 🎮 🏆 🇸🇦 💯'.split(' ');
-const box = (i) => (i.t === 'emoji' ? { w: 200, h: 210 } : layout(i)), info = (v) => ({ t: 'info', v, f: 'big' });
+export const EMOJI = '😂 😍 🥰 😎 🤩 😭 🥲 😡 🤯 🥳 😴 🤲 👍 👏 🙏 💪 🫶 ✌️ 👀 🔥 ❤️ 💛 💔 ⭐ ✨ 🎉 🎂 🎁 ☕ 🍔 🍕 🍰 🍩 🥤 🌹 🌴 🌙 ☀️ 🌧️ ⛺ 🏕️ 🐪 🦅 🐈 🚗 ✈️ 🏖️ ⚽ 🎮 🏆 🇸🇦 💯'.split(' ');
+export const box = (i) => (i.t === 'emoji' ? { w: 200, h: 210 } : layout(i)), info = (v) => ({ t: 'info', v, f: 'big' });
 export function draw(ctx, strokes, items) { // what the person sees on screen, drawn at full size
   ctx.lineCap = ctx.lineJoin = 'round'; for (const s of strokes) { ctx.strokeStyle = s.c; ctx.lineWidth = s.w * W; ctx.beginPath(); s.p.forEach(([x, y], i) => (i ? ctx.lineTo(x * W, y * H) : ctx.moveTo(x * W, y * H))); if (s.p.length === 1) ctx.lineTo(s.p[0][0] * W + 0.1, s.p[0][1] * H); ctx.stroke(); }
   for (const i of items) { const bar = strip(i); ctx.save(); ctx.translate(bar ? W / 2 : i.x * W, i.y * H); if (!bar) { ctx.rotate(i.r); ctx.scale(i.s, i.s); } if (i.t === 'emoji') { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `190px "Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif`; ctx.fillText(i.v, 0, 0); } else paint(ctx, i); ctx.restore(); }
 }
 // The name of the sound lies on the picture like anything else: it is pushed about, made larger, turned. Let go of at the bottom it is not shown any more, and the sound stays
 const HOME = { x: 0.5, y: 0.76, s: 1, r: 0 };
-const Item = ({ i, k, on }) => <div className={cx('item', on && 'on')} style={strip(i) ? { left: 0, top: `${i.y * 100}%`, width: W, transformOrigin: '0 0', transform: `scale(${k}) translateY(-50%)` } : { left: `${i.x * 100}%`, top: `${i.y * 100}%`, transform: `translate(-50%,-50%) rotate(${i.r}rad) scale(${i.s * k})` }}>{i.t === 'emoji' ? <span style={{ fontSize: 190, lineHeight: 1 }}>{i.v}</span> : <Written i={i} />}</div>;
+export const Item = ({ i, k, on }) => <div className={cx('item', on && 'on')} style={strip(i) ? { left: 0, top: `${i.y * 100}%`, width: W, transformOrigin: '0 0', transform: `scale(${k}) translateY(-50%)` } : { left: `${i.x * 100}%`, top: `${i.y * 100}%`, transform: `translate(-50%,-50%) rotate(${i.r}rad) scale(${i.s * k})` }}>{i.t === 'emoji' ? <span style={{ fontSize: 190, lineHeight: 1 }}>{i.v}</span> : <Written i={i} />}</div>;
 
 // shot: { kind, src (object URL), base? (the untouched photo, 1080 × 1920), blob?, secs, fx, fill? }; onFit: a gallery picture can fill the screen or be shown whole; open: whom the story button publishes to, where that is more than friends (public, followers), and it says so
 export function Editor({ shot, tune: first, onBack, onNext, onStory, open, onFit, place, next = 'إرسال إلى' }) {
